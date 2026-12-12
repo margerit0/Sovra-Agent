@@ -1,0 +1,4 @@
+* text=auto
+.agents/** text eol=lf
+.specify/** text eol=lf
+*.py text eol=lf

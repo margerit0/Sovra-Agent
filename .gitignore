@@ -1,0 +1,14 @@
+# Local secrets, client sessions and workspaces
+.env
+.env.*
+!.env.example
+/.codex/
+/.claude/
+/.sovra/
+/.worktrees/
+
+# Python tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
