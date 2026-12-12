@@ -66,7 +66,7 @@
 | `auth_unavailable` / `quota_exhausted` | 在指定设备恢复登录、代理或额度；不自动开通付费。 |
 | `work_denied` / `grant_denied` | 分别核对执行权与费用许可。已停止工单不得恢复。 |
 | `bound_unknown` / `budget_exhausted` | 严格模式无法证明上界或剩余额度不足，核对预留、消费和有效规则。 |
-| `advisory_threshold` / `advisory_unknown` | **提醒，不是拒绝**；标注金额依据、可能超支或无法估算。 |
+| `advisory_threshold` / `advisory_unknown` / `advisory_both` | **提醒，不是拒绝**；标注金额依据、可能超支或无法估算。 |
 | `outcome_unknown` / `evidence_mismatch` | 核对原请求；矛盾时冻结对应路径、列出受影响的已发请求，保留差异。 |
 
 ## 静态预算向量的读法

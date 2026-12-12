@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**本阶段交付设计，不开放真实调用。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前交付为[离线实验](quickstart.md)，不开放真实调用。**
 
 ## Technical Context
 
@@ -60,6 +60,7 @@ specs/002-provider-subscription/
 ├── spec.md                       # 两条 P0 故事和五项澄清
 ├── checklists/requirements.md    # 规格质量检查
 ├── plan.md                       # 当前计划与设计门槛
+├── tasks.md                      # 离线实现进度与真实联验门槛
 ├── research.md                   # 上游资料、决策与局限
 ├── data-model.md                 # 绑定、授权、调用与预算状态
 ├── contracts/
@@ -68,6 +69,6 @@ specs/002-provider-subscription/
 └── quickstart.md                 # 验证方法、证据与未覆盖项
 ```
 
-**拟建的隔离实验**：`spikes/provider_subscription/`。`demo.py` 串起两张工单和可计数的模拟出口，`routing.py` 处理选择、交接和权限复核，`ledger.py` 保存调用与预留；`test_routing.py` 和 `test_ledger.py` 分别断言旅程结果和并发恢复。只读复用上述 JSON，不依赖 F01 实验内部实现。与真实后台分开，避免将模拟凭据、SQLite 或测试出口带入生产。
+**已实现的隔离实验**：`spikes/provider_subscription/`。`demo.py` 串起两张工单和可计数的模拟出口，`routing.py` 处理选择、交接和权限复核，`ledger.py` 保存调用与预留；`test_routing.py` 和 `test_ledger.py` 分别断言旅程结果和并发恢复。只读复用上述 JSON，不依赖 F01 实验内部实现。与真实后台分开，避免将模拟凭据、SQLite 或测试出口带入生产。
 
-下一步用 `$speckit-tasks` 按故事拆分离线实现和真实验收，再用 `$speckit-analyze` 检查覆盖。任务文件和实验代码尚未生成。真实联验需另行授权；即使离线旅程全部通过，也不能勾选真实订阅或云端验收。
+[任务清单](tasks.md)将两条故事的离线交付和真实联验分开。离线实验以工作键模拟一张工单，只使用预分类的合成资料、单路径分项授权和 UTC 自然日的美元分账本。真实服务的费用上界、强制出口、凭据隔离和远程恢复仍需另行验证，详见[证据记录](quickstart.md)。

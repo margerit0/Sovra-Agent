@@ -2,56 +2,34 @@
 
 [计划](plan.md) · [接口契约](contracts/provider-routing.md) · [调研证据](research.md)
 
-**当前可运行的是规格与契约检查。** 下文的客户端组合、路由切换和费用试验是验收方法，不是已实现的功能。所有例子使用虚构标识；无需提供密钥或账户文件。
+**当前可运行：本地离线实验及测试。** 使用合成账户、固定授权和临时 SQLite，不扫描本机配置、不调用客户端、不联网。结果不代表任何真实订阅、代理或账单已经核实。
 
-## 现在：检查规格和预算样例
+## 复现步骤
 
-在仓库根目录用 PowerShell 和 Python 3.11+ 执行。仅设置当前进程的 Spec Kit 目录；F02 此时还没有任务清单，不加 `--require-tasks`。
+在仓库根目录用 PowerShell 和 Python 3.11+（包含 SQLite）执行。第一行仅选择当前 PowerShell 会话使用的 Spec Kit 目录。
 
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/002-provider-subscription').Path
-python -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --json
+python -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 python -B -X utf8 tools/check_sdd.py
-```
-
-预期：目录指向 `002-provider-subscription`，可发现调研、数据模型、契约和本指南；故事追踪输出 `OK`。下面交叉检查[预算样例](contracts/budget-cases.json)的期望，**没有调用 Sovra 决策代码**。
-
-```powershell
-@'
-import json
-from pathlib import Path
-rows = json.loads(Path('specs/002-provider-subscription/contracts/budget-cases.json').read_text('utf-8'))
-assert rows and len({r['id'] for r in rows}) == len(rows)
-for r in rows:
-    decision, reason, hold = r['expected']
-    limit, upper, forecast = r['limit'], r['upper'], r['forecast']
-    if r['gate'] != 'ok':
-        assert (decision, reason, hold) == ('paused', r['gate'], 0), r['id']
-    elif limit is None:
-        assert (decision, reason, hold) == ('prepared', None, 0), r['id']
-    elif r['mode'] == 'advisory':
-        warn = 'advisory_unknown' if forecast is None else ('advisory_threshold' if forecast >= limit else None)
-        assert (decision, reason, hold) == ('prepared', warn, 0), r['id']
-    else:
-        assert r['mode'] in (None, 'strict')
-        left = limit - r['spent'] - r['held']
-        if upper is None or left <= 0 or upper > left:
-            why = 'bound_unknown' if upper is None else 'budget_exhausted'
-            assert (decision, reason, hold) == ('paused', why, 0), r['id']
-        else:
-            assert (decision, reason, hold) == ('prepared', None, upper), r['id']
-print(len(rows), 'contract examples: OK')
-'@ | python -B -X utf8 -
-```
-
-## 实现后：离线用户旅程
-
-以下是[拟建实验](plan.md#project-structure)的运行入口，目录与命令尚未交付。实验只能访问临时数据和计数出口，不读取真实环境、启动客户端或建立外部连接。
-
-```powershell
 python -B -X utf8 spikes/provider_subscription/demo.py
 python -B -X utf8 -m unittest discover -s spikes/provider_subscription -v
 ```
+
+预期：目录指向 `002-provider-subscription`，可发现 `tasks.md`，追踪检查 `OK`。演练应显示：
+
+```text
+预检：外部选择 B，甲仍绑定 A，乙继承 B；发送 0 次
+模拟出口： check-甲 → A，check-乙 → B
+仅切换甲的 Worker 到 B，Router 保持 A；只跑登录测试，跟踪原调用 test-1
+付费配置 P：未授权，暂停；未向 P 发送任务
+严格预算：300，两个请求各申请 200；仅 1 个获准，在途预留 200
+最终交付前撤销许可：已释放未发预留，付费出口收到 0 次请求
+```
+
+`test_contract_vectors` 直接把 [16 个预算样例](contracts/budget-cases.json)送入实验决策函数；其他用例经过绑定、费用许可和模拟出口。下表是验收目标，真实客户端操作与渠道对话不在本实验中。
+
+## 离线验证与对应验收目标
 
 | 场景 | 操作 | 判定依据 |
 |---|---|---|
@@ -61,7 +39,17 @@ python -B -X utf8 -m unittest discover -s spikes/provider_subscription -v
 | 许可 · US-016 11、12、16 | 授权项目甲 Worker，连续两张工单，再换角色、项目和账户；在准备后发送前撤销并重启。另测人工停止、迟到回执 | 合法两单只授权一次；三种预算状态下越权或撤销后新增付费发送均为 0。已发只核对，停止后不恢复 |
 | 预算 · US-016 13–15 | 逐条送入预算样例；并发争用、模拟发送前后崩溃及跨期迟到结算；仅提醒改严格；另给一份配置设置仅提醒 | 对比决定、提示及新增预留；重投不重扣、未知不释放、迟到回原账。严格不超放，另一配置超支或未知只提醒。验证等效硬限额时加入未覆盖的备用路径作反例 |
 
-**并发试验复现条件**：每轮使用空的临时 SQLite 账本、同一配置和周期、上限 300。让两个独立连接在屏障后按不同请求键各申请 200，在同一写事务内完成查重、求和、条件写入并提交。重放成功键后关闭并重开连接，再用第三个键申请 200。重复 25 轮，每轮应仅 1 条预留、总额 200，第三次申请被拒。后续实现还须在真实进程中强制中止和重启，不能用关闭连接代替。
+### 如何判断恢复是否正确
+
+- **并发**：`test_concurrent_holds_once_25_rounds` 每轮使用新的 UTC 日窗口。两个独立连接在屏障后各申请 200，预算 300；其中一笔成功，重放该笔后开新连接申请第三笔 200 仍被拒。每轮只有 200 的在途预留。
+- **进程中止**：`test_child_dies_after_delivery_intent` 让子进程把合成请求 ID 写入临时回执后立即退出。父进程再查同一账本，旧请求不能重发，200 的预留仍在。核对原账单 50 后，只保留已结算的 50。此测试刻意让子进程以 47 退出，外层测试应通过。
+- **撤销与改选**：确认未发的请求可释放预留；已进入发送但回执不明时，保留原记录并阻止改选。手动改选失败保留旧绑定并暂停，直到明确重新选择。已停止工单不接受新尝试。
+
+### 实验限制
+
+- `Inventory`、`Outlet` 是设备观测和外发替身，假定传入的路径、费用上界、外部限额及身份是可信样例。不会检测真实客户端后台重发。模拟交付在 SQLite 写事务内串行化，不能证明多设备下撤销与网络发送的先后顺序。
+- `Ledger` 使用工作键模拟事件和已接单工单；Eval、当前执行权、授权主体和项目均为固定输入，不是完整的身份系统。每条付费许可只覆盖一个配置、一个路径、角色及项目，按条撤销来收窄范围。只支持 UTC 日窗口、美元分；其他币种与周期拒绝设置。
+- `Handoff` 过滤预分类字段及引用，`Fragment` 将可读片段和私有字段分开；不提供任意日志的自动密钥识别。实际客户端会话、原文撤权传播、模型复述、正在执行的真实工具及 Router 的渠道答复仍须联验。
 
 ## 获准后：真实验收矩阵
 
@@ -76,5 +64,5 @@ python -B -X utf8 -m unittest discover -s spikes/provider_subscription -v
 |---|---|---|
 | 规格与契约 | 追踪检查 `OK`；16 条静态预算样例一致 | 已执行真实权限判断或已实现预算控制 |
 | 单独的 SQLite 可行性试验 | 25/25 轮满足预期，见[调研](research.md) | 已验证进程崩溃、多机并发或真实限额 |
-| F02 离线用户旅程 | 未实现，未执行 | F01 已有演练可代替 F02 |
+| F02 离线用户旅程 | 演练通过；31 项测试通过，含 16 条预算向量、25 轮并发和子进程中止 | 单机实验可以代替真实代理、扣费及跨机联验 |
 | 真实客户端、管理工具与端到端验收 | 未执行 | 已支持用户当前配置、订阅或付费路径 |
