@@ -37,8 +37,10 @@
 | 渠道能否可靠核对 | 在获准测试仓库注入回执丢失、读取失败和延迟可见性，核对原消息与受众 | 无法判定时转人工核对，不承诺远端恰好一次 |
 | 远程工作区是否真实 | 本机保留一个仅未提交版本可通过的测试，云端处理并在断线后核对调用 | 不宣布云端就绪；不能退回干净副本验证 |
 
-以上验证完成后再依据证据选择后端、存储和传输方式。真实 GitHub 写入前需维护者指定测试仓库、允许身份、权限与交付方式。
+以上风险用于检验 [MVP 选型提案](../../docs/tech-stack.md)，未通过的路径不启用。真实 GitHub 写入前需维护者指定测试仓库、允许身份、权限与交付方式。
 
 ## Project Structure
+
+**生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，由 `internal/source/github/` 接收与核对来源，`internal/engine/` 和 `internal/store/` 负责决定及交付记录。首条生产路径先在临时仓库验证重投、撤权和补丁取回，不直接引用实验代码。
 
 `spikes/issue_to_result/` 中的 `flow.py` 负责离线记录及交付，`demo.py` 提供受控输入、补丁和验证，`test_flow.py` 复现实验。运行方式见[快速验证](quickstart.md)。

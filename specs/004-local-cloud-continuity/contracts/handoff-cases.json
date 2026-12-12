@@ -1,0 +1,14 @@
+[
+  {"id":"sleep", "grace_s":30, "events":[[0,"sleep"]], "expect":{"handoff_at":0,"holder":"cloud"}},
+  {"id":"voluntary", "grace_s":30, "events":[[0,"voluntary"]], "expect":{"handoff_at":0,"holder":"cloud"}},
+  {"id":"brief", "grace_s":30, "events":[[0,"lost"],[29,"reconnect"],[30,"deadline"]], "expect":{"handoff_at":null,"holder":"local"}},
+  {"id":"sustained", "grace_s":30, "events":[[0,"lost"],[15,"lost"],[30,"deadline"],[31,"reconnect"]], "expect":{"handoff_at":30,"holder":"cloud"}},
+  {"id":"custom-brief", "grace_s":10, "events":[[0,"lost"],[9,"reconnect"],[10,"deadline"]], "expect":{"handoff_at":null,"holder":"local"}},
+  {"id":"custom-sustained", "grace_s":10, "events":[[0,"lost"],[10,"deadline"],[10,"deadline"]], "expect":{"handoff_at":10,"holder":"cloud"}},
+  {"id":"notice-during-grace", "grace_s":30, "events":[[0,"lost"],[4,"sleep"],[30,"deadline"]], "expect":{"handoff_at":4,"holder":"cloud"}},
+  {"id":"reconnect-first", "grace_s":30, "events":[[0,"lost"],[30,"reconnect"],[30,"deadline"]], "expect":{"handoff_at":null,"holder":"local"}},
+  {"id":"deadline-first", "grace_s":30, "events":[[0,"lost"],[30,"deadline"],[30,"reconnect"]], "expect":{"handoff_at":30,"holder":"cloud"}},
+  {"id":"stale-notice", "grace_s":30, "events":[[0,"lost"],[6,"reconnect"],[7,"old_sleep"],[30,"deadline"]], "expect":{"handoff_at":null,"holder":"local"}},
+  {"id":"pause", "grace_s":30, "events":[[0,"lost"],[20,"pause"],[30,"deadline"]], "expect":{"handoff_at":null,"holder":null}},
+  {"id":"stop", "grace_s":30, "events":[[0,"lost"],[20,"stop"],[30,"deadline"],[31,"reconnect"]], "expect":{"handoff_at":null,"holder":null}}
+]

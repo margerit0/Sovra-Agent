@@ -55,6 +55,8 @@
 
 ## Project Structure
 
+**生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，`internal/provider/` 分离角色配置与官方客户端，`internal/runner/` 在登录设备核对能力，`internal/store/` 保留脱敏用量与预算预留。真实客户端许可、原生订阅归属与外部配置隔离仍需逐项核实。
+
 ```text
 specs/002-provider-subscription/
 ├── spec.md                       # 两条 P0 故事和五项澄清

@@ -10,7 +10,7 @@
 
 ## Technical Context
 
-- **实验环境**：Python 3.11+ 标准库、`unittest`、临时 SQLite、固定文本样例和 Git。先在个人 Windows 设备离线运行；用模拟执行端代表本机与自有云。生产存储、语言和传输方式未选定。
+- **实验环境**：Python 3.11+ 标准库、`unittest`、临时 SQLite、固定文本样例和 Git。先在个人 Windows 设备离线运行；用模拟执行端代表本机与自有云。生产方案见 [MVP 技术选型提案](../../docs/tech-stack.md)，未以实验栈定案。
 - **信任边界**：固定事件提供来源、已核实身份、当前策略及分类后的意图。Engine 决定权限和状态，Router 统一答复，Worker 提交处理事实，Runner 按原调用执行或核对。模拟出口独立计数，不用控制器自报成功代替实际接收。离线不解析真实账号或任意命令，不读取客户端配置。
 - **规模与时序**：普通名额按 1、2 两组测试，另有且仅有一个人工唤醒名额；控制决定无需等待工作名额。长测试采用可阻塞的替身，要求新指令被处理先于原测试返回，而非以延时猜测。重试、宽限期和断线用可推进的测试时钟。
 - **范围**：每张工单只有一个权威工作区和一个有效工作执行者。参考 [F01 的交付规则](../001-issue-to-result/spec.md) 与 [F02 的发送契约](../002-provider-subscription/contracts/provider-routing.md)，不把两套实验数据库直接拼成产品。跨机写权限交由 F04 联验；跨渠道身份与评审、全局暂停分别与 F05、F07 联验。
@@ -58,6 +58,8 @@
 | US-018 旧评估失效和结单复核 | FR-008、FR-009 → SC-006 | AC-22、AC-21 |
 
 ## Project Structure
+
+**生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，`internal/domain/` 定义控制与授权规则，`internal/engine/` 仲裁，`internal/runner/` 和渠道适配器分别在最终出口核权。`internal/control/` 供维护者直接控制。单机与跨机共用验收条件。
 
 ```text
 specs/003-task-control-recovery/

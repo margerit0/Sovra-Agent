@@ -16,7 +16,7 @@ Sovra 自建 Engine，参考 Orca 管理官方客户端进程和会话的方式�
 - 用户在自有云主机上分别登录官方客户端。Router 和 Worker 均可调用云端的 Codex 或 Claude Code，各自的 Provider 和会话位置独立配置
 - Worker 默认持续执行，将关键决定、结果和需要协助的问题交给 Router。Router 统一对外回复，并保留各渠道共享的工单进展
 - Worker 并发数可配置。普通 Slot 满时，另有一个 Slot 供人工追问或状态查询唤醒已有工单
-- 后端技术栈暂时不锁定
+- 需求不绑定后端技术栈。F01–F04 [选型提案](docs/tech-stack.md)与[生产架构提案](docs/system-architecture.md)待评审，不以实验用语言代替生产决策
 
 云端模式由云端 Engine 管理工单、会话和工具请求。Worker 会话和开发环境分别选择。每张代码工单绑定一个权威 worktree，位置可以是个人电脑、托管机器或按需创建的环境。全本地模式使用同一协议，所有组件在本机运行。
 
@@ -108,7 +108,7 @@ Local Engine + Source + Policy + Eval + Database + Outbox
 
 ## 4. Runner Protocol
 
-Runner 是云端和本地模式之间的稳定边界。第一版先定义协议，再选择 HTTP、WebSocket、gRPC 或进程内调用。
+Runner 是云端和本地模式之间的稳定边界。协议语义与传输分开；[F04 契约提案](specs/004-local-cloud-continuity/contracts/runner.md)补充可信离线通知、重连仲裁、原操作核对和受限证据读取。
 
 最小协议包括：
 
