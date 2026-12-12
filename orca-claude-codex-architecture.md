@@ -108,7 +108,7 @@ Local Engine + Source + Policy + Eval + Database + Outbox
 
 ## 4. Runner Protocol
 
-Runner 是云端和本地模式之间的稳定边界。协议语义与传输分开；[F04 契约提案](specs/004-local-cloud-continuity/contracts/runner.md)补充可信离线通知、重连仲裁、原操作核对和受限证据读取。
+Runner 是云端和本地模式之间的稳定边界。协议语义与传输分开；[F04 契约提案](specs/004-local-cloud-continuity/contracts/runner.md)补充注册与连接换代、持久登记回执、可信离线通知、重连仲裁、原操作核对和受限证据读取。
 
 最小协议包括：
 
@@ -150,7 +150,7 @@ Codex 和 Claude Code 的远程工作区工具都通过 request_tool 路由到�
 
 承载当前会话的本机在一轮中途休眠时，Engine 将原尝试标记为失效，从最后提交的位置在云端发起新尝试。建单、转交追问和 Outbox 投递均以已提交的操作标识去重。原 Runner 恢复后上报的迟到结果只用于核对。
 
-云端模式使用认证后的出站连接。全本地模式可将同一协议映射为进程内接口。Engine 保存 Runner、账户和会话引用，登录凭据由运行对应客户端的 Runner 保管。
+MVP 的[跨机通信](docs/adr/003-runner-transport.md)由本机 Runner 主动连接 Engine。控制消息和回执走 WSS，获准的正文按需通过独立 HTTPS 连接传输。两条路径都使用双向 TLS 认证。仅控制连接参与设备失联判断；登记回执不证明操作已经执行或命令已经退出。全本地模式可将同一协议映射为进程内接口。Engine 保存 Runner、账户和会话引用，登录凭据由运行对应客户端的 Runner 保管。
 
 
 ## 5. Provider Adapter

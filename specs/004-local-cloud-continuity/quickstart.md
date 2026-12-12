@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [研究证据](research.md) · [Runner 契约](contracts/runner.md)
 
-**现阶段只有规格和技术设计。** 以下 PowerShell 命令从仓库根目录运行，只使用 Python 3.11+ 标准库和临时目录。不安装 Go，不读取登录态，不向真实仓库或模型发请求。`sovra` 还不是可运行的产品命令。
+**现阶段只有规格、技术设计与单项试验。** 以下命令从仓库根目录运行。规格和存储检查用 Python 3.11+ 标准库，通信试验另用 PowerShell 7.2+ 的 .NET 与本机回环。不安装 Go，不读取登录态，不向真实仓库或模型发请求。`sovra` 还不是可运行的产品命令。
 
 ## 现在可以复现
 
@@ -36,8 +36,14 @@ for name in ['pause', 'stop']:
     assert by_id[name]['expect']['holder'] is None
 contract = (folder/'contracts/runner.md').read_text('utf-8')
 examples = [json.loads(x) for x in re.findall(r'```json\n(.*?)\n```', contract, re.S)]
-assert [x['type'] for x in examples] == ['offline_notice', 'request_tool']
-print('12 timing fixtures, 2 message examples: OK')
+assert [x['type'] for x in examples] == ['offline_notice', 'request_tool', 'recorded']
+_, request, receipt = examples
+assert receipt['body']['ref_id'] == request['id'] != receipt['id']
+for key in ('v', 'device_id', 'generation'):
+    assert request[key] == receipt[key]
+for key in ('ticket_id', 'operation_id', 'call_id'):
+    assert request['body'][key] == receipt['body'][key]
+print('12 timing fixtures, 3 message examples, receipt correlation: OK')
 '@ | python -B -X utf8 -
 ```
 
@@ -104,6 +110,27 @@ python -B -X utf8 spikes/sqlite_stop/test_stop.py -v
 
 **实测**。Windows 上 SQLite 3.53.1 和 3.49.1 各完成 90 次锁试验、2 次进程中断，两项测试均为 `OK`。详见[逐组结果](research.md#停止与历史查询竞争)。3.49.1 仅供离线对照。试验不测停止响应时限、实际掉电、目标 Go 驱动、PostgreSQL 性能或远端命令是否退出。
 
+## 大块输出期间发送停止通知
+
+```powershell
+pwsh -NoProfile -File spikes/runner_transport/test_backpressure.ps1
+```
+
+[ADR 003](../../docs/adr/003-runner-transport.md) 试验只监听 `127.0.0.1` 临时端口，需要允许本机回环。分别让 Runner 上传日志或下载差异，接收端先不读正文。发送一条 4 MiB 合成消息，或依次发送独立的 64 KiB 消息（合计最多 4 MiB），直到一次发送等待 100 毫秒后仍未完成。这段等待只用来确认试验条件，不是停止的响应时限。
+
+停止标记总是由 Engine 发往 Runner，回执反向发送。共用连接时只在写者空闲的方向发送标记；分开时必须在正文发送仍未完成时完成停止往返。随后排空已开始的消息，逐条核对边界与字节数，补发共用连接上尚未发送的标记。没有复现受阻、字节数不符或单轮超过 10 秒均判失败。
+
+**实测：8 组各 10 轮，全部通过。** 每组输出 `10 trials OK`。`messages` 记录开始发送了多少条正文消息，本机 4 MiB 组为 `1..1`、64 KiB 组为 `2..2`；不要求其他主机与本机条数相同。见[环境、逐项结果与解释](research.md#控制消息与大块输出)。
+
+这里的停止与回执均为传输标记。测试没有执行工单或持久化回执。两条连接都使用 WebSocket 帧，生产的 WSS 与独立 HTTPS 仍需按下列条件联验。
+
+### Go 通信实现的待验项
+
+- 直连和经 TLS 透传代理分别建立双向认证的 WSS 和独立 HTTPS 连接。逐项测试未配对设备、证书轮换、撤销当前设备、TLS 会话恢复、重定向和伪造身份。未获准时，新增派工与正文读取均为零。主版本不兼容的新注册不得挤掉有效连接。
+- 断开正文连接但保持控制在线，不触发换机；反过来保留正文连接而断开控制，旧许可不得继续传输。重新注册后送入旧代次的关闭通知、回执和传输引用，不影响新连接。正文截断、摘要不符或证据过期时不可读，重复确认只有一条有效记录。
+- 对完整 JSON 消息测试 65,535、65,536、65,537 字节，含多字节字符和分片。前两组合法消息可处理，最后一组、重复键及未知动作不得派工。限速并暂停大文件上传和下载，填满普通队列，核对控制仍能独立处理，分别记录本地撤权、送达、登记和退出时刻。
+- 在执行端已启动测试、回执未写回时断线。按[契约](contracts/runner.md#重连后核对原调用)重连三次，改传输消息标识、复用原操作标识，再注入同键异文。原命令启动总计一次，冲突隔离，未知状态不重发。另测断线期间取消、暂停、永久停止和证据到期。
+
 ## 产品接入后才能验收
 
 先指定个人电脑、自有云主机、可丢弃测试仓库、两个对照目录、受众及获准的订阅路径。分开授权账号核验、模型调用、写入与发布；未获准时不执行。仅在受控设备和隔离的工作区测试，禁止以真实个人仓库或共享服务作为故障注入对象。
@@ -118,4 +145,4 @@ python -B -X utf8 spikes/sqlite_stop/test_stop.py -v
 
 证据记录至少区分：设备代号、角色、连接代次、首次失联时间、原因、期限、工单、尝试和推进代次、原操作、当前指令、工作区版本、控制与实际接收顺序、结果及缺口。仅保留脱敏引用，不提交个人账号、原始日志或会话目录。
 
-**当前记录 · 2026-12-12**：规格检查、样例静态检查、单机 SQLite 顺序、回滚、锁竞争和进程中断试验已运行。Go 驱动、双机部署、网络、官方客户端、第三方管理器、订阅用量和实际写入均未据此验收。
+**当前记录 · 2026-12-12**：规格检查、样例静态检查、单机 SQLite 顺序、回滚、锁竞争和进程中断试验、WebSocket 本机回环试验已运行。Go 驱动、双机部署、真实网络、官方客户端、第三方管理器、订阅用量和实际写入均未据此验收。

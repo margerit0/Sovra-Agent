@@ -50,7 +50,28 @@ US-005 要求获准的停止立即撤权，US-020 要求断线重连不能恢复
 
 ## 3. 云端会话怎样操作本机代码（FR-003 至 008）
 
-**选择**：本机 Runner 主动建立双向认证的加密连接。客户端进程仅在其所在设备通过受限工具桥提交请求；Engine 将操作路由至唯一工作区。测试提交成功先返回调用标识，后续查询、输入和取消独立于命令是否结束。工具桥不接受模型自报的机器、授权或费用许可。
+按 [ADR 003](../../docs/adr/003-runner-transport.md)，本机 Runner 主动连出，控制消息使用 WSS，正文按需使用独立的 HTTPS 连接，两条路径都采用双向 TLS 认证。客户端进程仅在其所在设备通过受限工具桥提交请求。Engine 将操作路由至唯一工作区。测试提交成功先返回调用标识，后续查询、输入和取消独立于命令是否结束。工具桥不接受模型自报的机器、授权或费用许可。
+
+### 控制消息与大块输出
+
+原提案的“控制帧优先”有歧义。[RFC 6455](https://www.rfc-editor.org/rfc/rfc6455.html#section-5.5) 定义的协议控制帧不包含工单指令。[候选 Go 库](https://pkg.go.dev/github.com/coder/websocket#Conn.Writer) 同一时刻只允许一个消息写者。对向发送互相独立，同向写入要排队。该库的[默认读取上限](https://pkg.go.dev/github.com/coder/websocket#Conn.SetReadLimit)为 32 KiB，低于契约拟定的 64 KiB，正式接入须显式设置并测试。
+
+2026-12-12 在 Windows、PowerShell 7.7.0、.NET 11.0.0 上运行[本机回环试验](quickstart.md#大块输出期间发送停止通知)。使用 [.NET WebSocket](https://learn.microsoft.com/en-us/dotnet/api/system.net.websockets.websocket.createfromstream) 在本机 TCP 上直接交换消息帧。暂停正文读取，分别测试两个方向、两种连接方式、两种消息大小，每组 10 轮。最初使用 64 KiB 发送缓冲时，发送任务可能提前完成，无法证明写者仍被占用。改为请求零发送缓冲，逐轮检查实际发送状态，不从缓冲设置推断结果。
+
+| 正文方向 | 共用连接：哪个写者被占用 | 独立连接：恢复正文读取前 |
+|---|---|---|
+| Runner 上传日志 | 20 次都在上传未完成时收到停止标记；Runner 写者仍忙，排空正文后发回执 | 20/20 次停止标记与回执均送达，上传仍未完成 |
+| Runner 下载差异 | 20 次均观测到 Engine 写者仍忙；排空正文后才发停止标记并收回执 | 20/20 次停止标记与回执均送达，下载仍未完成 |
+
+同一方向改用一系列独立小消息，可以在两条消息之间优先发控制消息，但前提是正在发送的消息能够结束。本次 4 MiB 组均在第一条消息、64 KiB 组均在第二条消息观测到发送未完成。这个条数取决于环境，不是协议阈值。64 KiB 此处是合成二进制块大小，不是对 JSON 大小限制的验收。
+
+共用连接遵守 [.NET 单写者约束](https://learn.microsoft.com/en-us/dotnet/api/system.net.websockets.websocket.sendasync)，没有并发调用两个发送操作。试验观测到的是写者仍忙；等待正文排空后才调度同向标记是测试安排，未测量排队延迟。独立连接也使用 WebSocket 帧，只验证连接隔离，没有测试 HTTPS、TLS 认证、代理或 Go 库，也未据此给 gRPC 与 HTTP 轮询做性能排名。
+
+### 两条连接怎样核对同一设备
+
+按 [Go TLS 配置](https://pkg.go.dev/crypto/tls#Config)，`VerifyPeerCertificate` 在会话恢复时不会再次调用，`VerifyConnection` 则会。拟在常规证书链与服务名校验之外复核配对和信任版本。握手只核对连接建立时的身份；撤销后还要主动断开旧连接，并在每次操作和正文访问时核权。两条路径都应禁止跟随重定向，不能沿用 [HTTP 客户端](https://pkg.go.dev/net/http#Client)的默认跳转策略。以上是实现要求，尚未实测。
+
+### 客户端接入
 
 **依据与门槛**：
 

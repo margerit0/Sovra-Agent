@@ -6,15 +6,16 @@
 
 | 记录 | 最小字段 | 唯一性与校验 |
 |---|---|---|
-| Device 受信设备 | `device_id`, `trust_rev`, `roles`, `workspace_refs`, `disabled_at` | 配对后的身份与凭据分离；工具能力不能推导出会话资格。撤销信任后当前连接也不能新开工。 |
-| Connection 连接 | `device_id`, `generation`, `observed_at`, `state`, `capability_rev` | 每台设备仅一个当前连接代次。旧连接的迟到证据经当前受信通道上报，不恢复旧连接的派工权。 |
+| Device 受信设备 | `device_id`, `cert_ref`, `trust_rev`, `roles`, `workspace_refs`, `disabled_at` | 只绑定获准的设备证书，不保存设备私钥。工具能力不能推导出会话资格。撤销信任后现有控制连接和正文许可同时失效。 |
+| Connection 连接 | `device_id`, `generation`, `trust_rev`, `observed_at`, `state`, `capability_rev` | Engine 为每台设备递增分配控制连接代次，仅一个当前值。独立正文连接复核同一设备与代次，不产生新代次或更新心跳。旧连接的迟到证据经当前受信通道上报，不恢复旧连接的派工权。 |
 | Loss 一次失联 | `loss_id`, `device_id`, `generation`, `reason`, `detected_at`, `grace_s`, `due_at`, `state` | 同一连接首次失联建一条；Engine 记录时间及配置快照。有效通知可提前到期，重复消息不得延长。 |
 | Continuation 接续 | `loss_id`, `role_ref`, `prior_epoch`, `state`, `next_epoch`, `decision_ref` | 唯一键 `(loss_id, role_ref, prior_epoch)`。一个设备可同时影响 Router 和多张工单，各自决定；不能只以设备或工单去重。 |
 | RoleSession 角色会话 | `role_ref`, `thread_or_ticket`, `attempt_id`, `epoch`, `device_id`, `session_ref`, `binding_rev`, `cursor`, `slot` | Router 按逻辑主会话，Worker 按工单分别限一个有效尝试；每个客户端会话引用只在所属设备有意义。 |
 | WorkspaceBinding 原工作区 | `ticket_id`, `workspace_ref`, `device_id`, `identity_ref`, `base_ref`, `content_ref`, `writer_epoch` | 工单唯一绑定，真实身份及内容均需核对。写保护按工作区而非单个会话互斥；不以路径、分支或同一提交替代。 |
 | Operation 原操作 | `operation_id`, `ticket_id`, `call_id`, `attempt_id`, `epoch`, `instruction_rev`, `workspace_ref`, `expected_ref`, `state`, `cancel`, `receipt_ref` | `(ticket_id, operation_id)` 表示同一业务副作用，`call_id` 关联一次派发的原事实；改换尝试不能重置二者。 |
-| LocalReceipt 工具端事实 | `device_id`, `operation_id`, `call_id`, `fingerprint`, `state`, `ownership_ref`, `result_ref` | 本机独立保存；同键同文返回原事实，同键异文隔离。失去本机记录时不能把“查不到”当作未执行。 |
+| LocalReceipt 工具端事实 | `device_id`, `ticket_id`, `operation_id`, `call_id`, `fingerprint`, `state`, `ownership_ref`, `result_ref` | 原设备按 `(ticket_id, operation_id)` 独立保存；同键同文返回原事实，同键异文隔离。失去本机记录时不能把“查不到”当作未执行。 |
 | Evidence 详细证据 | `evidence_id`, `ticket_id`, `project_ref`, `origin_ref`, `version_ref`, `scope_ref`, `body_ref`, `expires_at`, `state` | 正文与摘要分开，引用不可直接读取。每次展开按当前工单、角色、目标服务及受众复核，含脱敏状态。 |
+| Transfer 正文传输 | `transfer_id`, `device_id`, `generation`, `ticket_id`, `direction`, `purpose`, `content_ref`, `version_ref`, `size`, `digest`, `scope_ref`, `expires_at`, `state` | 引用只对应指定内容与方向。传输许可有独立期限，不能延长证据保留期。每次请求复核权限，控制连接失效后旧许可不可用。校验通过才发布一次。 |
 | RetentionPolicy 期限 | `scope`, `scope_ref`, `revision`, `days` | 已配置的项目期限优先，其次全局，最后 30 天。按工单结束时生效的规则记录适用期限及来源，作为待评审的实现约定。 |
 | Delivery 交付 | `effect_id`, `ticket_id`, `audience_ref`, `result_rev`, `target_ref`, `state`, `receipt_ref` | 确认按来源请求，结果按工单、目标、版本去重。PR 对应唯一发布意图，查询不得创建新 PR。 |
 
