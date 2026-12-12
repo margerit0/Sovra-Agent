@@ -1,0 +1,40 @@
+# Sovra Agent
+
+把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
+
+**当前进度：已建立 SDD 基线，首个功能可离线演练。** 演练使用固定 Issue 和模拟收件箱，真实应用并检查一份 Git 补丁。尚未接入 GitHub 或真实客户端，也不是可部署的 Agent。
+
+## 从哪里开始
+
+| 你想了解什么 | 入口 |
+|---|---|
+| 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
+| 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
+| 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
+| 第一条 Issue 怎样变成一份可取回的结果 | [F01 规格](specs/001-issue-to-result/spec.md) · [计划](specs/001-issue-to-result/plan.md) · [任务](specs/001-issue-to-result/tasks.md) |
+| 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
+
+## 本地验证
+
+在仓库根目录使用 Python 3.11+ 和 Git，无需登录、模型额度或额外 Python 包。
+
+```powershell
+python tools/check_sdd.py
+python -X utf8 spikes/issue_to_result/demo.py
+python -X utf8 -m unittest discover -s spikes/issue_to_result -v
+```
+
+第一条检查故事、版本门槛、验收编号和已写规格的对应关系，不检查业务实现。后两条演练同一请求重投、证据校验、回执丢失和恢复。运行时只操作临时样例，不向任何平台发消息。
+
+## SDD 工作流
+
+项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 是当前工具与实验环境，不代表生产后端已选定。
+
+先在故事地图确定用户结果和优先级，再为对应 Feature 编写规格、澄清、计划、任务、一致性检查与验收。`F01` 对应 `specs/001-issue-to-result/`，全局故事编号跨功能保持不变。新检出时可明确选择工作目录，避免依赖未入库的本机指针：
+
+```powershell
+$env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/001-issue-to-result').Path
+python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+```
+
+下一步是 F02 订阅与客户端可行性验证，以及 F03 真实写入前的撤权验证。不要把离线结果标为 AC-01 已通过。
