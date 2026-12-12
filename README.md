@@ -14,6 +14,34 @@
 | 第一条 Issue 怎样变成一份可取回的结果 | [F01 规格](specs/001-issue-to-result/spec.md) · [计划](specs/001-issue-to-result/plan.md) · [任务](specs/001-issue-to-result/tasks.md) |
 | 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
 
+## 项目结构
+
+以下是仓库中与开发有关的主要路径。以 F01 为例，`specs/` 说明要交付什么、如何验收，`spikes/` 保存可运行的实验。
+
+```text
+.
+├── README.md                           # 项目入口与本地验证
+├── AGENTS.md                           # Agent 开发约定与文件归属
+├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
+├── docs/
+│   └── user-story-map.md               # 用户故事、优先级与版本范围
+├── specs/
+│   └── 001-issue-to-result/            # F01：从 Issue 取得修复结果
+│       ├── spec.md                     # 用户场景与成功标准
+│       ├── plan.md                     # 技术方案与目录决策
+│       ├── tasks.md                    # 实现与验收任务
+│       └── quickstart.md               # 复现步骤、结果与限制
+├── spikes/
+│   └── issue_to_result/                # F01 离线演练、示例与测试
+├── tools/
+│   └── check_sdd.py                    # 故事、规格与验收编号一致性检查
+├── .specify/                           # Spec Kit 配置、模板、脚本与工作流
+│   └── memory/constitution.md          # 项目宪法
+└── .agents/skills/                     # 仓库内的 Spec Kit 技能
+```
+
+生产代码的目录尚未确定。各功能的代码和测试放在哪里、为什么这样划分，见对应计划的 `Project Structure`，例如 [F01 的结构说明](specs/001-issue-to-result/plan.md#project-structure)。
+
 ## 本地验证
 
 在仓库根目录使用 Python 3.11+ 和 Git，无需登录、模型额度或额外 Python 包。
