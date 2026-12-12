@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：F01–F03 可离线演练，F04 已完成需求澄清和技术规划，MVP 技术选型待评审。** F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。尚未接入真实 GitHub、客户端、CC Switch 或 Magpie，不是可部署的 Agent。
+**当前进度：F01–F03 可离线演练，F04 已完成需求澄清和技术规划，MVP 后端已选定全 Go，其他四项技术提案待评审。** F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。尚未接入真实 GitHub、客户端、CC Switch 或 Magpie，不是可部署的 Agent。
 
 ## 从哪里开始
 
@@ -11,7 +11,7 @@
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
-| MVP 为什么推荐 Go、SQLite 和主动连出的 Runner | [技术选型提案与五份决策记录](docs/tech-stack.md) · [生产架构提案](docs/system-architecture.md) |
+| 为什么 Engine 和 Runner 都用 Go，哪些方案仍待评审 | [技术选型与五份决策记录](docs/tech-stack.md) · [生产架构提案](docs/system-architecture.md) |
 | 第一条 Issue 怎样变成一份可取回的结果 | [F01 规格](specs/001-issue-to-result/spec.md) · [计划](specs/001-issue-to-result/plan.md) · [任务](specs/001-issue-to-result/tasks.md) |
 | 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
 | 如何核对 CC Switch 或 Magpie 管理的订阅和供应商 | [F02 规格](specs/002-provider-subscription/spec.md) · [计划](specs/002-provider-subscription/plan.md) · [调研](specs/002-provider-subscription/research.md) · [任务](specs/002-provider-subscription/tasks.md) · [验证指南](specs/002-provider-subscription/quickstart.md) |
@@ -29,7 +29,7 @@
 ├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围
-│   ├── tech-stack.md                   # MVP 选型提案和改选条件
+│   ├── tech-stack.md                   # MVP 选型状态和改选条件
 │   ├── system-architecture.md          # 两种部署与执行边界
 │   └── adr/                            # 五项技术决策的理由与替代方案
 ├── specs/
@@ -95,7 +95,7 @@ python -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 
 ## SDD 工作流
 
-项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 是当前工具与实验环境，不代表生产后端已选定。F04 计划已统一比较 MVP 技术方案。评审通过后再拆生产任务、检查覆盖，按最小旅程落地。
+项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 用于仓库工具和离线实验，生产后端采用 [Go](docs/adr/001-backend-runtime.md)。其余技术提案评审通过后再拆生产任务、检查覆盖，按最小旅程落地。
 
 先在故事地图确定用户结果和优先级，再为对应 Feature 编写规格、澄清、计划、任务、一致性检查与验收。`F01` 对应 `specs/001-issue-to-result/`，全局故事编号跨功能保持不变。新检出时可明确选择工作目录，避免依赖未入库的本机指针：
 

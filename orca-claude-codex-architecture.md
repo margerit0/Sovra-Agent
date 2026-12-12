@@ -16,7 +16,7 @@ Sovra 自建 Engine，参考 Orca 管理官方客户端进程和会话的方式�
 - 用户在自有云主机上分别登录官方客户端。Router 和 Worker 均可调用云端的 Codex 或 Claude Code，各自的 Provider 和会话位置独立配置
 - Worker 默认持续执行，将关键决定、结果和需要协助的问题交给 Router。Router 统一对外回复，并保留各渠道共享的工单进展
 - Worker 并发数可配置。普通 Slot 满时，另有一个 Slot 供人工追问或状态查询唤醒已有工单
-- 需求不绑定后端技术栈。F01–F04 [选型提案](docs/tech-stack.md)与[生产架构提案](docs/system-architecture.md)待评审，不以实验用语言代替生产决策
+- 需求不绑定后端技术栈。F01–F04 的实现选择及评审状态见[技术选型](docs/tech-stack.md)与[生产架构提案](docs/system-architecture.md)
 
 云端模式由云端 Engine 管理工单、会话和工具请求。Worker 会话和开发环境分别选择。每张代码工单绑定一个权威 worktree，位置可以是个人电脑、托管机器或按需创建的环境。全本地模式使用同一协议，所有组件在本机运行。
 
@@ -592,7 +592,7 @@ tool_call_id
 11. 接入外部 Watchdog、静默复现与修复规则、Router 统一回复、分渠道 Outbox 和可操作的 Panel，用下表场景验收
 12. 根据开发工具所需权限接入容器或操作系统级沙箱
 
-后端语言先保持独立。若选择 Node.js / TypeScript，Codex SDK 可以作为 codex exec Adapter 的可选封装。核心接口仍然面向 CLI、app-server、PTY 和 Claude stream-json，以便更换语言或替换 Provider 时不改动 DSH Domain。
+MVP 的 Engine 与 Runner [统一使用 Go](docs/adr/001-backend-runtime.md)。Runner 协议不依赖实现语言；CLI、app-server、PTY 和 Claude stream-json 的差异留在适配器内，更换 Runner 实现或 Provider 不改变 DSH Domain 的业务规则。
 
 ## 10. 第一版验收场景
 
