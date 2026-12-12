@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：F01、F02 可离线演练，F03 已完成技术规划。** F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。尚未接入真实 GitHub、客户端、CC Switch 或 Magpie，不是可部署的 Agent。
+**当前进度：F01、F02、F03 均可离线演练。** F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。尚未接入真实 GitHub、客户端、CC Switch 或 Magpie，不是可部署的 Agent。
 
 ## 从哪里开始
 
@@ -14,7 +14,7 @@
 | 第一条 Issue 怎样变成一份可取回的结果 | [F01 规格](specs/001-issue-to-result/spec.md) · [计划](specs/001-issue-to-result/plan.md) · [任务](specs/001-issue-to-result/tasks.md) |
 | 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
 | 如何核对 CC Switch 或 Magpie 管理的订阅和供应商 | [F02 规格](specs/002-provider-subscription/spec.md) · [计划](specs/002-provider-subscription/plan.md) · [调研](specs/002-provider-subscription/research.md) · [任务](specs/002-provider-subscription/tasks.md) · [验证指南](specs/002-provider-subscription/quickstart.md) |
-| 如何暂停、改令、停止整单或在重启后接续 | [F03 规格](specs/003-task-control-recovery/spec.md) · [计划](specs/003-task-control-recovery/plan.md) · [调研](specs/003-task-control-recovery/research.md) · [验证指南](specs/003-task-control-recovery/quickstart.md) |
+| 如何暂停、改令、停止整单或在重启后接续 | [F03 规格](specs/003-task-control-recovery/spec.md) · [计划](specs/003-task-control-recovery/plan.md) · [调研](specs/003-task-control-recovery/research.md) · [任务](specs/003-task-control-recovery/tasks.md) · [验证指南](specs/003-task-control-recovery/quickstart.md) |
 
 ## 项目结构
 
@@ -45,14 +45,16 @@
 │   └── 003-task-control-recovery/      # F03：干预和恢复正在执行的工作
 │       ├── spec.md                     # 并发、改令、叫停、重启与规则变化
 │       ├── plan.md                     # 设计与验收路径
+│       ├── tasks.md                    # 六条故事的离线任务与真实联验
 │       ├── research.md                 # 客户端、退出证据及恢复试验
 │       ├── data-model.md               # 工单状态、执行权与在途事实
 │       ├── contracts/                  # 控制契约与合成事件序列
-│       ├── quickstart.md               # 静态检查与后续验证
+│       ├── quickstart.md               # 离线证据与真实联验门槛
 │       └── checklists/requirements.md  # 规格质量检查，非实测结果
 ├── spikes/
 │   ├── issue_to_result/                # F01 离线演练、示例与测试
-│   └── provider_subscription/          # F02 模拟路由、费用账本与恢复测试
+│   ├── provider_subscription/          # F02 模拟路由、费用账本与恢复测试
+│   └── task_control_recovery/          # F03 临时账本、模拟执行端与控制恢复测试
 ├── tools/
 │   └── check_sdd.py                    # 故事、规格与验收编号一致性检查
 ├── .specify/                           # Spec Kit 配置、模板、脚本与工作流
@@ -72,9 +74,11 @@ python -X utf8 spikes/issue_to_result/demo.py
 python -X utf8 -m unittest discover -s spikes/issue_to_result -v
 python -X utf8 spikes/provider_subscription/demo.py
 python -X utf8 -m unittest discover -s spikes/provider_subscription -v
+python -X utf8 spikes/task_control_recovery/demo.py
+python -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 ```
 
-第一条检查故事、版本门槛、验收编号和已写规格的对应关系，不检查业务实现。随后分别演练 F01 补丁交付和 F02 供应商选择与费用控制。两项实验只操作临时样例，不向任何平台发消息。
+第一条检查故事、版本门槛、验收编号和已写规格的对应关系，不检查业务实现。随后分别演练 F01 补丁交付、F02 供应商选择与费用控制、F03 工单控制与恢复。三项实验只操作临时样例，不向任何平台发消息。
 
 ## SDD 工作流
 
@@ -89,9 +93,9 @@ python .specify/scripts/python/check_prerequisites.py --require-spec --require-t
 
 检查 F02 时，把上面的目录改为 `specs/002-provider-subscription`。见 [F02 验证指南](specs/002-provider-subscription/quickstart.md)中的实测范围和缺口。真实订阅与外部供应商尚未验证。开放真实写入前还需 F03 撤权验证；离线演练不能替代 AC-01。
 
-F03 已完成规划，下一步是拆分任务。当前可按[验证指南](specs/003-task-control-recovery/quickstart.md)检查 17 个静态场景，尚未实现控制器：
+F03 [任务清单](specs/003-task-control-recovery/tasks.md)的 T001–T024 已完成。按[验证指南](specs/003-task-control-recovery/quickstart.md)可重放 17 组控制事件、24 种派发顺序和中断恢复场景。T025–T028 需另行授权；模拟执行端不能证明真实客户端可中途改令或真实进程已退出。
 
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/003-task-control-recovery').Path
-python .specify/scripts/python/check_prerequisites.py --require-spec --json
+python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 ```

@@ -1,6 +1,6 @@
 # Feature Specification: 干预和恢复正在执行的工作
 
-**Feature**: `003-task-control-recovery`（F03） · **Created**: 2026-12-12 · **Status**: 五项需求澄清完成，待实现与验收
+**Feature**: `003-task-control-recovery`（F03） · **Created**: 2026-12-12 · **Status**: 离线实验完成，真实联验待授权
 
 **Input**: [用户故事地图](../../docs/user-story-map.md)的 E3 与[架构第 6–8、10 节](../../orca-claude-codex-architecture.md)。开发者委托登录修复后，能在全量测试结束前改为只测登录模块，也能暂停一张工单，或永久撤回这张工单的授权。无论是否重启，用户都能分辨哪些动作真正发生过、哪些还在等待核对。
 

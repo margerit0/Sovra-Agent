@@ -1,20 +1,20 @@
 # F03 验证指南
 
-[规格](spec.md) · [计划](plan.md) · [控制契约](contracts/task-control.md) · [调研及小试验](research.md)
+[规格](spec.md) · [计划](plan.md) · [任务](tasks.md) · [控制契约](contracts/task-control.md) · [调研及小试验](research.md)
 
-**现在只可运行文档和静态样例检查。** 示例使用虚构人物和调用，不需要登录、模型额度、真实工作区或终止任何系统进程。以下分开列出已做的检查、后续实验和发布门槛。
+**可离线运行两张工单的演示和 64 个测试。** 示例使用虚构人物和调用，不需要登录、模型额度、真实工作区或终止任何系统进程。重启指关闭并重开 SQLite 连接，模拟执行端、渠道和临时工作区独立保留；不是结束真实进程。
 
 ## 当前可复现：追踪与控制样例
 
-在仓库根目录使用 PowerShell、Python 3.11+。首行只选择当前会话的功能目录。F03 尚无任务清单，不加 `--require-tasks`。
+在仓库根目录使用 PowerShell、Python 3.11+。首行只选择当前会话的功能目录。
 
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/003-task-control-recovery').Path
-python -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --json
+python -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 python -B -X utf8 tools/check_sdd.py
 ```
 
-预期：目录指向 F03，可发现 `research.md`、`data-model.md`、`contracts/` 和本指南；故事追踪输出 `OK`。下面只检查静态格式、同键内容一致和几项关键预期，不执行控制器。
+预期：目录指向 F03，可发现 `research.md`、`data-model.md`、`contracts/`、`tasks.md` 和本指南；故事追踪输出 `OK`。下面只检查静态格式、同键内容一致和几项关键预期，不执行控制器。
 
 ```powershell
 @'
@@ -40,13 +40,22 @@ print(len(rows), 'static control cases: OK')
 '@ | python -B -X utf8 -
 ```
 
-## 实现后：两张工单的离线旅程
+## 两张工单的离线旅程
 
-以下是[拟建实验](plan.md#project-structure)的约定入口，**当前不存在**。测试使用临时目录、模拟消息接收方、可控时钟和独立记录调用的执行端，不调用真实客户端。
+[实验入口](../../spikes/task_control_recovery/demo.py)使用临时目录、模拟消息接收方、可控时钟和独立记录调用的执行端，不调用真实客户端。
 
 ```powershell
 python -B -X utf8 spikes/task_control_recovery/demo.py
 python -B -X utf8 -m unittest discover -s spikes/task_control_recovery -v
+```
+
+**演示输出**：中断时甲已暂停，收件数为 0。重启并重投后收件数为 1，正常退出请求只指向甲的 `full-test`。人工改动的 `log=verbose` 被保留，恢复后沿用会话。永久停止后，已排队的模拟付费操作启动 0 次；`login` 收到升级请求后仍待核对，直到收到退出证据。此时乙的 `lint` 仍在运行。
+
+**其他分支与回归**：演示只走一条路径。下列分支由自动化测试分别重放。F01、F02 是独立实验，不共用 F03 账本，在仓库根目录分开运行：
+
+```powershell
+python -B -X utf8 -m unittest discover -s spikes/issue_to_result -q
+python -B -X utf8 -m unittest discover -s spikes/provider_subscription -q
 ```
 
 1. 甲跑全量测试，乙处理另一份改动。甲的原请求人说“停一下”。在问题投递前中断，重开记录后重投相同事件两次。核对甲先暂停、再问一次，乙继续；甲的安全调用只请求正常退出，未收到退出证据前不显示已退出。
@@ -73,7 +82,11 @@ python -B -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 
 | 范围 | 结果 | 未证明 |
 |---|---|---|
-| 规格与静态样例 | 6 条 P0 故事、41 个验收场景；SDD 追踪与 17 个样例静态检查通过 | 未运行控制器 |
-| 临时 SQLite 顺序试验 | 24 种排列均最终停止；暂停或停止生效后，旧启动登记 0 次 | 非并发压力测试，未包含真实外部启动 |
-| 临时 Git 补丁试验 | 3 组输入，发现跨文件目标冲突无法只靠补丁检查判定；另发现默认换行转换 | 不能由此推断任意代码可安全自动合并 |
-| F03 实验、客户端、实际退出和写入联验 | 尚未执行 | 不解除真实写入限制 |
+| 规格与静态样例 | 6 条 P0 故事、41 个验收场景；SDD 追踪与 17 个样例静态检查通过 | 只检查文档与样例格式 |
+| 规划期：临时 SQLite 顺序试验 | 24 种排列均最终停止；暂停或停止生效后，旧启动登记 0 次 | 非并发压力测试，未包含真实外部启动 |
+| 规划期：临时 Git 补丁试验 | 3 组输入，发现跨文件目标冲突无法只靠补丁检查判定；另发现默认换行转换 | 不能由此推断任意代码可安全自动合并 |
+| [控制与调度](../../spikes/task_control_recovery/test_control.py) | 17 组契约序列通过。24 种顺序全部最终停止；仅写入最先到达的 6 种实际启动，16 种发生暂停，停止后待发问题送达 0 次 | 事件已分类，不测自然语言识别、真实身份或并发压力 |
+| [恢复与切版](../../spikes/task_control_recovery/test_recovery.py) | 送达、进度提交、工具启动、渠道已收未回执四处分别中断；回执未知不重发，明确未送达最多补发一次。旧评估失效，已撤权工单不恢复 | 模拟出口独立计数，非真实渠道查证或进程崩溃测试 |
+| [人工接管](../../spikes/task_control_recovery/test_workspace.py) | 保留日志和 CRLF 字节；同字段、跨文件目标冲突与未知依赖均先问一次；复核后再改动时旧写入被拦截 | 两个临时文本文件，不是通用合并算法或跨机锁 |
+| 回归 | Python 3.13.5：F01 13、F02 31、F03 64，共 108 个测试通过；17 组序列和 24 种排列为子用例，不另加总 | 不等同于 41 个场景在真实平台验收通过 |
+| T025–T028 真实联验 | 未执行。需分别批准客户端与用量、平台退出与写入、工作区与渠道、真实身份与策略验证 | 不解除真实写入限制 |
