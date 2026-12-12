@@ -1,0 +1,18 @@
+[
+  {"id": "default-estimate", "mode": null, "limit": 300, "spent": 0, "held": 0, "upper": null, "forecast": 20, "gate": "ok", "expected": ["paused", "bound_unknown", 0]},
+  {"id": "default-exact", "mode": null, "limit": 300, "spent": 50, "held": 50, "upper": 200, "forecast": null, "gate": "ok", "expected": ["prepared", null, 200]},
+  {"id": "strict-first", "mode": "strict", "limit": 300, "spent": 0, "held": 0, "upper": 200, "forecast": null, "gate": "ok", "expected": ["prepared", null, 200]},
+  {"id": "strict-second", "mode": "strict", "limit": 300, "spent": 0, "held": 200, "upper": 200, "forecast": null, "gate": "ok", "expected": ["paused", "budget_exhausted", 0]},
+  {"id": "strict-empty", "mode": "strict", "limit": 300, "spent": 300, "held": 0, "upper": 0, "forecast": null, "gate": "ok", "expected": ["paused", "budget_exhausted", 0]},
+  {"id": "strict-unpriced", "mode": "strict", "limit": 300, "spent": 10, "held": 20, "upper": null, "forecast": null, "gate": "ok", "expected": ["paused", "bound_unknown", 0]},
+  {"id": "advisory-below", "mode": "advisory", "limit": 300, "spent": 125, "held": 0, "upper": null, "forecast": 299, "gate": "ok", "expected": ["prepared", null, 0]},
+  {"id": "advisory-at", "mode": "advisory", "limit": 300, "spent": 250, "held": 0, "upper": null, "forecast": 300, "gate": "ok", "expected": ["prepared", "advisory_threshold", 0]},
+  {"id": "advisory-over", "mode": "advisory", "limit": 300, "spent": 315, "held": 0, "upper": null, "forecast": 330, "gate": "ok", "expected": ["prepared", "advisory_threshold", 0]},
+  {"id": "advisory-unpriced", "mode": "advisory", "limit": 300, "spent": 100, "held": 0, "upper": null, "forecast": null, "gate": "ok", "expected": ["prepared", "advisory_unknown", 0]},
+  {"id": "off-authorized", "mode": null, "limit": null, "spent": 0, "held": 0, "upper": null, "forecast": null, "gate": "ok", "expected": ["prepared", null, 0]},
+  {"id": "strict-revoked", "mode": "strict", "limit": 300, "spent": 0, "held": 0, "upper": 100, "forecast": null, "gate": "grant_denied", "expected": ["paused", "grant_denied", 0]},
+  {"id": "advisory-revoked", "mode": "advisory", "limit": 300, "spent": 0, "held": 0, "upper": null, "forecast": 400, "gate": "grant_denied", "expected": ["paused", "grant_denied", 0]},
+  {"id": "off-revoked", "mode": null, "limit": null, "spent": 0, "held": 0, "upper": null, "forecast": null, "gate": "grant_denied", "expected": ["paused", "grant_denied", 0]},
+  {"id": "advisory-fallback", "mode": "advisory", "limit": 300, "spent": 0, "held": 0, "upper": null, "forecast": null, "gate": "route_unapproved", "expected": ["paused", "route_unapproved", 0]},
+  {"id": "off-stopped", "mode": null, "limit": null, "spent": 0, "held": 0, "upper": null, "forecast": null, "gate": "work_denied", "expected": ["paused", "work_denied", 0]}
+]

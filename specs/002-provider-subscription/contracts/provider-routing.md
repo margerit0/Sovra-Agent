@@ -1,0 +1,74 @@
+# F02 路由与费用契约 v1
+
+[数据约束](../data-model.md) · [预算样例](budget-cases.json) · [验证步骤](../quickstart.md)
+
+下列名称是 [Runner Protocol](../../../orca-claude-codex-architecture.md) 的语义扩展，不是现成命令或公网 API。`inspect` 属于能力查询，准备与发送用于 `assess`、`start_assignment`、`deliver_input`、`resume_assignment` 等可能触发模型调用的路径；核对通过 `event`、`report`、`attention` 反馈。全本地也走同样的检查。
+
+## 操作和权限
+
+变更带 `operation_id`、目标和预期版本；身份来自经验证的调用上下文，不信任模型声明。重复操作返回当前记录，不能再次发送；同键异义返回 `id_conflict`，旧版写入返回 `stale_revision`。非法枚举、缺少必填字段、目标或权限无法核实都不得放行。仅提醒或未设预算时允许金额未知；调用后才会出现的用量凭证不作为预检必填项。
+
+| 操作 | 请求的最小信息 | 结果和副作用 |
+|---|---|---|
+| `inspect` 维护者经 Engine → Runner | 设备、角色、客户端、可选配置引用 | 只返回管理来源、是否转发、认证类别、所有可能路径与隔离能力。不得附任务正文、启动模型、改全局选择或创建许可。 |
+| `bind` Engine | 工作键、角色、设备、客户端、任务与角色指定项、设备观测 | 确定初始绑定及来源层，或带原因暂停。已有绑定只复核，不重新择优。 |
+| `switch` 维护者 → Engine | 工作键、角色、原绑定版本、目标配置、目标设备 | 暂停旧出口，核对在途并按目标权限生成交接单。成功才换版；不重放旧请求。 |
+| `recall` 新会话 → Engine | 工作键、角色、绑定版本、引用 | 对原文及派生内容重新鉴权，返回获准的脱敏片段或缺口，不返回已撤权摘要。 |
+| `grant` / `narrow` / `revoke` / `budget` 维护者 → Engine | 配置、允许路径、角色、项目和用途或相应许可 ID；预算另带规则 | 查看或变更许可与规则的脱敏版本。为未授权配置设预算不能启用付费。撤销不删除旧账。 |
+| `prepare` Engine | 请求和工作键、业务操作、当前尝试、角色、绑定版本、内容指纹、受信观测、费用依据 | 查重、核权、核路径、核预算。返回 `prepared` 或 `paused`；严格本地预留与记录原子提交。此时发送数仍为 0。 |
+| `send` 受控出口 | 请求 ID、绑定和尝试版本、实际待发送内容、最新设备证明 | 最终复核并单次交付，返回发送状态；不能将 `prepared` 当作可离线兑现的许可。 |
+| `reconcile` Runner 或授权核对方 → Engine | 原请求 ID、证据来源与 ID、原调用状态、实际路径和费用依据 | 追加脱敏证据，结算或保留预留，输出 `pending`、`verified`、`mismatch` 或确认未发。无新模型调用。 |
+
+## 维护者看到的结果
+
+| 例子 | 预检 | 外发后 |
+|---|---|---|
+| 本机 Router 由 CC Switch 选择 Codex，实际直连 | `外部继承 · CC Switch 管理 · 直连 · 预期使用订阅 · 未调用` | 只有拿到该角色的套餐用量证据后，才显示 `原生订阅已核实` |
+| 云端 Worker 由 Magpie 轮换已批准的 A、B | `任务指定 · Magpie 管理 · 转发 · 预计使用 A/B 订阅池 · 未调用` | 只证实使用该池时显示 `转发使用订阅 · 具体账户待核实`，不填写 A，也不算作原生验收 |
+| 原 Worker 不能固定到 A | `Worker 暂停 · 无法保持原配置 A · 请恢复 A 的独立路由或手动改选` | 不向 B 发送内容；Router 可报告已提交进度 |
+
+## 示例：只检查配置，再尝试付费
+
+下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。
+
+```json
+{
+  "v": 1, "op": "inspect", "role": "worker", "runner_id": "local-1",
+  "client": "claude", "profile_id": "profile-a", "manager": "magpie",
+  "forwarded": true, "auth_class": "gateway", "constrained": true,
+  "possible_routes": [{"service": "svc-a", "account_ref": "acct-7", "billing": "metered"}],
+  "evidence_ref": "obs-41", "usage": "not_called"
+}
+```
+
+即使上述路径和费用许可都有效，设置预算后没有可靠上界时，`prepare` 仍应返回下列决定。维护者能看到恢复建议；普通渠道只收到有权查看的工单进度，不披露账户或预算细节。
+
+```json
+{
+  "v": 1, "op": "prepare", "request_id": "req-9", "work_id": "work-4",
+  "role": "worker", "runner_id": "local-1", "binding_revision": 2,
+  "profile_id": "profile-a", "mode": "strict", "decision": "paused",
+  "reason": "bound_unknown", "usage": "not_called", "reserved": 0,
+  "next_action": "核对整次调用的费用上界，或由维护者另行选择预算模式。"
+}
+```
+
+## 发送与恢复边界
+
+1. `prepare` 的输入来自可信控制面与设备，不采纳模型自报的费用上界、获准账户或权限。预留按 [Window 和 Charge 规则](../data-model.md)计算。离线向量的 `gate` 是前序检查的**模拟结果**，不是调用方可提交的放行字段。
+2. `send` 对内容指纹、执行权、授权版本、当前路由及所有回退、预算窗口和预留再检查。撤销、切换、停止与提交到实际出口必须有唯一顺序：撤销先于交付则该请求不能发；已交付的调用只核对。预检与出口之间禁止依赖可被全局切换的裸代理。不能保证顺序、控制客户端后台重发或联系权威端时暂停，不能只检查一次 CLI 启动。
+3. 只有唯一出口能把请求从 `prepared` 变为 `sending`。先持久化意图，崩溃窗口内不得再发。权限变更且确定尚未外发时取消旧准备并释放预留。回执丢失不释放，`reconcile` 先按原调用核对，迟到证据只记原配置。已确定未发可经新一轮授权和准备重试，不复用旧发送权。
+4. 只在维护者视图展示原因、设备、角色、已发状态及下一步。不同工作或不同配置相互隔离。接单前保留待评估事件，已接单保留 Ticket，均不得隐式回退。若 Router 仍可用，它只能根据已提交事实答复。
+
+| 暂停或提醒码 | 行为与恢复建议 |
+|---|---|
+| `route_unknown` / `route_unapproved` / `isolation_lost` | 证据不足、含越界备用或不能保持原配置；恢复受限路径或明确改选后复核。 |
+| `auth_unavailable` / `quota_exhausted` | 在指定设备恢复登录、代理或额度；不自动开通付费。 |
+| `work_denied` / `grant_denied` | 分别核对执行权与费用许可。已停止工单不得恢复。 |
+| `bound_unknown` / `budget_exhausted` | 严格模式无法证明上界或剩余额度不足，核对预留、消费和有效规则。 |
+| `advisory_threshold` / `advisory_unknown` | **提醒，不是拒绝**；标注金额依据、可能超支或无法估算。 |
+| `outcome_unknown` / `evidence_mismatch` | 核对原请求；矛盾时冻结对应路径、列出受影响的已发请求，保留差异。 |
+
+## 静态预算向量的读法
+
+[budget-cases.json](budget-cases.json) 每行是一笔独立的模拟付费申请。`limit` 为 `null` 代表没有预算；有预算但 `mode` 为 `null` 取严格。`spent` 已结算，`held` 其他请求在途预留，`upper` 为整次可证上界，`forecast` 为含本次在内的全期预测总额；样例均为同一期同一币种的最小单位。`gate` 非 `ok` 时立即暂停。实际使用中已知已结算额达到预算时，即使后续费用未知也要同时提醒已达阈值与剩余费用未知。`expected` 依次为决定、原因或提醒、**新增**预留金额；0 不表示实际免费。仅覆盖本地预留分支，真实授权、并发与外部硬限额另验。

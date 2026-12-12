@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：已建立 SDD 基线，首个功能可离线演练。** 演练使用固定 Issue 和模拟收件箱，真实应用并检查一份 Git 补丁。尚未接入 GitHub 或真实客户端，也不是可部署的 Agent。
+**当前进度：F01 可离线演练，F02 已完成需求澄清与技术规划。** F01 演练使用固定 Issue 和模拟收件箱，真实应用并检查一份 Git 补丁。尚未接入 GitHub 或真实客户端，也不是可部署的 Agent。
 
 ## 从哪里开始
 
@@ -13,7 +13,7 @@
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
 | 第一条 Issue 怎样变成一份可取回的结果 | [F01 规格](specs/001-issue-to-result/spec.md) · [计划](specs/001-issue-to-result/plan.md) · [任务](specs/001-issue-to-result/tasks.md) |
 | 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
-| 如何核对 CC Switch 或 Magpie 管理的订阅和供应商 | [F02 规格](specs/002-provider-subscription/spec.md) · [需求检查](specs/002-provider-subscription/checklists/requirements.md) |
+| 如何核对 CC Switch 或 Magpie 管理的订阅和供应商 | [F02 规格](specs/002-provider-subscription/spec.md) · [计划](specs/002-provider-subscription/plan.md) · [调研](specs/002-provider-subscription/research.md) · [验证指南](specs/002-provider-subscription/quickstart.md) |
 
 ## 项目结构
 
@@ -34,6 +34,11 @@
 │   │   └── quickstart.md               # 复现步骤、结果与限制
 │   └── 002-provider-subscription/      # F02：选择并核对订阅与供应商
 │       ├── spec.md                     # 客户端、实际服务方与计费边界
+│       ├── plan.md                     # 接入边界与验收路径
+│       ├── research.md                 # 客户端、管理工具与限额调研
+│       ├── data-model.md               # 绑定、授权、调用与预算状态
+│       ├── contracts/                  # 操作契约与预算样例
+│       ├── quickstart.md               # 静态检查与后续真实验收矩阵
 │       └── checklists/requirements.md  # 规格质量检查，非实测结果
 ├── spikes/
 │   └── issue_to_result/                # F01 离线演练、示例与测试
@@ -69,4 +74,4 @@ $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/001-issue-to-result').Path
 python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 ```
 
-F02 处于需求澄清阶段，尚未验证真实订阅或外部供应商。上面的命令用于已有计划和任务的 F01。真实写入前还需 F03 撤权验证；离线演练不能替代 AC-01。
+上面的命令用于已有任务清单的 F01。F02 下一步是拆分任务，目前可以按[验证指南](specs/002-provider-subscription/quickstart.md)检查规格和预算契约样例。尚未验证真实订阅或外部供应商。真实写入前还需 F03 撤权验证；离线演练不能替代 AC-01。
