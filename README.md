@@ -13,6 +13,7 @@
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
 | 第一条 Issue 怎样变成一份可取回的结果 | [F01 规格](specs/001-issue-to-result/spec.md) · [计划](specs/001-issue-to-result/plan.md) · [任务](specs/001-issue-to-result/tasks.md) |
 | 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
+| 如何核对 CC Switch 或 Magpie 管理的订阅和供应商 | [F02 规格](specs/002-provider-subscription/spec.md) · [需求检查](specs/002-provider-subscription/checklists/requirements.md) |
 
 ## 项目结构
 
@@ -26,11 +27,14 @@
 ├── docs/
 │   └── user-story-map.md               # 用户故事、优先级与版本范围
 ├── specs/
-│   └── 001-issue-to-result/            # F01：从 Issue 取得修复结果
-│       ├── spec.md                     # 用户场景与成功标准
-│       ├── plan.md                     # 技术方案与目录决策
-│       ├── tasks.md                    # 实现与验收任务
-│       └── quickstart.md               # 复现步骤、结果与限制
+│   ├── 001-issue-to-result/            # F01：从 Issue 取得修复结果
+│   │   ├── spec.md                     # 用户场景与成功标准
+│   │   ├── plan.md                     # 技术方案与目录决策
+│   │   ├── tasks.md                    # 实现与验收任务
+│   │   └── quickstart.md               # 复现步骤、结果与限制
+│   └── 002-provider-subscription/      # F02：选择并核对订阅与供应商
+│       ├── spec.md                     # 客户端、实际服务方与计费边界
+│       └── checklists/requirements.md  # 规格质量检查，非实测结果
 ├── spikes/
 │   └── issue_to_result/                # F01 离线演练、示例与测试
 ├── tools/
@@ -65,4 +69,4 @@ $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/001-issue-to-result').Path
 python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 ```
 
-下一步是 F02 订阅与客户端可行性验证，以及 F03 真实写入前的撤权验证。不要把离线结果标为 AC-01 已通过。
+F02 处于需求澄清阶段，尚未验证真实订阅或外部供应商。上面的命令用于已有计划和任务的 F01。真实写入前还需 F03 撤权验证；离线演练不能替代 AC-01。
