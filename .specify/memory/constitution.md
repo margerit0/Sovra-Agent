@@ -1,50 +1,46 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Sovra Agent Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. 先交付用户结果
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+以用户明确确认的需求为准；未定行为先参考《Super-agent 设计探索》，再核对 DSH 公开原型。Orca 是接入参考，不承担 Sovra 的业务决策。每个 Feature 必须说明谁在什么情况下得到什么结果、怎样独立验收。完成一个 Adapter 不等于完成一个用户故事。
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### II. 个人订阅优先，费用与权限显式选择
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Router 默认优先使用个人 Codex 订阅。Router 和 Worker 分别选择 Codex 或 Claude Code、账户和会话位置，不能要求二者同配。凭据保留在登录所在的 Runner。未显式启用的 API 不得作为回退；认证来源不明时停止调用并留下可诊断的原因。测试不得把模拟认证当作真实订阅证据。
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### III. 用户始终能控制授权
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+只有 Eval 可以依据有效 Policy 创建 Ticket 和 Mandate。订阅、模型输出和追问不能扩大范围。人工停止撤回整单授权；取消一次工具调用不撤回整单授权。旧尝试、重复事件、重新登录或重开 PR 都不能复活已叫停的工单。每个有外部影响的动作在执行前重新核对执行权。
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### IV. 一个对话主体，可恢复的独立工单
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+用户面对一个 Agent。原 Worker 直接处理范围内的追问，Router 汇总带出处的进展并统一答复。Engine 只接受当前尝试的结构化事实，不根据自由文本认定完成。区分收到要求、已经执行与验证通过；只向有权查看的受众披露结果。未完成的验证不得报为成功。
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### V. 切换会话不能改变工作事实
+
+全本地和云端控制面共用业务语义。会话可重建，工单的权威工作区和写权限必须唯一。依赖本机未提交改动时不得改用干净检出。先保存输入和待发动作；崩溃、超时或断线后核对已执行的操作，再决定是否重试。无法确定外部结果时等待核对，不盲目重复写入或发布。
+
+### VI. 验收以可重现证据为准
+
+风险适用时，必须测试重复投递、越权、人工停止、断线恢复和迟到结果。报告区分规格检查、离线模拟、真实客户端验证和端到端验收。交付真实账号功能须有脱敏的真实验证记录；未验证的能力标为待验证，不能降低验收标准来消除阻塞。
+
+## 产品与发布约束
+
+- 目标用户是个人开发者。请求人、审查者和维护者是使用视角，不代表要做多租户平台。
+- 主要、次要、异常、管理描述**故事类型**，与**优先级**独立。P0 阻塞 MVP，P1 阻塞第一版正式发布，P2 是后续增强，P3 为未排期探索。Spec Kit 示例优先级不覆盖此约定。
+- 一个本地演示不是 MVP。MVP 要覆盖个人订阅、两种部署、任务控制、恢复与云端接续；第一版还须覆盖架构正文全部 25 条验收场景。模拟通过不解除真实环境门槛。
+
+## 开发流程与质量门槛
+
+1. 先更新[故事地图](../../docs/user-story-map.md)和范围。每个故事保留全局编号、类型、优先级、归属 Feature、可观察结果和验收引用。
+2. 按用户旅程写 `spec.md`，先澄清会改变范围、权限、费用或交付形式的歧义。记录假设，不把建议写成用户已批准的决定。
+3. 在 `plan.md` 核对以上原则、列出待验证技术风险；按需补充研究、契约与数据模型。按故事生成可验证任务，检查需求与任务覆盖后再写产品代码。
+4. 先用可控输入验证错误路径，再运行获准的真实联调。记录命令、预期、实际结果和未覆盖项；不要提交登录态、密钥或原始私有会话。
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+本宪法约束项目模板、计划与实现。用户变更已确认需求时，先说明影响并同步宪法、架构正文、故事和相关验收，保留变更记录。新增兼容原则升次版本，不兼容的治理变化升主版本，文字澄清升修订版本。每次计划评审核对偏差及处理方式，不能用技术便利覆盖产品要求。
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-12 | **Last Amended**: 2026-12-12
