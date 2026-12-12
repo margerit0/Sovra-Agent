@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：F01、F02、F03 均可离线演练。** F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。尚未接入真实 GitHub、客户端、CC Switch 或 Magpie，不是可部署的 Agent。
+**当前进度：F01–F03 可离线演练，F04 正在澄清需求。** F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。尚未接入真实 GitHub、客户端、CC Switch 或 Magpie，不是可部署的 Agent。
 
 ## 从哪里开始
 
@@ -15,6 +15,7 @@
 | 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
 | 如何核对 CC Switch 或 Magpie 管理的订阅和供应商 | [F02 规格](specs/002-provider-subscription/spec.md) · [计划](specs/002-provider-subscription/plan.md) · [调研](specs/002-provider-subscription/research.md) · [任务](specs/002-provider-subscription/tasks.md) · [验证指南](specs/002-provider-subscription/quickstart.md) |
 | 如何暂停、改令、停止整单或在重启后接续 | [F03 规格](specs/003-task-control-recovery/spec.md) · [计划](specs/003-task-control-recovery/plan.md) · [调研](specs/003-task-control-recovery/research.md) · [任务](specs/003-task-control-recovery/tasks.md) · [验证指南](specs/003-task-control-recovery/quickstart.md) |
+| 合盖后哪些工作能继续、怎样保住本机未提交的改动 | [F04 规格](specs/004-local-cloud-continuity/spec.md) · [需求检查](specs/004-local-cloud-continuity/checklists/requirements.md) |
 
 ## 项目结构
 
@@ -42,14 +43,17 @@
 │   │   ├── contracts/                  # 操作契约与预算样例
 │   │   ├── quickstart.md               # 离线演练与后续真实验收矩阵
 │   │   └── checklists/requirements.md  # 规格质量检查，非实测结果
-│   └── 003-task-control-recovery/      # F03：干预和恢复正在执行的工作
-│       ├── spec.md                     # 并发、改令、叫停、重启与规则变化
-│       ├── plan.md                     # 设计与验收路径
-│       ├── tasks.md                    # 六条故事的离线任务与真实联验
-│       ├── research.md                 # 客户端、退出证据及恢复试验
-│       ├── data-model.md               # 工单状态、执行权与在途事实
-│       ├── contracts/                  # 控制契约与合成事件序列
-│       ├── quickstart.md               # 离线证据与真实联验门槛
+│   ├── 003-task-control-recovery/      # F03：干预和恢复正在执行的工作
+│   │   ├── spec.md                     # 并发、改令、叫停、重启与规则变化
+│   │   ├── plan.md                     # 设计与验收路径
+│   │   ├── tasks.md                    # 六条故事的离线任务与真实联验
+│   │   ├── research.md                 # 客户端、退出证据及恢复试验
+│   │   ├── data-model.md               # 工单状态、执行权与在途事实
+│   │   ├── contracts/                  # 控制契约与合成事件序列
+│   │   ├── quickstart.md               # 离线证据与真实联验门槛
+│   │   └── checklists/requirements.md  # 规格质量检查，非实测结果
+│   └── 004-local-cloud-continuity/     # F04：离开本机仍可继续工作
+│       ├── spec.md                     # 双部署、会话接续、工作区与重连
 │       └── checklists/requirements.md  # 规格质量检查，非实测结果
 ├── spikes/
 │   ├── issue_to_result/                # F01 离线演练、示例与测试
@@ -82,7 +86,7 @@ python -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 
 ## SDD 工作流
 
-项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 是当前工具与实验环境，不代表生产后端已选定。
+项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 是当前工具与实验环境，不代表生产后端已选定。F04 澄清后在其计划阶段统一比较 MVP 生产技术方案，仅针对尚不确定的关键风险做验证，不以新增完整离线演练为前提。
 
 先在故事地图确定用户结果和优先级，再为对应 Feature 编写规格、澄清、计划、任务、一致性检查与验收。`F01` 对应 `specs/001-issue-to-result/`，全局故事编号跨功能保持不变。新检出时可明确选择工作目录，避免依赖未入库的本机指针：
 
@@ -98,4 +102,11 @@ F03 [任务清单](specs/003-task-control-recovery/tasks.md)的 T001–T024 已�
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/003-task-control-recovery').Path
 python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+```
+
+F04 目前可检查规格和工作目录；技术计划与任务清单尚未生成：
+
+```powershell
+$env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/004-local-cloud-continuity').Path
+python .specify/scripts/python/check_prerequisites.py --json --paths-only
 ```
