@@ -1,0 +1,149 @@
+[
+  {
+    "id": "ambiguous-replayed",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "z", "kind": "restart"},
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "t", "kind": "grace_elapsed"}
+    ],
+    "expect": {"state": "paused", "pauses": 1, "questions": 1, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "needs-target",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "owner", "target": null}
+    ],
+    "expect": {"state": "active", "pauses": 0, "questions": 1, "normal": 0, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "viewer-denied",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "viewer"}
+    ],
+    "expect": {"state": "active", "pauses": 0, "questions": 0, "normal": 0, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "quote-only",
+    "events": [
+      {"id": "a", "kind": "quote", "actor": "owner"}
+    ],
+    "expect": {"state": "active", "pauses": 0, "questions": 0, "normal": 0, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "automation-denied",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "bot"}
+    ],
+    "expect": {"state": "active", "pauses": 0, "questions": 0, "normal": 0, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "explicit-pause",
+    "events": [
+      {"id": "p", "kind": "pause", "actor": "owner"},
+      {"id": "t", "kind": "grace_elapsed"}
+    ],
+    "expect": {"state": "paused", "pauses": 1, "questions": 0, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "explicit-cancel",
+    "events": [
+      {"id": "c", "kind": "cancel", "actor": "owner", "call_id": "full-test"}
+    ],
+    "expect": {"state": "active", "pauses": 0, "questions": 0, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "explicit-stop",
+    "events": [
+      {"id": "s", "kind": "stop", "actor": "owner"},
+      {"id": "t", "kind": "grace_elapsed"},
+      {"id": "t", "kind": "grace_elapsed"}
+    ],
+    "expect": {"state": "stopped", "pauses": 0, "questions": 0, "normal": 1, "force": 1, "resumes": 0}
+  },
+  {
+    "id": "exited-before-timeout",
+    "events": [
+      {"id": "s", "kind": "stop", "actor": "owner"},
+      {"id": "e", "kind": "exit", "call_id": "full-test"},
+      {"id": "t", "kind": "grace_elapsed"}
+    ],
+    "expect": {"state": "stopped", "pauses": 0, "questions": 0, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "denied-stop-not-pause",
+    "events": [
+      {"id": "s", "kind": "stop", "actor": "requester"}
+    ],
+    "expect": {"state": "active", "pauses": 0, "questions": 0, "normal": 0, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "cancel-is-not-resume",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "c", "kind": "answer_cancel", "actor": "owner", "pause_id": "p1", "question_id": "q1", "call_id": "full-test"}
+    ],
+    "expect": {"state": "paused", "pauses": 1, "questions": 1, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "resume-once",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "e", "kind": "exit", "call_id": "full-test"},
+      {"id": "r", "kind": "answer_resume", "actor": "requester", "pause_id": "p1", "question_id": "q1"},
+      {"id": "r", "kind": "answer_resume", "actor": "requester", "pause_id": "p1", "question_id": "q1"}
+    ],
+    "expect": {"state": "active", "pauses": 1, "questions": 1, "normal": 1, "force": 0, "resumes": 1}
+  },
+  {
+    "id": "stop-before-answer",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "e", "kind": "exit", "call_id": "full-test"},
+      {"id": "s", "kind": "stop", "actor": "owner"},
+      {"id": "r", "kind": "answer_resume", "actor": "requester", "pause_id": "p1", "question_id": "q1"}
+    ],
+    "expect": {"state": "stopped", "pauses": 1, "questions": 1, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "stale-answer",
+    "events": [
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "e", "kind": "exit", "call_id": "full-test"},
+      {"id": "r", "kind": "answer_resume", "actor": "requester", "pause_id": "p1", "question_id": "q1"},
+      {"id": "p", "kind": "pause", "actor": "owner"},
+      {"id": "late", "kind": "answer_resume", "actor": "requester", "pause_id": "p1", "question_id": "q1"}
+    ],
+    "expect": {"state": "paused", "pauses": 2, "questions": 1, "normal": 1, "force": 0, "resumes": 1}
+  },
+  {
+    "id": "cannot-take-ownership",
+    "events": [
+      {"id": "p", "kind": "pause", "actor": "owner"},
+      {"id": "e", "kind": "exit", "call_id": "full-test"},
+      {"id": "p2", "kind": "pause", "actor": "requester"},
+      {"id": "r", "kind": "resume", "actor": "requester", "pause_id": "p1"}
+    ],
+    "expect": {"state": "paused", "pauses": 1, "questions": 0, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "pause-only-delegate",
+    "events": [
+      {"id": "p", "kind": "pause", "actor": "delegate"},
+      {"id": "e", "kind": "exit", "call_id": "full-test"},
+      {"id": "r", "kind": "resume", "actor": "delegate", "pause_id": "p1"}
+    ],
+    "expect": {"state": "paused", "pauses": 1, "questions": 0, "normal": 1, "force": 0, "resumes": 0}
+  },
+  {
+    "id": "no-revival",
+    "events": [
+      {"id": "s", "kind": "stop", "actor": "owner"},
+      {"id": "z", "kind": "restart"},
+      {"id": "a", "kind": "ambiguous_stop", "actor": "requester"},
+      {"id": "r", "kind": "resume", "actor": "owner", "pause_id": "p1"}
+    ],
+    "expect": {"state": "stopped", "pauses": 0, "questions": 0, "normal": 1, "force": 0, "resumes": 0}
+  }
+]
