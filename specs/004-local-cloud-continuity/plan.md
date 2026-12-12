@@ -6,7 +6,7 @@
 
 交付目标是电脑合盖后仍能追问和委托，回来后只在绑定的本机工作区验证未提交改动。在云端模式，可信休眠或主动离线通知立即触发接续评估；意外断线默认等待 30 秒，可配置。等待不阻塞撤权。设备上线后先核对旧调用和工作区，保留有效云端会话，用户可手动切回。全本地休眠不转云。
 
-**范围**：五项行为已确认。F01–F04 共用的[技术选型](../../docs/tech-stack.md)已采纳全 Go 后端，其余四项待评审。无第四套 Python 演练，无生产工程初始化，不改变 [F01](../001-issue-to-result/plan.md)、[F02](../002-provider-subscription/plan.md)、[F03](../003-task-control-recovery/plan.md) 已有实验的证据等级。
+**范围**：五项行为已确认。F01–F04 共用的[技术选型](../../docs/tech-stack.md)已采纳全 Go 后端与 SQLite + WAL，其余三项待评审。现阶段只验证影响选型的具体风险，不新增整套 Python 模拟系统，不初始化生产工程，不改变 [F01](../001-issue-to-result/plan.md)、[F02](../002-provider-subscription/plan.md)、[F03](../003-task-control-recovery/plan.md) 已有实验的证据等级。
 
 ## Technical Context
 
@@ -14,10 +14,10 @@
 |---|---|
 | 语言与项目类型 | [ADR 001 已采纳](../../docs/adr/001-backend-runtime.md)：Engine 与 Runner 共用一个 Go 模块，基线为 Go 1.27.x。Windows 个人电脑和 Linux 自有云主机为首个目标组合。两种部署共用领域逻辑。 |
 | 主要依赖 | Go 标准库进程、TLS、HTTP、SQL 与测试；候选 `modernc.org/sqlite`、`github.com/coder/websocket`，设备内受限工具桥按需验证 MCP。Git 和两种官方客户端由用户在获准设备单独安装。 |
-| 存储 | 仅活动 Engine 写权威账本。本机磁盘 SQLite、受限证据文件、Runner 原操作记录。证据期限按项目、全局、默认 30 天依次取值；过期或提前清理不影响基础记录。 |
+| 存储 | [ADR 002 已采纳](../../docs/adr/002-storage.md)。两种部署统一使用 Engine 所在主机本地磁盘的 SQLite + WAL，默认完整同步。仅活动 Engine 写权威账本。Runner 保存原操作记录。受限证据文件的期限按项目、全局、默认 30 天依次取值，过期或提前清理不影响基础记录。 |
 | 传输与部署 | 本机进程内通道，远端 Runner 主动连出双向认证 WSS。云端角色与本机工具分别选址，不复制源码工作区、凭据或会话目录。 |
 | 规模与时序 | 一个维护者、一个活动 Engine、首轮两台设备。普通名额按 1、2 测试，已有单人工唤醒额外最多 1。休眠额外等待 0 秒，意外断线按 29/30 秒及配置后 9/10 秒分界测试；不把模型耗时算作等待策略。 |
-| 测试 | 现阶段仅规格追踪、静态样例、临时数据库顺序试验。建工程后按同一组契约运行单元、并发、跨进程与断线测试，再分开验两端真实客户端、平台、渠道和用量。 |
+| 测试 | 现阶段检查规格追踪、静态样例和临时数据库的提交顺序、锁竞争与进程中断。建工程后按同一组契约运行单元、并发、跨进程与断线测试，再分开验两端真实客户端、平台、渠道和用量。 |
 
 ## Constitution Check
 
@@ -51,7 +51,11 @@
 - `docs/tech-stack.md`、`docs/system-architecture.md`、`docs/adr/`：共享选型、进程职责和五份可独立替换的决策记录。
 - `specs/004-local-cloud-continuity/`：[规格](spec.md)、[清单](checklists/requirements.md)、本计划、[研究](research.md)、[数据模型](data-model.md)、[Runner 契约](contracts/runner.md)、[时序样例](contracts/handoff-cases.json)及[验证指南](quickstart.md)。`tasks.md` 留给后续任务阶段。
 
-### Source Code（待评审，尚未创建）
+### ADR 002 单项试验
+
+用 [spikes/sqlite_stop/test_stop.py](../../spikes/sqlite_stop/test_stop.py) 隔离验证 US-005、US-020 的一个假设。保持历史读取或另一笔写事务，检查停止能否提交、旧代次能否再次登记动作。再让写进程在提交前后分别退出，重新打开临时库核对撤权和待办。该文件只测 SQLite，避免引入会话、网络和调度器对锁行为的干扰。结果见[验证指南](quickstart.md)，不计为 SC-007 通过。
+
+### 生产代码（待评审，尚未创建）
 
 ```text
 cmd/sovra/                 # 统一入口，选择 local / engine / runner / ctl
@@ -68,4 +72,4 @@ tests/contract/            # 跨部署契约与离线时序
 tests/integration/         # 默认隔离，真实客户端及真实写入另行授权
 ```
 
-单元测试与 Go 包同目录。领域逻辑与外部适配器分离，防止客户端或连接状态决定授权。只在实际交付故事时创建所需目录；不建空项目骨架，不引用实验包。本阶段到设计为止，下一步是评审其余四项提案后拆分生产任务，再做需求与任务覆盖检查。
+单元测试与 Go 包同目录。领域逻辑与外部适配器分离，防止客户端或连接状态决定授权。只在实际交付故事时创建所需目录，不建空项目骨架，不引用实验包。其余三项提案评审通过后拆分生产任务，再做需求与任务覆盖检查。
