@@ -57,7 +57,7 @@
 
 **ADR 004 单项检查**：`spikes/client_protocol/check_interfaces.py` 在临时目录中对比 Codex 默认与实验协议，检查 Claude Code 是否同时声明流式输入、输出与工具限制。`test_interfaces.py` 用合成反例检查缺字段、帮助文本误匹配和环境隔离。对应 US-002 的能力检查和 US-016 的拒绝隐式替代；不加载用户项目、不做身份查询，不是 T017–T020 的真实验收。
 
-**生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，`internal/provider/` 分离角色配置与官方客户端，`internal/runner/` 在登录设备核对能力，`internal/store/` 保留脱敏用量与预算预留。真实客户端许可、原生订阅归属与外部配置隔离仍需逐项核实。
+**生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，`internal/provider/` 分离角色配置与官方客户端，`internal/runner/` 在登录设备核对能力，`internal/store/` 保留脱敏用量与预算预留。按 [ADR 005](../../docs/adr/005-frontend.md)，`internal/control/` 向维护者提供配置核对、改选及费用许可操作，不接收登录凭据，不把单工单控制权当作付费授权。真实客户端许可、原生订阅归属与外部配置隔离仍需逐项核实。
 
 ```text
 specs/002-provider-subscription/

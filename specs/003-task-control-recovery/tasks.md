@@ -72,6 +72,11 @@
 - [ ] T027 [US4] 与 F01/F04 检查真实工作区、跨机唯一写权限、实际渠道回执和断线恢复，在 `specs/003-task-control-recovery/quickstart.md` 记录脱敏证据（SC-004、SC-007）。
 - [ ] T028 [US5] 与 F05/F07 核对真实对话身份、控制意图、通知受众、问答与规则生效，按 `specs/003-task-control-recovery/quickstart.md` 保留待验项（SC-005、SC-006、SC-009）。
 
+## ADR 005 · 直接控制入口选型（不代替真实联验）
+
+- [X] T029 [US3] 在 `spikes/task_control_recovery/test_local_pipe.ps1` 检查同一系统账号的自动进程是否能连入本机管道。将对端身份、人工权限和两种部署的边界写入 `research.md`、`contracts/task-control.md`（FR-003、SC-008、EX-14）。
+- [X] T030 [US3] [US4] 在 `spikes/task_control_recovery/test_control.py` 重放直接入口的旧恢复回执、离线停止和重投，分别检查历史决定、当前工单和原调用；按 `quickstart.md` 核对证据等级（FR-004、FR-005、FR-010、SC-003、SC-007、SC-008）。
+
 ## 依赖、并行与交付策略
 
-准备 → 共用记录与出口 → US1 调度 → US2 原调用 → US3 撤权 → US4 恢复 → US5 询问 → US6 切版 → 离线交付。先跑最小两单，再加入每个失败分支。同文件串行。US1、US2 和 US6 在各自测试与实现之间不并行；US3 的 T008/T009、US4 的 T012/T013、US5 的 T017/T018 可分别并行。后四项按授权、部署和所依赖功能单独验收，真实写入前必须先验证能撤权。
+准备 → 共用记录与出口 → US1 调度 → US2 原调用 → US3 撤权 → US4 恢复 → US5 询问 → US6 切版 → 离线交付。先跑最小两单，再加入每个失败分支。同文件串行。US1、US2 和 US6 在各自测试与实现之间不并行；US3 的 T008/T009、US4 的 T012/T013、US5 的 T017/T018 可分别并行。T025–T028 按授权、部署和所依赖功能单独验收，真实写入前必须先验证能撤权。

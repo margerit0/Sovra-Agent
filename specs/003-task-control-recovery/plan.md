@@ -10,7 +10,7 @@
 
 ## Technical Context
 
-- **实验环境**：Python 3.11+ 标准库、`unittest`、临时 SQLite、固定文本样例和 Git。先在个人 Windows 设备离线运行；用模拟执行端代表本机与自有云。生产方案见 [MVP 技术选型提案](../../docs/tech-stack.md)，未以实验栈定案。
+- **实验环境**：Python 3.11+ 标准库、`unittest`、临时 SQLite、固定文本样例和 Git。先在个人 Windows 设备离线运行；用模拟执行端代表本机与自有云。生产方案见 [MVP 技术选型](../../docs/tech-stack.md)，未以实验栈定案。
 - **信任边界**：固定事件提供来源、已核实身份、当前策略及分类后的意图。Engine 决定权限和状态，Router 统一答复，Worker 提交处理事实，Runner 按原调用执行或核对。模拟出口独立计数，不用控制器自报成功代替实际接收。离线不解析真实账号或任意命令，不读取客户端配置。
 - **规模与时序**：普通名额按 1、2 两组测试，另有且仅有一个人工唤醒名额；控制决定无需等待工作名额。长测试采用可阻塞的替身，要求新指令被处理先于原测试返回，而非以延时猜测。重试、宽限期和断线用可推进的测试时钟。
 - **范围**：每张工单只有一个权威工作区和一个有效工作执行者。参考 [F01 的交付规则](../001-issue-to-result/spec.md) 与 [F02 的发送契约](../002-provider-subscription/contracts/provider-routing.md)，不把两套实验数据库直接拼成产品。跨机写权限交由 F04 联验；跨渠道身份与评审、全局暂停分别与 F05、F07 联验。
@@ -59,14 +59,16 @@
 
 ## Project Structure
 
-**生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，`internal/domain/` 定义控制与授权规则，`internal/engine/` 仲裁，`internal/runner/` 和渠道适配器分别在最终出口核权。`internal/control/` 供维护者直接控制。单机与跨机共用验收条件。
+**生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，`internal/domain/` 定义控制与授权规则，`internal/engine/` 仲裁，`internal/runner/` 和渠道适配器分别在最终出口核权。按 [ADR 005](../../docs/adr/005-frontend.md)，`cmd/sovra/` 解析 `ctl` 动作，`internal/control/` 负责本机对端校验、请求关联和按受众显示结果，不另写一套控制规则。单机与跨机共用验收条件。
+
+**ADR 005 单项验证**：在 `spikes/task_control_recovery/test_control.py` 复用已有的直接入口替身与临时账本，检查恢复回执迟到和停止回执丢失。`spikes/task_control_recovery/test_local_pipe.ps1` 单独验证 Windows 的“仅当前用户”管道能否排除同账号自动进程；只传合成标记，不接入控制器。两项分别验证业务事实和传输边界，不创建生产 CLI 或 F07 面板。
 
 ```text
 specs/003-task-control-recovery/
 ├── spec.md                       # 6 条故事、5 项澄清及 41 个场景
 ├── checklists/requirements.md    # 规格质量检查
 ├── plan.md                       # 技术计划、交付边界与追踪关系
-├── tasks.md                      # T001–T024 离线；T025–T028 真实联验
+├── tasks.md                      # T001–T024 离线；T025–T028 真实联验；T029–T030 接口选型
 ├── research.md                   # 上游能力与设计试验
 ├── data-model.md                 # 状态、授权、调用与恢复约束
 ├── contracts/

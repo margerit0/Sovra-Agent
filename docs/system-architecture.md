@@ -2,18 +2,18 @@
 
 [技术选型](tech-stack.md) · [需求基线](../orca-claude-codex-architecture.md) · [F04 数据模型](../specs/004-local-cloud-continuity/data-model.md) · [接口契约](../specs/004-local-cloud-continuity/contracts/runner.md)
 
-本文按[技术选型](tech-stack.md)区分已采纳与待评审的实现方案，不改变架构第 1–10 节的用户行为。**Router 和 Worker 是会话角色，Runner 是设备上的执行程序。** 同一台设备可以只提供代码工具，不必同时运行模型。
+本文按[五项技术决策](tech-stack.md)说明拟实现的边界，不改变架构第 1–10 节的用户行为。**Router 和 Worker 是会话角色，Runner 是设备上的执行程序。** 同一台设备可以只提供代码工具，不必同时运行模型。
 
 ## 两种部署，选择其一
 
 ```text
 全本地（个人电脑）
-  GitHub / 本机控制 → Engine ── 本机 SQLite、待发记录、证据区
+  GitHub / 本机 ctl → Engine ── 本机 SQLite、待发记录、证据区
                         ↕ 进程内消息
                      Runner ── 角色会话、原工作区工具
 
 自有云（协调常驻云端）
-  GitHub / 云主机本机控制 → Engine ── 云主机本地 SQLite、待发记录、证据区
+  GitHub / 云主机 ctl → Engine ── 云主机本地 SQLite、待发记录、证据区
                             ↕                 ↑ 本机主动连出 WSS 与 HTTPS
                          云端 Runner          │
                        获准的角色会话          │
@@ -29,6 +29,12 @@
 [ADR 003](adr/003-runner-transport.md) 将控制消息和正文传输分开。Runner 与 Engine 通过 WSS 交换指令、引用和回执。上传日志或取回差异时，Runner 另开 HTTPS 连接。两条路径均以双向 TLS 核对身份，按当前工单范围核权。控制连接重建后先同步控制状态，再按原操作核对事实。仅换连接不会重启命令或切换会话。
 
 [ADR 004](adr/004-agent-integration.md) 将客户端和工具执行分开。每个角色会话由所在设备的 Runner 启动独立客户端进程，通过标准输入输出交换结构化事件。客户端只在隔离目录运行，不直接持有项目写权限。设备内工具桥把意图交给 Runner，经 Engine 核权后发往绑定工作区。测试提交先返回调用标识，用户改令时无需等测试结束。模型请求与工具请求分开核权，工具桥不能替代费用控制。
+
+## 两个入口怎样控制同一张工单
+
+[ADR 005](adr/005-frontend.md) 将自然语言判断与直接操作分开。原对话由 Gate 和 Eval 核对叫停意图，Router 统一答复。`sovra ctl` 在活动 Engine 所在主机提交明确动作，不经过模型或 Worker 队列。两个入口都由 Engine 复核身份、目标、操作和当前权限，提交到同一份控制记录。CLI 不直写数据库，Runner 的设备身份不代表维护者。
+
+本机 Runner 失联但云端 Engine 正常时，维护者仍可在云主机撤权，离线调用显示待核对。Engine 自身无法联系时，CLI 不显示撤权成功。回执丢失先查原请求，分别展示历史决定、当前工单和命令终态。V1 面板复用相同规则，单工单暂停与全局暂停分别保存。
 
 ## 一张登录修复工单的端到端路径
 

@@ -447,6 +447,8 @@ dropped
 
 维护者可以按人员、工单范围和动作显式授予或撤销控制权。仅授予暂停权不包含恢复权，解除他人发起的暂停也须有相应权限。对话和直接控制入口都在操作生效前核对身份、目标、动作与当前规则；排队、重试和跨渠道消息不得绕过复核。身份不明的请求、CI 和机器人不能行使人工控制权。控制决定保留依据，不改变原工单的执行范围或另行计费的许可。
 
+按 [ADR 005](docs/adr/005-frontend.md)，MVP 的直接入口为活动 Engine 所在主机上的 `sovra ctl`，不依赖模型、工作名额或完整面板。它只提交明确的控制请求，不直接写账本。Engine 按当前权限提交决定；丢失回执后按原请求号核对，区分当次决定、工单现状和在途命令的实际结果。设备配对或同一系统账号本身不授予人工控制权。
+
 ### 单工单暂停与恢复
 
 用户只说“停一下”时，先核实发言人、干预意图和目标。若能唯一确定工单且用户有暂停权，但不清楚是取消某次调用、暂停还是永久停止，Engine 先对该单执行安全暂停，再由 Router 在原对话说明在途情况并只问一个具体问题。目标不明确时先问目标，不批量暂停。明确指令按所请求的动作核权，不额外询问，也不把无权执行的停止指令改成暂停。
@@ -465,7 +467,7 @@ dropped
 
 正常结单保留订阅与 Mandate。PR 重开恢复跟踪，不等于重新授权执行。人工追问经第 6 节复核后才能恢复执行。[DSH 交付与恢复](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/docs/003-execution.md)
 
-**永久停止不同于单工单暂停或取消一次工具调用。** Panel 核权并确认停止后直接生效；对话中的叫停请求由 Gate 和 Eval 判断，Worker 不能自行认定用户已撤回授权。人工停止撤回 Mandate，结束当前 Assignment，取消待执行的调用，按原 ID 核对已启动的调用。旧工单不再接收输入，迟到结果只供核对。除非另一张工单退回了同一条消息，否则停止指令本身不再进入 Eval。若用户说“停止这单，改做另一件事”，新工作仍需单独接受并创建新的 Ticket 和 Mandate。[DSH 人工停止](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/docs/002-authorization.md)
+**永久停止不同于单工单暂停或取消一次工具调用。** CLI 或 Panel 的明确停止请求经 Engine 核权确认后直接生效；对话中的叫停请求由 Gate 和 Eval 判断，Worker 不能自行认定用户已撤回授权。人工停止撤回 Mandate，结束当前 Assignment，取消待执行的调用，按原 ID 核对已启动的调用。旧工单不再接收输入，迟到结果只供核对。除非另一张工单退回了同一条消息，否则停止指令本身不再进入 Eval。若用户说“停止这单，改做另一件事”，新工作仍需单独接受并创建新的 Ticket 和 Mandate。[DSH 人工停止](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/docs/002-authorization.md)
 
 整单停止采用**分级终止**。撤权立即生效，不等命令退出。对本单可单独控制的任务先请求正常退出；宽限期届满后，按原调用 ID 重新核对，只强制终止仍在运行、由本单独占且可安全中断的任务。共享服务、归属不明的命令、高风险写入及离线设备上未确认的操作保留待核对原因，不强制终止。用户能分别看到工单已撤权和各项命令的实际结果；发出终止请求不等于已退出。不得自动回滚已有改动或重发已提交的动作。
 
@@ -500,7 +502,7 @@ Engine 将主会话记录与待发消息一起提交，再经 Outbox 投递。�
 
 ### Panel 的监督操作
 
-Panel 首页先列需要人处理的工单，再列系统健康问题，并可从一条 Trigger 追到 Eval、Mandate、Ticket 和 Assignment。用户可以在面板执行以下操作。[DSH Panel](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/docs/005-panel.md)
+V1 的 F07 提供可操作的 Web Panel，不以 MVP 的 CLI 或只读列表代替。首页先列需要人处理的工单，再列系统健康问题，并可从一条 Trigger 追到 Eval、Mandate、Ticket 和 Assignment。用户可以在面板执行以下操作。[DSH Panel](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/docs/005-panel.md)
 
 - 全局暂停处理时，Source 继续保存事件，进行中的 Worker 轮次可以结束。新 Eval、Eval 超时计时、派工、输入及回复投递暂停。恢复时顺序处理积压，Eval 截止时间顺延，需唤醒的已结束工单先复核授权。
 - 将仍由 Worker 持有的人工追问送回 Eval，或重新评估尚无有效判断的 Trigger。保留退回原因和订阅关系。若重新关联到原工单，可再次投递该条输入，但不重复确认或执行已完成的操作。
@@ -589,7 +591,7 @@ tool_call_id
 5. 实现 Codex PTY Adapter，提供原生 TUI 的人工接管和调试入口
 6. 实现 Claude stream-json Adapter，验证 Router 和 Worker 的结构化事件
 7. 实现持久化、Thread 多订阅者分发、候选合批与逐项提交，再接入 Inline & Spill、链式召回和 Policy 变更重评
-8. 实现工作区环境绑定、普通与人工唤醒 Slot、后台命令、定向取消、工具结果核对、停止与恢复
+8. 实现工作区环境绑定、普通与人工唤醒 Slot、后台命令、定向取消、工具结果核对、停止与恢复，验证原对话和同机 CLI 两个控制入口
 9. 实现全本地启动模式
 10. 接入云端持久化与调度，验证云端双 Provider、跨机接续和本机、托管、按需环境的工具回传
 11. 接入外部 Watchdog、静默复现与修复规则、Router 统一回复、分渠道 Outbox 和可操作的 Panel，用下表场景验收

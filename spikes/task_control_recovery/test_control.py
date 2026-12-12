@@ -138,6 +138,51 @@ class Redirect(Case):
         self.assertEqual(self.e.ticket('A').cursor, 0)
 
 
+class DirectControl(Case):
+    """ADR 005: 'panel' is the fixture's direct input, not a running CLI or web UI."""
+
+    def test_old_resume_receipt_does_not_describe_the_current_pause(self):
+        control = self.e.control
+        self.assertEqual(control('first', 'pause', 'owner', source='panel'), 'paused')
+        first = self.e.ticket('A').pause['id']
+        resume = dict(kind='resume', actor='owner', source='panel', pause_id=first)
+        self.assertEqual(control('r1', **resume), 'resumed')
+        self.assertEqual(control('second', 'pause', 'requester'), 'paused')
+        self.e.restart()
+        current = self.e.ticket('A')
+        self.assertNotEqual(current.pause['id'], first)
+        self.assertEqual(current.pause['by'], 'requester')
+        self.assertEqual(control('r1', **resume), 'resumed')  # original decision
+        self.assertEqual(control('r2', **resume), 'stale')    # new request, old pause
+        self.assertEqual(self.e.status('A')['state'], 'paused')
+        self.assertEqual(self.e.ticket('A'), current)
+        self.assertEqual(self.e.schedule(), [])
+
+    def test_lost_stop_receipt_with_offline_tool_at_capacity(self):
+        self.launch()
+        self.r.offline.add('A')
+        self.e.control('s1', 'stop', 'owner', source='panel')  # discard reply
+        self.e.restart()
+        self.assertEqual(self.e.control('s1', 'stop', 'owner', source='panel'), 'stopped')
+        self.assertEqual(self.e.control('s1', 'stop', 'owner', source='panel', target='B'), 'conflict')
+        status = self.e.status('A')
+        self.assertEqual((status['state'], status['mandate']), ('stopped', 'withdrawn'))
+        self.assertEqual(status['pending'], {'full-test': 'outcome_unknown'})
+        self.assertEqual(self.e.status('B')['state'], 'active')
+        self.assertEqual(self.r.normal, [])
+        self.r.offline.clear()
+        self.e.reconcile('A')
+        self.e.reconcile('A')
+        self.assertEqual(self.r.normal, [('A', 'full-test')])
+        self.assertIn('full-test', self.e.status('A')['pending'])
+        self.r.exit(('A', 'full-test'))
+        self.e.reconcile('A')
+        self.assertEqual(self.e.status('A')['pending'], {})
+        self.assertEqual(self.e.status('A')['state'], 'stopped')
+        self.assertFalse(self.e.verified('A'))
+        self.assertEqual(len(self.r.starts), 1)
+
+
 class Stop(Case):
     def test_denied_ignored_or_stale(self):
         for source in ('panel', 'chat'):

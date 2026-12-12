@@ -9,7 +9,7 @@
 | `Ticket` 工单 | `ticket_id`、`requester`、`mandate_id`、`workspace_id`、`phase`、`epoch`、`instruction_rev` | 唯一工单、原请求人和权威工作区。`epoch` 是当前执行权的代次，单调递增；`instruction_rev` 表示最新适用要求。不得用会话标识替代。 |
 | `Mandate` 接单授权 | `mandate_id`、`basis`、`scope`、`policy_rev`、`status` | 只有有效评估接受时创建。记录原来源、请求人、准入依据与规则强度。`valid`、人工 `withdrawn`、复核失败 `revoked` 不混用。暂停不撤权。 |
 | `ControlGrant` 人工控制许可 | `actor`、`target_scope`、`actions`、`revision`、`status` | 仅维护者可授予或撤回。限制在特定人、工单范围与操作；不得拼接多条不完整许可。机器人和 CI 不能获得许可。不是 Mandate 或 [F02 付费许可](../002-provider-subscription/data-model.md)。 |
-| `ControlEvent` 控制请求 | `source`、`event_id`、`actor`、`target`、`intent`、`fingerprint`、`decision`、`reason` | 原来源与事件标识唯一，保存可信身份依据、目标、请求意图、判定版本和结果。同键异文隔离；事件重投只读原结论，不重新应用。 |
+| `ControlEvent` 控制请求 | `source`、`event_id`、`actor`、`target`、`intent`、`call_id`、`pause_id`、`fingerprint`、`policy_rev`、`grant_rev`、`decision`、`reason` | 原来源与事件标识唯一；直接入口的请求号是 `event_id`。按动作关联原调用或本次暂停，决定与状态变更一起提交。同键异文隔离；重投不重新应用。查看回执时另查当前权限、工单和原调用状态。 |
 | `Pause` 单次暂停 | `pause_id`、`ticket_id`、`opened_by`、`prior_phase`、`baseline_ref`、`state` | 每单至多一次未解除的暂停。重复暂停不改发起人。明确恢复只作用于对应暂停；停止使其失效。暂停前已受阻不因解除暂停自动变成可运行。 |
 | `Question` 待回答问题 | `question_id`、`ticket_id`、`event_id`、`pause_id`、`audience`、`state` | 同单一次只向人提出一个具体问题。停止范围问题必须绑定本次暂停；问目标时还没有暂停，不泄露不可见工单。回答、过期、已取代都保留出处。 |
 
