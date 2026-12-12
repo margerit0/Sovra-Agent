@@ -11,7 +11,7 @@
 ## Technical Context
 
 - **环境和依赖**：实验用 Python 3.11+ 标准库、`unittest`、临时 SQLite，先在个人 Windows 设备离线运行。自有云 Linux Runner 共用契约。单文件账本只验证本地竞争；不把共享文件当作跨机协调服务，也不锁定生产语言、存储或通信框架。
-- **接入边界**：沿用[架构第 4、5、8 节](../../orca-claude-codex-architecture.md)。Engine 管理授权、角色绑定和预算，Runner 在登录设备检查并约束出口。Codex app-server、Claude Code 非交互事件流是后续接入候选。外部工具管理配置，不接管 Sovra 权限；系统不接管登录、购额或修改全局设置。
+- **接入边界**：沿用[架构第 4、5、8 节](../../orca-claude-codex-architecture.md)。Engine 管理授权、角色绑定和预算，Runner 在登录设备检查并约束出口。[ADR 004](../../docs/adr/004-agent-integration.md) 选用 Codex app-server 和 Claude Code 双向 stream-json。外部工具管理配置，不接管 Sovra 权限；系统不接管登录、购额或修改全局设置。
 - **可观测目标**：先覆盖 2 个角色、2 种客户端、2 类部署、2 款管理工具。预检调用数、越权接收数、未批准付费数、重放次数和原始凭据泄露数均为 0。模拟出口独立计数，不能只断言内部状态是“已拒绝”。
 - **并发边界**：同一配置所有角色和设备共用唯一权威账本。不同配置不共享预算。无法取得当前执行权、约束路由或验证严格限额时，宁可暂停，不允许本地缓存自行放行。仅提醒模式的金额未知不是拒绝理由。
 
@@ -54,6 +54,8 @@
 | FR-007 → SC-005 | 注入延迟、缺失、矛盾与重复凭据，核对原调用次数 | 真实证据关联不到请求时保留缺口。EX-08、EX-09 |
 
 ## Project Structure
+
+**ADR 004 单项检查**：`spikes/client_protocol/check_interfaces.py` 在临时目录中对比 Codex 默认与实验协议，检查 Claude Code 是否同时声明流式输入、输出与工具限制。`test_interfaces.py` 用合成反例检查缺字段、帮助文本误匹配和环境隔离。对应 US-002 的能力检查和 US-016 的拒绝隐式替代；不加载用户项目、不做身份查询，不是 T017–T020 的真实验收。
 
 **生产接续提案**：按 [F04 共用布局](../004-local-cloud-continuity/plan.md#project-structure)，`internal/provider/` 分离角色配置与官方客户端，`internal/runner/` 在登录设备核对能力，`internal/store/` 保留脱敏用量与预算预留。真实客户端许可、原生订阅归属与外部配置隔离仍需逐项核实。
 

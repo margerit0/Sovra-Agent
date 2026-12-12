@@ -1,6 +1,6 @@
 # F02 技术调研：哪些事情能在发送前确认？
 
-2026-12-12 · [规格](spec.md) · [实施计划](plan.md) · 依据为上游文档与本地合成数据，不是用户环境的运行记录。
+2026-12-12 · [规格](spec.md) · [实施计划](plan.md) · 区分上游文档、已安装客户端的接口声明和合成用量试验。没有启动真实模型会话或核验个人登录。
 
 结论：**选择了谁、允许发给谁、最终由谁扣费，是三个不同的问题。** 前两个在发送前解决，第三个要在调用后凭证据核对。估价不回答第三个问题，也不能单独满足严格预算。
 
@@ -16,7 +16,21 @@
 
 **舍弃的方案**：不以工具未报错、登录状态、模型名、共享账户的总量变化或另一角色的账单判定通过。只有请求关联可靠、能区分服务方、账户和计费类别的证据才可核实；套餐扣减归属不清则保留待核实。
 
-**部署限制**：在用户控制的设备上使用获准的官方客户端，不把本机登录态搬到云端。OpenAI 在上述 app-server 文档中区分本地/开源场景与托管服务，[自托管 VM 指南](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)描述的是另一套授权流程，不能据此推断任意云 Runner 已获许可。实测前逐环境核对适用的接入方式；不满足条件的组合保留缺口，不换成 API 凑数。
+**部署限制**：OpenAI 的 [app-server 认证说明](https://developers.openai.com/codex/app-server/#auth-endpoints)明确排除商业或托管服务使用该认证，不能把本地或开源应用的说明直接套用到自有云。另一条 [Sign in with ChatGPT 接入路径](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server)由应用管理授权和续期，[自托管 VM 指南](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)还涉及转移本地凭据。这不等于用户在各机独立登录原版客户端。当前不采用凭据迁移；在核实个人自用部署的适用路径之前，相关云端组合保持未通过，不用 API 补缺口。
+
+### ADR 004 两款客户端的使用边界
+
+[ADR 004](../../docs/adr/004-agent-integration.md) 采纳的是会话接口，不是对所有运行位置的许可判断。以下是选择及其可被推翻的条件。
+
+**Codex**。按 [app-server 协议](https://developers.openai.com/codex/app-server/)，启动后先完成 `initialize`、`initialized`，再按明确的线程 ID 启动或恢复。`turn/steer` 对应当前轮次；`turn/interrupt` 针对整轮而非其中某个测试。若改令与轮次结束交错，先核对输入是否已被接收，不能在旧轮和新轮各发一次。按安装版本导出协议，不以在线文档中的可选能力代替本机证据。
+
+本机 `codex-cli 0.177.1` 的默认 `thread/start` 没有 `dynamicTools`，另导出 `--experimental` 才出现。故先选[受限 MCP 工具](https://developers.openai.com/codex/mcp/)，不依赖实验字段。`CODEX_HOME` 用于选择配置和会话目录；[凭据存储](https://developers.openai.com/codex/auth/)还可能使用系统密钥库，不能用目录不同证明账号隔离。`refreshToken: false` 不是零网络或零副作用保证，本次没有执行账户查询。
+
+**Claude Code**。按 [CLI 参考](https://code.claude.com/docs/en/cli-reference)优先验证 `-p --input-format stream-json --output-format stream-json --verbose`，恢复时指定原 `--resume` ID，不能按最近会话猜测归属。`--replay-user-messages` 仅作输入回执。先在空白工作目录核查 `--restricted`、`--tools ""`、`--strict-mcp-config` 与指定工具桥的组合；不得把 `--allowedTools` 当作移除其他工具的清单。还需检查托管设置、钩子、插件、子进程和其他联网能力，禁止跳过审批。
+
+[非交互运行说明](https://code.claude.com/docs/en/headless)指出 `-p` 会跳过工作区信任提示，`--bare` 则不读取 Claude.ai 订阅登录。两者都不能作为“既隔离又使用订阅”的证明。[官方使用边界](https://code.claude.com/docs/en/legal-and-compliance)区分用户自行运行原版客户端和第三方代取或转交 OAuth 凭据。[套餐说明](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)也区分订阅与 API 用量。不能从个人本机可用推定云端托管、无人值守或第三方转发获准。
+
+**仍未解决的风险**：`--restricted` 只加载受管设置和显式传入的设置。如果此举使外部选择失效，不得静默改用其他配置。Sovra 的工具桥能拒绝一项工具请求，不代表能拦住客户端内部的下一次模型请求。真实联验必须能观察并约束重试、备用路由、自动追加额度和撤权后的新发送。无法在不接管凭据的前提下满足要求时，阻断对应配置并重新评审，不自行放宽 US-016。
 
 ## 2. 外部管理与单任务隔离（FR-001–004）
 

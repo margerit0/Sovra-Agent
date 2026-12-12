@@ -1,6 +1,6 @@
 # Sovra MVP 技术选型
 
-2026-12-12 · **ADR 001–003 已采纳，004、005 待评审** · [生产架构](system-architecture.md) · [F04 调研与证据](../specs/004-local-cloud-continuity/research.md) · [15 条 P0 故事](user-story-map.md)
+2026-12-12 · **ADR 001–004 已采纳，005 待评审** · [生产架构](system-architecture.md) · [F04 调研与证据](../specs/004-local-cloud-continuity/research.md) · [15 条 P0 故事](user-story-map.md)
 
 **Engine 和 Runner 统一使用 Go，在一处协调、在各自设备上执行。** 全本地时电脑独立工作；云端模式只把协调工作交给自有云主机，电脑主动连出，仍然保管本机登录态与未提交文件。合盖后能够做什么由资料和工具的可用性决定，而不是由代码仓库能否再克隆一份决定。
 
@@ -11,7 +11,7 @@
 | [001 后端运行时](adr/001-backend-runtime.md) | **已采纳：全 Go**，1.27 系列，一个模块、同一程序多种运行模式 | 保持 Runner 契约与语言无关。仅在实测资源瓶颈或平台隔离限制下评估 Rust Runner。 |
 | [002 状态与证据](adr/002-storage.md) | **已采纳 SQLite + WAL**，两种部署都由单个 Engine 写本地磁盘，默认完整同步。正文按工单分开存放，工具端只记本机操作事实。 | [历史读取试验](../specs/004-local-cloud-continuity/research.md#停止与历史查询竞争)支持改用 WAL。持续写争用影响控制或需要多节点写入时，再按受影响的部署评估 PostgreSQL。 |
 | [003 跨机通信](adr/003-runner-transport.md) | **已采纳 WSS 控制与独立 HTTPS 正文传输**。本机 Runner 主动连出，两条路径均采用双向 TLS 认证。全本地默认走进程内通道。 | 多语言接口维护成本增加时评估 gRPC，目标网络限制 WebSocket 时评估长轮询。[回环试验](../specs/004-local-cloud-continuity/research.md#控制消息与大块输出)只验证连接隔离。 |
-| [004 客户端接入](adr/004-agent-integration.md) | 首选原版 Codex app-server 与 Claude Code 双向 stream-json，受限工具桥连接绑定工作区 | 有界单次评估才考虑无状态执行；不把 API 调用当作订阅替代。若许可或实际出口不可证明，该组合不开放。 |
+| [004 客户端接入](adr/004-agent-integration.md) | **已采纳原版 Codex app-server 与 Claude Code 双向 stream-json**。Go Runner 在登录设备启动独立进程，工作区工具首选受限 MCP stdio 桥。 | [本机检查](../specs/002-provider-subscription/quickstart.md#adr-004-客户端接口检查)仅证实接口声明。不能核实使用条件、隔离或实际出口时不开放该组合；不以 API 代替订阅。 |
 | [005 控制界面](adr/005-frontend.md) | 原对话交付，维护者先用本机 CLI；按需加 Go 服务端渲染的轻量 Web 页 | 完整面板留给 F07；确有复杂交互再引入独立前端工程，确需系统集成再评估桌面壳。 |
 
 **先不引入** Redis、独立消息队列、容器编排、云端源码镜像、完整桌面壳。这里省掉的是运维组件，不是持久化、授权、隔离、异步任务或故障恢复。旧 `spikes/` 只作为行为样例；不把 Python 实验拼装成产品。技术选型不改变[项目宪法](../.specify/memory/constitution.md)，也未选定某个外部供应商或批准真实调用。
@@ -32,4 +32,4 @@
 3. **真实接入按授权逐段放行**：先只读身份与可用性，后验证受限会话、同会话改令与停止顺序。确认执行权可收回后，才进入指定隔离仓库和跨机写入；真实渠道需另行指定受众与权限。不能证明先后关系的路径继续禁用。
 4. **决定是否发布**：以 15 条 P0 的真实结果和缺口清单判断，不以代码量、文档数或模拟测试数判断。若某种订阅在自有云不可用，保留阻断并由用户决定是否变更范围，不自行放宽验收。
 
-下一步评审 [004 客户端接入](adr/004-agent-integration.md)，之后评审 [005 控制界面](adr/005-frontend.md)。通过后更新 F01–F04 的生产任务与验收依赖，再做任务一致性检查。本阶段不初始化生产工程、不安装运行时。
+下一步评审 [005 控制界面](adr/005-frontend.md)。通过后更新 F01–F04 的生产任务与验收依赖，再做任务一致性检查。本阶段不初始化生产工程、不安装运行时。

@@ -2,7 +2,9 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：F01–F03 可离线演练，F04 已完成需求澄清和技术规划。MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。客户端接入和控制界面待评审。** F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。尚未接入真实 GitHub、客户端、CC Switch 或 Magpie，不是可部署的 Agent。
+**当前进度：F01–F03 可离线演练，F04 已完成需求澄清和技术规划。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。控制界面待评审。
+
+F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。已检查本机两款客户端的接口声明，尚未接入真实模型会话、GitHub、CC Switch 或 Magpie，不是可部署的 Agent。
 
 ## 从哪里开始
 
@@ -69,7 +71,8 @@
 │   ├── provider_subscription/          # F02 模拟路由、费用账本与恢复测试
 │   ├── task_control_recovery/          # F03 临时账本、模拟执行端与控制恢复测试
 │   ├── sqlite_stop/                    # ADR 002 停止工单时的锁竞争与进程中断试验
-│   └── runner_transport/               # ADR 003 控制消息与大块输出的本机回环试验
+│   ├── runner_transport/               # ADR 003 控制消息与大块输出的本机回环试验
+│   └── client_protocol/                # ADR 004 客户端接口声明检查与反例测试
 ├── tools/
 │   └── check_sdd.py                    # 故事、规格与验收编号一致性检查
 ├── .specify/                           # Spec Kit 配置、模板、脚本与工作流
@@ -106,7 +109,7 @@ $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/001-issue-to-result').Path
 python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 ```
 
-检查 F02 时，把上面的目录改为 `specs/002-provider-subscription`。见 [F02 验证指南](specs/002-provider-subscription/quickstart.md)中的实测范围和缺口。真实订阅与外部供应商尚未验证。开放真实写入前还需 F03 撤权验证；离线演练不能替代 AC-01。
+检查 F02 时，把上面的目录改为 `specs/002-provider-subscription`。[ADR 004 接口检查](specs/002-provider-subscription/quickstart.md#adr-004-客户端接口检查)单独运行，默认测试不会启动客户端。真实订阅与外部供应商尚未验证。开放真实写入前还需 F03 撤权验证；离线演练不能替代 AC-01。
 
 F03 [任务清单](specs/003-task-control-recovery/tasks.md)的 T001–T024 已完成。按[验证指南](specs/003-task-control-recovery/quickstart.md)可重放 17 组控制事件、24 种派发顺序和中断恢复场景。T025–T028 需另行授权；模拟执行端不能证明真实客户端可中途改令或真实进程已退出。
 

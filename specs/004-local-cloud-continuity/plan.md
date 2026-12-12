@@ -6,14 +6,14 @@
 
 交付目标是电脑合盖后仍能追问和委托，回来后只在绑定的本机工作区验证未提交改动。在云端模式，可信休眠或主动离线通知立即触发接续评估；意外断线默认等待 30 秒，可配置。等待不阻塞撤权。设备上线后先核对旧调用和工作区，保留有效云端会话，用户可手动切回。全本地休眠不转云。
 
-**范围**：五项行为已确认。F01–F04 共用的[技术选型](../../docs/tech-stack.md)已采纳全 Go 后端、SQLite + WAL 和跨机通信方案，客户端接入与控制界面待评审。现阶段只验证影响选型的具体风险，不新增整套 Python 模拟系统，不初始化生产工程，不改变 [F01](../001-issue-to-result/plan.md)、[F02](../002-provider-subscription/plan.md)、[F03](../003-task-control-recovery/plan.md) 已有实验的证据等级。
+**范围**：五项行为已确认。F01–F04 共用的[技术选型](../../docs/tech-stack.md)已采纳全 Go 后端、SQLite + WAL、跨机通信与客户端接入接口，控制界面待评审。现阶段只验证影响选型的具体风险，不新增整套 Python 模拟系统，不初始化生产工程，不改变 [F01](../001-issue-to-result/plan.md)、[F02](../002-provider-subscription/plan.md)、[F03](../003-task-control-recovery/plan.md) 已有实验的证据等级。
 
 ## Technical Context
 
 | 维度 | 推荐基线与约束 |
 |---|---|
 | 语言与项目类型 | [ADR 001 已采纳](../../docs/adr/001-backend-runtime.md)：Engine 与 Runner 共用一个 Go 模块，基线为 Go 1.27.x。Windows 个人电脑和 Linux 自有云主机为首个目标组合。两种部署共用领域逻辑。 |
-| 主要依赖 | Go 标准库进程、TLS、HTTP、SQL 与测试；候选 `modernc.org/sqlite`、`github.com/coder/websocket`，设备内受限工具桥按需验证 MCP。Git 和两种官方客户端由用户在获准设备单独安装。 |
+| 主要依赖 | Go 标准库进程、TLS、HTTP、SQL 与测试；候选 `modernc.org/sqlite`、`github.com/coder/websocket`。[ADR 004](../../docs/adr/004-agent-integration.md) 选用 Codex app-server 和 Claude Code 双向 stream-json，设备内受限工具桥优先验证 MCP stdio。Git 和原版客户端由用户在获准设备单独安装。 |
 | 存储 | [ADR 002 已采纳](../../docs/adr/002-storage.md)。两种部署统一使用 Engine 所在主机本地磁盘的 SQLite + WAL，默认完整同步。仅活动 Engine 写权威账本。Runner 保存原操作记录。受限证据文件的期限按项目、全局、默认 30 天依次取值，过期或提前清理不影响基础记录。 |
 | 传输与部署 | [ADR 003 已采纳](../../docs/adr/003-runner-transport.md)。本机默认走进程内通道，远端 Runner 主动连出 WSS 传输控制消息，通过独立 HTTPS 连接按需传输正文，均使用双向 TLS 认证。云端角色与本机工具分别选址，不复制源码工作区、凭据或会话目录。 |
 | 规模与时序 | 一个维护者、一个活动 Engine、首轮两台设备。普通名额按 1、2 测试，已有单人工唤醒额外最多 1。休眠额外等待 0 秒，意外断线按 29/30 秒及配置后 9/10 秒分界测试；不把模型耗时算作等待策略。 |
@@ -80,4 +80,4 @@ tests/contract/            # 跨部署契约与离线时序
 tests/integration/         # 默认隔离，真实客户端及真实写入另行授权
 ```
 
-单元测试与 Go 包同目录。领域逻辑与外部适配器分离，防止客户端或连接状态决定授权。只在实际交付故事时创建所需目录，不建空项目骨架，不引用实验包。其余两项提案评审通过后拆分生产任务，再做需求与任务覆盖检查。
+单元测试与 Go 包同目录。领域逻辑与外部适配器分离，防止客户端或连接状态决定授权。只在实际交付故事时创建所需目录，不建空项目骨架，不引用实验包。客户端声明检查归属 [F02](../002-provider-subscription/plan.md#project-structure)，不能代替云端许可或跨机实测。ADR 005 评审通过后拆分生产任务，再做需求与任务覆盖检查。

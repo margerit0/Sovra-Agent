@@ -155,7 +155,7 @@ MVP 的[跨机通信](docs/adr/003-runner-transport.md)由本机 Runner 主动�
 
 ## 5. Provider Adapter
 
-Model Profile、Transport、Runtime 和权限分开配置。Orca 的两种 Codex 接入方式都保留在本项目中，但承担不同职责。
+Model Profile、Transport、Runtime 和权限分开配置。[ADR 004](docs/adr/004-agent-integration.md) 选用原版 Codex app-server 和 Claude Code 双向 stream-json。Go Runner 在登录设备为每个角色会话启动独立进程。下列 Profile 描述 Sovra 的设计意图，不是可直接运行的客户端配置，也不证明本机或自有云已获准使用相应订阅。
 
 用户可以在 Sovra 之外用 CC Switch 或 Magpie 管理订阅和供应商。选定客户端后，Sovra 默认继承该机器上的外部配置，也允许为 Router、Worker 或单个任务独立指定配置。任务指定优先于角色指定，角色指定优先于外部继承。独立指定不改写全局配置，也不影响其他任务。指定项不可用时暂停相关调用，不静默换回默认配置。
 
@@ -167,7 +167,7 @@ Model Profile、Transport、Runtime 和权限分开配置。Orca 的两种 Codex
 
 预算按供应商配置独立设置，未设置时不检查金额。**设置预算默认严格**：发送前须能保证已用、在途和本次费用合计不超限，或已核实存在等效硬限额；无法可靠执行或余额不足时暂停，不自动降级。**仅提醒**须由维护者主动选择：达到预算则提醒，标明估算或未知以及可能超支，不因金额超限或未知而阻断。三种状态均不改变付费授权或数据接收范围。
 
-下文的 `worktree: new-child` 只适用于会话与工作区同机且需要新建工作区的首次派工。已有绑定时沿用原工作区，不能因重试或恢复而重新检出。会话与工作区分处不同环境时，Codex app-server 和 Claude Code stream-json 使用远程工具 Profile，只访问会话运行目录、已授权的上下文和显式提供的工具。文件编辑、项目 Shell 和测试均通过第 4 节的工作区工具服务。两种 Adapter 都需验证远程工具、后台返回和取消事件能进入同一 Worker 会话。
+下文的 `worktree: new-child` 只适用于会话与工作区同机且需要新建工作区的首次派工。已有绑定时沿用原工作区，不能因重试或恢复而重新检出。工作区绑定由 Engine 管理，不等于客户端的工作目录。自动会话只访问隔离的会话目录、已授权的上下文和显式提供的工具。同机和跨机的项目操作均通过第 4 节的工作区工具服务，设备内优先采用受限 MCP stdio 桥。两种 Adapter 都需验证后台返回、改令和取消事件能进入同一 Worker 会话。
 
 ### Codex 的三种接入方式
 
@@ -175,11 +175,11 @@ Model Profile、Transport、Runtime 和权限分开配置。Orca 的两种 Codex
 |---|---|---|---|
 | codex exec headless | 有界的单次 Assessment 或短任务 | 无 TUI，输出适合机器处理，进程生命周期简单 | 单次结果需交回 Engine 关联主会话 |
 | codex app-server | Router 主会话和 Worker 的默认路径 | JSON-RPC 事件、持久 Thread、流式进度、中断、恢复和审批 | 需要实现协议、进程监管和版本兼容 |
-| PTY 启动 codex TUI | 本地人工接管、调试和兼容性 fallback | 保留原生 TUI 和人工操作体验 | 终端输出不是稳定业务协议，状态需要 hooks、进程和终端信号辅助判断 |
+| PTY 启动 codex TUI | 本地人工接管和调试，不自动回退 | 保留原生 TUI 和人工操作体验 | 屏幕文字不证明任务完成，实际结果另行核对 |
 
 官方 Codex 文档也把这三层区分为 codex exec 的有界任务、SDK 的程序化封装和 app-server 的产品级持久会话。SDK 会启动本地 Codex CLI 并通过 JSONL 通信，因此它不是另一种模型额度来源，也不是 Orca 的 app-server 替代品。[Codex as a platform](https://developers.openai.com/blog/codex-as-a-platform)
 
-本项目不把 SDK 作为核心抽象。若后端使用 TypeScript，SDK 可以作为 CodexExecAdapter 的便利实现。跨语言 Runner 或需要精确控制进程、环境、账户、超时和事件协议时，直接 spawn CLI 或 app-server。
+本项目不把 SDK 作为核心抽象。Go Runner 直接管理客户端的进程、标准输入输出、超时和事件关联，不引入额外语言运行时封装同一个 CLI。
 
 ### Codex Router
 
@@ -198,11 +198,11 @@ router-codex-subscription:
 
 Router 不启动原生 TUI。PTY 只用于本地调试或人工复核，因为 TUI 的屏幕输出不应成为 Router 的业务协议。
 
-如果用户配置了 API，Engine 可以选择 API Adapter。额度选择由 Engine 的静态策略决定，Router 模型不能自行切换凭据或权限。
+仅配置 API 不构成使用许可。Engine 只在维护者明确启用且本次费用、数据范围和执行权均获准时选择对应路径。Router 模型不能自行切换凭据或权限。
 
 ### Codex Worker
 
-Worker 默认由 Runner 的主进程直接启动一个与 Assignment 隔离的 codex app-server。通信优先使用 app-server 支持的 JSON-RPC 传输，记录 Thread、Turn、Item、工具调用、文件变更、审批请求、错误和完成事件。
+Worker 默认由 Runner 为当前 Assignment 单独启动 codex app-server。通过标准输入输出交换 JSON-RPC 消息，关联 Thread、Turn、Item、工具调用、审批请求、错误和完成事件。有活动轮次时 `turn/steer` 必须匹配 `expectedTurnId`。`turn/interrupt` 中断整轮，不能代替对原调用的 `cancel_tool`。
 
 ~~~yaml
 worker-codex-subscription:
@@ -212,7 +212,8 @@ worker-codex-subscription:
   runtime: resumable
   session_mode: resumable
   worktree: new-child
-  sandbox: workspace-write
+  sandbox: read-only
+  project_tools: runner_bridge
   approval_policy: controlled
   report_schema: worker_report_v1
 ~~~
@@ -234,7 +235,7 @@ worker-codex-pty:
 
 PTY 模式用于用户明确要求原生 TUI、需要人工直接操作或 app-server 暂时不支持的能力。它不能和同一 worktree 上的 app-server Worker 并发写入。切换模式前，Engine 必须先停止或结束原 Assignment，并记录新的执行尝试。
 
-Codex Runner 的账户选择通过 CODEX_HOME 完成。系统默认账户可以使用用户的真实 ~/.codex，其他账户需要使用独立 home。Orca 的公开实现也采用这个边界来隔离账户和 rollouts。[Codex accounts in Orca](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/agents/codex.mdx)
+`CODEX_HOME` 用于选择配置和会话目录，不证明账户已经隔离。还须核实[实际凭据来源](https://developers.openai.com/codex/auth/)、服务方与计费方式。不能通过复制登录目录或轮换全局设置来切换角色。各机的适用登录路径按 [F02 调研](specs/002-provider-subscription/research.md#adr-004-两款客户端的使用边界)分别核对。
 
 
 ### Claude
@@ -272,7 +273,7 @@ router-claude-cli:
   output_schema: router_turn_v1
 ~~~
 
-Worker 采用持续的 stream-json 进程，Runner 负责向 stdin 写入后续消息，从 stdout 读取事件，并将权限请求和用户问题转换为 Attention：
+Worker 采用持续的 stream-json 进程，Runner 向 stdin 写入后续消息，从 stdout 读取事件，并将需要用户决定的问题转换为 Attention。输入回显不等于已按新指令工作；恢复时须指定会话 ID，不能按最近使用时间猜测：
 
 ~~~yaml
 worker-claude-cli:
@@ -280,13 +281,13 @@ worker-claude-cli:
   auth_source: claude_subscription
   transport: claude_stream_json
   runtime: resumable
-  permission_mode: acceptEdits
+  project_tools: runner_bridge
   session_mode: resumable
   worktree: new-child
   report_schema: worker_report_v1
 ~~~
 
-如果后端使用 TypeScript，可以单独评估 Claude Agent SDK，并按 SDK 支持的认证和计费方式配置独立 Profile。订阅额度的验收使用官方 Claude Code CLI。[Claude Code headless](https://code.claude.com/docs/en/headless)
+若原版 CLI 无法可靠处理必要的会话事件，再单独评估 Claude Agent SDK。下例是另行授权的 API 配置，不用于替代官方 Claude Code CLI 的订阅验收。[Claude Code headless](https://code.claude.com/docs/en/headless)
 
 ~~~yaml
 worker-claude-agent-sdk:
@@ -294,7 +295,7 @@ worker-claude-agent-sdk:
   auth_source: api_key
   transport: claude_agent_sdk
   runtime: resumable
-  permission_mode: acceptEdits
+  project_tools: runner_bridge
   session_mode: resumable
   worktree: new-child
   report_schema: worker_report_v1
@@ -312,11 +313,11 @@ claude_stream_json
 claude_agent_sdk
 ~~~
 
-优先实现 claude_stream_json，保留对进程、环境变量、CLAUDE_CONFIG_DIR、退出码和日志的直接控制。SDK Profile 由用户单独启用。
+自动会话优先实现 `claude_stream_json`，保留对进程、环境变量、`CLAUDE_CONFIG_DIR`、退出码和日志的直接控制。PTY 限人工使用；SDK Profile 需独立验证并由用户单独启用。三者不自动相互回退。
 
 使用 Claude Code 的 --bare 模式时，官方文档说明它不使用 claude.ai 订阅登录态。订阅 Runner 应避免无意启用 --bare，或明确配置所需的认证方式。[Claude Code headless mode](https://code.claude.com/docs/en/headless)
 
-个人本地工具可以让用户在自己的机器上登录未修改的 Claude Code 并由本地 Runner 使用。若未来把它做成替他人承载或转发 Claude.ai 登录态的云服务，需要单独遵守 Anthropic 当前关于 Agent SDK、OAuth 和订阅凭据的条款。[Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
+订阅路径仅考虑用户在获准设备自行登录并运行未修改的 Claude Code。Sovra 不代理登录、不收集或转发 OAuth 令牌。自有云和无人值守使用条件须单独核实，不能由本机登录成功推断。[Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
 
 ## 6. Router 和 Eval
 
