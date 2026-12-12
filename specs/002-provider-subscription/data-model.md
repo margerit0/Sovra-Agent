@@ -44,3 +44,20 @@
 **等效硬限额**：另一路证据，要求外部强制拒绝超额、覆盖相同账户和所有出口、金额和期间不宽于当前预算、计入并发在途且无法绕过。已耗尽时禁止发送。切换限额机制须先核对之前的支出与在途，不另发一份余额。离线只用模拟证明，不预设任何真实服务满足条件。
 
 **恢复与变化**：预留在发送前明确取消且证明未发时释放；发送状态未知或结算延迟时保留，不因超时或重启归零。按实际发送归属窗口，跨界未发要重新预留，迟到结算回原窗口。修改金额、许可或模式不重置用量；变更周期、时区或币种时不得产生重叠可用余额。由仅提醒或未设置改为严格时若本期旧消费无法可靠计入则暂停。若实付超过承诺上界，保留真实金额、标记控制失效并冻结路径，不能截断金额来维持表面达标。
+
+## 任务引用的字段索引
+
+以下是上文约束的逻辑字段名，非表结构要求。组合字段（如 `routes` 和 `scope`）按整体核对，不拆开拼接权限。
+
+| 约束所在记录 | 逻辑字段 |
+|---|---|
+| Profile | `Profile.profile_id`、`Profile.revision`、`Profile.client`、`Profile.manager`、`Profile.forwarded`、`Profile.routes` |
+| Observation | `Observation.runner_id`、`Observation.profile_id`、`Observation.client_version`、`Observation.auth_class`、`Observation.possible_routes`、`Observation.constrained`、`Observation.evidence_ref`、`Observation.observed_at` |
+| Binding | `Binding.work_id`、`Binding.role`、`Binding.revision`、`Binding.profile_id`、`Binding.routes`、`Binding.layer`、`Binding.runner_id`、`Binding.state` |
+| PaidGrant | `PaidGrant.grant_id`、`PaidGrant.profile_id`、`PaidGrant.routes`、`PaidGrant.scope`、`PaidGrant.state`、`PaidGrant.revision`、`PaidGrant.actor`、`PaidGrant.effective_at` |
+| BudgetPolicy | `BudgetPolicy.profile_id`、`BudgetPolicy.revision`、`BudgetPolicy.mode`、`BudgetPolicy.limit`、`BudgetPolicy.currency`、`BudgetPolicy.precision`、`BudgetPolicy.period`、`BudgetPolicy.timezone`、`BudgetPolicy.effective_at`、`BudgetPolicy.actor` |
+| Handoff | `Handoff.work_id`、`Handoff.revisions`、`Handoff.progress`、`Handoff.tools`、`Handoff.scope`、`Handoff.refs` |
+| Dispatch | `Dispatch.request_id`、`Dispatch.work_id`、`Dispatch.role`、`Dispatch.operation_id`、`Dispatch.attempt`、`Dispatch.binding_revision`、`Dispatch.runner_id`、`Dispatch.policy_versions`、`Dispatch.fingerprint`、`Dispatch.state`、`Dispatch.result_ref`、`Dispatch.time` |
+| UsageEvidence | `UsageEvidence.source`、`UsageEvidence.evidence_id`、`UsageEvidence.request_id`、`UsageEvidence.actual_route`、`UsageEvidence.amount`、`UsageEvidence.state`、`UsageEvidence.time`、`UsageEvidence.ref` |
+| Window | `Window.profile_id`、`Window.start_utc`、`Window.end_utc` |
+| Charge | `Charge.request_id`、`Charge.window`、`Charge.upper`、`Charge.hold`、`Charge.estimate`、`Charge.actual`、`Charge.evidence_ref` |
