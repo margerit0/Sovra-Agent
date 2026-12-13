@@ -77,7 +77,8 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 │   ├── runner_transport/               # ADR 003 控制消息与大块输出的本机回环试验
 │   └── client_protocol/                # ADR 004 客户端接口声明检查与反例测试
 ├── tools/
-│   └── check_sdd.py                    # 故事、规格与验收编号一致性检查
+│   ├── check_sdd.py                    # 故事、规格、生产任务及依赖检查
+│   └── test_check_sdd.py               # 追踪检查的回归与反例
 ├── .specify/                           # Spec Kit 配置、模板、脚本与工作流
 │   └── memory/constitution.md          # 项目宪法
 └── .agents/skills/                     # 仓库内的 Spec Kit 技能
@@ -91,6 +92,7 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 
 ```powershell
 python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
 python -X utf8 spikes/issue_to_result/demo.py
 python -X utf8 -m unittest discover -s spikes/issue_to_result -v
 python -X utf8 spikes/provider_subscription/demo.py
@@ -99,7 +101,7 @@ python -X utf8 spikes/task_control_recovery/demo.py
 python -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 ```
 
-第一条检查故事、版本门槛、验收编号和已写规格的对应关系，不检查业务实现。随后分别演练 F01 补丁交付、F02 供应商选择与费用控制、F03 工单控制与恢复。三项实验只操作临时样例，不向任何平台发消息。
+前两条检查故事、规格、验收编号及 P0 任务依赖，并运行检查器反例。它们不检查业务实现或真实证据。随后分别演练 F01 补丁交付、F02 供应商选择与费用控制、F03 工单控制与恢复。三项实验只操作临时样例，不向任何平台发消息。
 
 ## SDD 工作流
 
