@@ -41,7 +41,16 @@ func (f IssueFlow) Prepare(ctx context.Context, event domain.Event, position int
 	if err != nil {
 		return store.Outcome{}, err
 	}
-	o, err := f.Evaluator.Eval(ctx, rec.ID)
+	return f.PrepareRecorded(ctx, rec.ID, now)
+}
+
+// PrepareRecorded 从补收事务留下的原触发记录开始，重启后不要求适配器再投一次正文。
+func (f IssueFlow) PrepareRecorded(ctx context.Context, id int64, now time.Time) (store.Outcome, error) {
+	s := f.Evaluator.Ledger
+	if s == nil {
+		return store.Outcome{}, protocol.ErrDenied
+	}
+	o, err := f.Evaluator.Eval(ctx, id)
 	if err != nil || o.State != "accepted" {
 		return o, err
 	}
@@ -61,6 +70,18 @@ func (f IssueFlow) Prepare(ctx context.Context, event domain.Event, position int
 		return o, store.ErrThreadBusy
 	}
 	if _, err = d.Deliver(ctx, replies[0].Key, now); err != nil {
+		return o, err
+	}
+	// 受信来源若还依赖平台身份和当前对话权限，确认投递的结果不能代替派工复核。
+	if source, ok := f.Channel.(interface {
+		CheckWork(context.Context, store.Reply) error
+	}); ok {
+		if err = source.CheckWork(ctx, replies[0]); err != nil {
+			return o, err
+		}
+	}
+	event, err := s.WorkInput(ctx, o.TicketID, id)
+	if err != nil {
 		return o, err
 	}
 	p := f.Project

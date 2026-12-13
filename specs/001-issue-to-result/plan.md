@@ -69,6 +69,8 @@
 
 `internal/store/backup.go` 经独立读连接和 SQLite 在线备份接口建立一致副本，在私有临时库内核完整性、外键、角色并封存，之后才发布单文件。`migrations/007_restore.sql` 记录账本来源、快照身份和隔离核对项；`open.go` 在暴露账本前恢复身份，在共用写入口拦住业务操作，`worker.go` 和 `outbox.go` 另封住只读派工判断和预览。`restore.go` 对照同源原账本补记撤权、回执和原调用，独立记录费用与清理凭据。`tests/integration/restore_test.go` 另测 WAL 长读、写争用、旧备份和缺证，不改 T026 的普通重启语义。
 
+`internal/source/github/poll.go` 固定受信 API 站点、仓库与 Issue 身份，按列表分别补收 Issue 和评论；通知只唤醒。`internal/store/source.go`、`trigger.go`、`policy.go`、`migrations/008_source.sql` 在页提交时复核 Policy 与断点版本，复用事件冲突和连续位置，在同一事务提交下一页。`internal/engine/issue.go` 从已存 Trigger 接续，派工前复核平台目标及原输入。`internal/source/github/comment.go` 独立遍历原对话、核对作者和完整内容；`internal/engine/delivery.go` 与 `internal/store/{outbox,delivery}.go` 区分从未交付与结果未知，在交付窗口前持久标记尝试，为本次回调签发一次性许可。`tests/integration/github_test.go` 注入本机 HTTPS 假服务，真实使用上述事务、HTTP 客户端与 Git 路径。没有默认站点、凭据发现或生产假服务配置。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

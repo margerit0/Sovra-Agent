@@ -135,3 +135,32 @@ go test -race -count=3 -timeout=180s -run 'TestRestore|TestIssueRestart|TestOrig
 - **写争用**：固定历史读事务，使已提交数据仍在 WAL，另一写者持有未提交的停止。还原得到已提交工单和游标，不含未提交停止。两端样例长读时 PASSIVE 回写 59/91 帧（WAL 374952 字节），释放后 93/93（383192 字节）。3 次写锁超时；Windows / WSL 单写池累计排队约 507 / 535 ms，BEGIN IMMEDIATE 累计耗时约 1522 / 1601 ms（含锁等待），解锁后撤权提交约 3.7 / 7.6 ms。页数、等待和耗时为单次样例，非性能承诺。
 
 两端 vet、普通和 race 全量通过（51 个顶层测试，含 21 个集成测试），上述竞态专项各重复 3 次。Windows SDD 及 124 项既有 Python 回归通过。未验证掉电、磁盘满、云端清理或真实撤权、账费和渠道，不计入真实门槛。
+
+## Go GitHub 隔离验证
+
+**T028 · 2026-12-13。** 从仓库根执行。只由 [github_test.go](../../tests/integration/github_test.go) 创建本机 HTTPS 假服务并注入 HTTP 传输、模型建议，假服务每收到一次 POST 就新增一条评论，不做去重。无账号、无真实仓库、无推送或 PR。
+
+```powershell
+go test -count=1 -v -timeout=90s -run TestGitHub ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+go test -race -count=3 -timeout=240s -run 'TestGitHub|TestRestore|TestIssueRestart|TestOriginalCall|TestDeliveryRace' ./tests/integration ./tests/contract ./internal/engine
+```
+
+| 反例或旅程 | 预期及实测 |
+|---|---|
+| 通知、两种列表第二页分别中断、页写入失败 | 通知只合并唤醒。重开后从未完成页继续；整页事务失败不留半页或越过断点。切版后旧页拒绝提交。 |
+| 重叠页、重复扫描、同号 Issue 与评论、同键异文 | 三个输入位置分别对应原请求、追问和未授权发言；只接一单。改写内容仅留冲突，原请求不变。补收本身不派工、不发评论。 |
+| 错源、跨站分页、同号不同 Issue ID、仓库或身份不符、权限变化 | 不跟随跨站地址。停用、叫停、锁定、撤销访问、只读配置及直接伪造发送均无新增 POST；原请求人访问权丢失不派工。 |
+| 并发首发、丢回执、暂时不可见、冒名或改文、错目标回执 | 四路竞争只写一条。已收后断开 HTTP，重开账本，空列表及非匹配查询均不重发；第二页出现原作者、原地址标识和完整原文后只补记评论 901。错目标 201 不算成功。 |
+| 补收后重开 → 原触发记录接单 → 临时 Git 修改与验证 → 评论取回 | 一次确认、一份结果，实际收件两条。解码结果评论中的 Base64 补丁后 SHA-256 匹配原版本。自发回声不把补丁带回事件表。 |
+
+**首发与补发**：迁移 008 对旧消息保守标为已尝试。新回复仅当账本证明尚未进入发送窗口，查询完成且目标获准时可首发；在调用渠道前持久标记已尝试。空查询只返回 `not_visible`，绝不转换为明确未收；已尝试后没有正向凭据就保持待核对。没有自动补发或人工放行捷径。
+
+**范围**：单个受信 HTTPS 站点、明确指定的私有仓库及 Issue。发布许可针对该仓库的读者，不是给请求人的私信。每轮每条流和单次原回复核对各限 100 页，每页最多 100 条；入站留断点，核对不完整不发。结果正文超过本实现 64000 字节限制时不截断、不改走其他渠道。该路径不证明真实权限、网络出口与撤权先后或 GitHub 可见性保证；T012–T015、AC-01、MVP 仍未验收。T029 仍需 F02:T039、F03:T049。
+
+**验证记录**：Windows 与 WSL Linux 最终均通过 vet、全量普通及 race 测试（62 个顶层测试，含 32 个集成测试，其中 11 个 GitHub 测试）和上述 3 轮专项。Windows 的 SDD 检查和 124 项既有 Python 回归通过。
+
+- Windows 首次 race 构建时系统盘空间不足；将本次进程的 `TEMP`、`TMP`、`GOTMPDIR`、`GOCACHE` 指向项目外独立临时目录，race 命令加 `-p 3` 后通过。没有关闭检测或改动全局配置。
+- WSL 第一次全量 race 通过，随后 3 轮专项曾在 `TestGitHubNoWorkAfterAccessLoss` 初始化账本的迁移阶段报一次竞态。两处写入同属 goroutine 2901，栈在 `modernc.org/libc.Xfree` 与 `modernc.org/sqlite/lib._exprIsConst`。保持同一代码和工具链，另跑 GitHub race 8 次、混合专项 5 次，再按上列命令复跑全量和 3 轮专项，均未复现。根因未确认，保留观察，不据重跑将该报告判作误报。

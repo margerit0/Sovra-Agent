@@ -20,6 +20,7 @@ type Reply struct {
 	Turn, TicketID, TriggerID   int64
 	Destination                 Destination
 	Kind, Scope, Version, State string
+	EventID                     string
 	Base                        string
 	Strength                    domain.Strength
 }
@@ -27,8 +28,8 @@ type Reply struct {
 // 同一条确认意图只转换一次；受众、目标对话和工单一律从原接单关系派生。
 func enqueue(tx *sql.Tx, turn, ticket int64, kind, version string) error {
 	var key string
-	return tx.QueryRow(`INSERT INTO outbox(key,turn,ticket_id,trigger_id,kind,source,repository,thread,audience,version)
- SELECT ?,u.seq,t.id,r.id,?,r.source,r.repository,r.thread,m.requester,?
+	return tx.QueryRow(`INSERT INTO outbox(key,turn,ticket_id,trigger_id,kind,source,repository,thread,audience,version,attempted)
+ SELECT ?,u.seq,t.id,r.id,?,r.source,r.repository,r.thread,m.requester,?,0
  FROM tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
  JOIN triggers r ON r.id=d.trigger_id JOIN main_turns u ON u.trigger_id=r.id AND u.ticket_id=t.id
  JOIN confirmation_intents c ON c.trigger_id=r.id AND c.ticket_id=t.id
@@ -93,12 +94,12 @@ func (s *Store) Turns(ctx context.Context, after int64) ([]Turn, error) {
 	return turns, rows.Err()
 }
 
-const replySQL = `SELECT o.key,o.turn,o.ticket_id,o.trigger_id,o.source,o.repository,o.thread,o.audience,o.kind,m.scope,o.version,o.state,m.strength,coalesce((SELECT b.base_ref FROM workspace_bindings b WHERE b.ticket_id=t.id AND o.kind='delivery'),'') FROM outbox o JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id `
+const replySQL = `SELECT o.key,o.turn,o.ticket_id,o.trigger_id,r.event_id,o.source,o.repository,o.thread,o.audience,o.kind,m.scope,o.version,o.state,m.strength,coalesce((SELECT b.base_ref FROM workspace_bindings b WHERE b.ticket_id=t.id AND o.kind='delivery'),'') FROM outbox o JOIN triggers r ON r.id=o.trigger_id JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id `
 
 func scanReply(row interface{ Scan(...any) error }) (Reply, error) {
 	var r Reply
 	d := &r.Destination
-	err := row.Scan(&r.Key, &r.Turn, &r.TicketID, &r.TriggerID, &d.Source, &d.Repository, &d.Thread, &d.Audience, &r.Kind, &r.Scope, &r.Version, &r.State, &r.Strength, &r.Base)
+	err := row.Scan(&r.Key, &r.Turn, &r.TicketID, &r.TriggerID, &r.EventID, &d.Source, &d.Repository, &d.Thread, &d.Audience, &r.Kind, &r.Scope, &r.Version, &r.State, &r.Strength, &r.Base)
 	return r, err
 }
 

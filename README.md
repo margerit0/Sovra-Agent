@@ -2,9 +2,11 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：F01:T016–T027 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程与旧快照恢复保护。真实验收尚未开始。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
+**当前进度：F01:T016–T028 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护和 GitHub 本机假服务收发。真实验收尚未开始。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
 
-`go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。
+`go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。这条重启用例的来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。
+
+`go test -count=1 -v -run 'TestRestore|TestGitHub' ./tests/integration` 可复现[旧快照隔离](specs/001-issue-to-result/quickstart.md#go-旧快照恢复保护)和[只读补收、授权评论与丢回执核对](specs/001-issue-to-result/quickstart.md#go-github-隔离验证)。后者只访问测试启动的本机 HTTPS 服务，不使用账号或真实仓库。
 
 以下是独立的 Python 演练：F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。已检查本机两款客户端的接口声明，尚未接入真实模型会话、GitHub、CC Switch 或 Magpie，不是可部署的 Agent。
 
@@ -12,7 +14,7 @@
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · [F01:T028 本机假服务核对 GitHub 适配器](specs/001-issue-to-result/tasks.md#go-生产任务) |
+| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · [F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -39,7 +41,7 @@
 │   ├── protocol/                       # 全本地操作、执行尝试和登记回执
 │   ├── runner/                         # 本机原调用登记、隔离 Git 修改、验证与补丁
 │   ├── store/                          # 受保护的本机 SQLite 账本、快照和恢复保护
-│   └── source/github/                  # 已核实的 Issue 元数据转换
+│   └── source/github/                  # Issue 与评论只读补收、身份核对和授权投递
 ├── tests/contract/                     # 本地操作、重投与撤权契约
 ├── tests/integration/                  # 受控输入、真实账本与进程恢复
 ├── docs/

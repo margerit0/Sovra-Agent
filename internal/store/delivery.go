@@ -11,6 +11,7 @@ import (
 type DeliveryState struct {
 	Reply
 	Revision          int64
+	Attempted         bool
 	Failures          int
 	Next              time.Time
 	Reason, ReceiptID string
@@ -28,7 +29,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 	d.Reply = r
 	var due int64
 	var blocked, valid bool
-	err = tx.QueryRow(`SELECT o.revision,o.failures,o.next_ms,o.reason,o.receipt_id,
+	err = tx.QueryRow(`SELECT o.revision,o.attempted,o.failures,o.next_ms,o.reason,o.receipt_id,
  EXISTS(SELECT 1 FROM outbox prior WHERE prior.ticket_id=o.ticket_id AND prior.turn<o.turn
  AND prior.source=o.source AND prior.repository=o.repository AND prior.thread=o.thread
  AND prior.state NOT IN ('sent','permanent') AND prior.failures<3),
@@ -36,7 +37,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
  SELECT 1 FROM reports f WHERE f.turn=o.turn AND f.ticket_id=t.id AND f.instruction_rev=t.instruction_rev
  AND ((o.kind='delivery' AND f.status='ready' AND f.patch_digest=o.version AND t.phase='closed')
  OR (o.kind='failure' AND f.status='failed' AND t.phase='failed')))))
- FROM outbox o JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id WHERE o.key=?`, key).Scan(&d.Revision, &d.Failures, &due, &d.Reason, &d.ReceiptID, &blocked, &valid)
+ FROM outbox o JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id WHERE o.key=?`, key).Scan(&d.Revision, &d.Attempted, &d.Failures, &due, &d.Reason, &d.ReceiptID, &blocked, &valid)
 	if err != nil {
 		return d, false, err
 	}
@@ -98,15 +99,17 @@ func persistDelivery(tx *sql.Tx, d *DeliveryState, now time.Time, out Resolution
 		d.Next = time.UnixMilli(due)
 	case "sent":
 		d.Failures = 0
-	case "sending", "held", "permanent":
+	case "sending":
+		d.Attempted = true
+	case "held", "permanent":
 	default:
 		return protocol.ErrDenied
 	}
-	_, err := tx.Exec(`UPDATE outbox SET state=?,revision=?,failures=?,next_ms=?,reason=?,receipt_id=? WHERE key=?`, d.State, d.Revision, d.Failures, due, d.Reason, d.ReceiptID, d.Key)
+	_, err := tx.Exec(`UPDATE outbox SET state=?,revision=?,failures=?,next_ms=?,reason=?,receipt_id=?,attempted=? WHERE key=?`, d.State, d.Revision, d.Failures, due, d.Reason, d.ReceiptID, d.Attempted, d.Key)
 	return err
 }
 
-// ResolveDelivery 用版本仲裁并发查询，实际交付前再读当前授权。只有明确未收才进入
+// ResolveDelivery 用版本仲裁并发查询，实际交付前再读当前授权。首次交付或确认未收才进入
 // sending；崩溃后此状态仍需查询，不能以本机没有回执为理由直接发送。
 func (s *Store) ResolveDelivery(ctx context.Context, prior DeliveryState, now time.Time, out Resolution, send func() Resolution) (DeliveryState, error) {
 	f := s.fence(prior.TicketID)
@@ -129,7 +132,7 @@ func (s *Store) ResolveDelivery(ctx context.Context, prior DeliveryState, now ti
 			return protocol.ErrDenied
 		}
 		submit = out.State == "sending"
-		if submit && send == nil {
+		if submit && (send == nil || out.Reason == "first_submission" && d.Attempted) {
 			return protocol.ErrDenied
 		}
 		return persistDelivery(tx, &d, now, out)

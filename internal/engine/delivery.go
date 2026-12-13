@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -65,6 +66,40 @@ func resolve(a Address, o Observation, err error, lookup bool) store.Resolution 
 	return unknown
 }
 
+// 受信适配器只在 ResolveDelivery 的回调内消费一次许可；不能拿预览、旧消息或
+// 另一账本的相同键直接调用真实渠道。许可本身不替代渠道侧的目标与权限核对。
+type submissionKey struct{}
+type submission struct {
+	ledger  *store.Store
+	address Address
+	used    atomic.Bool
+}
+
+func TakeSubmission(ctx context.Context, s *store.Store, a Address) bool {
+	permit, ok := ctx.Value(submissionKey{}).(*submission)
+	return ok && permit.ledger == s && permit.address == a && permit.used.CompareAndSwap(false, true)
+}
+
+// Original 仅从原受众可见的事实恢复回复，不接受模型传入的正文或补丁。
+func (r Router) Original(ctx context.Context, a Address) (Message, error) {
+	reply, err := r.Ledger.VisibleReply(ctx, a.Key, a.Destination)
+	if err != nil {
+		return Message{}, err
+	}
+	if reply.Version != a.Version {
+		return Message{}, protocol.ErrDenied
+	}
+	text, err := r.Preview(ctx, a.Key, a.Destination)
+	if err != nil {
+		return Message{}, err
+	}
+	m := Message{Address: a, TicketID: reply.TicketID, Kind: reply.Kind, Text: text, Base: reply.Base}
+	if reply.Kind == "delivery" {
+		m.Patch, err = r.Ledger.Patch(ctx, a.Key, a.Destination)
+	}
+	return m, err
+}
+
 // Deliver 每次至多投递原回复一次。失败后只调度对账，不调用 Worker。
 func (d Delivery) Deliver(ctx context.Context, key string, now time.Time) (store.DeliveryState, error) {
 	s := d.Router.Ledger
@@ -78,21 +113,20 @@ func (d Delivery) Deliver(ctx context.Context, key string, now time.Time) (store
 	a := Address{Key: prior.Key, Destination: prior.Destination, Version: prior.Version}
 	observed, err := d.Channel.Lookup(ctx, a)
 	result := resolve(a, observed, err, true)
+	// 未看见原评论不等于未送达。仅当前账本能证明从未进入过发送窗口时，才可首发。
+	if err == nil && observed.Address == a && observed.Status == "not_visible" && observed.ReceiptID == "" && observed.Allowed && !prior.Attempted {
+		result = store.Resolution{State: "sending", Reason: "first_submission"}
+	}
 	var send func() store.Resolution
 	if result.State == "sending" {
-		text, err := d.Router.Preview(ctx, key, a.Destination)
+		m, err := d.Router.Original(ctx, a)
 		if err != nil {
 			return prior, err
 		}
-		m := Message{Address: a, TicketID: prior.TicketID, Kind: prior.Kind, Text: text, Base: prior.Base}
-		if prior.Kind == "delivery" {
-			m.Patch, err = s.Patch(ctx, key, a.Destination)
-			if err != nil {
-				return prior, err
-			}
-		}
 		send = func() store.Resolution {
-			ack, err := d.Channel.Send(ctx, m)
+			permit := &submission{ledger: s, address: a}
+			defer permit.used.Store(true)
+			ack, err := d.Channel.Send(context.WithValue(ctx, submissionKey{}, permit), m)
 			return resolve(a, ack, err, false)
 		}
 	}

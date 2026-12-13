@@ -13,7 +13,7 @@ var (
 	ErrNoPolicy = errors.New("尚未设置准入规则")
 )
 
-func currentPolicy(ctx context.Context, tx *sql.Tx) (int64, domain.Policy, error) {
+func currentPolicy(ctx context.Context, tx rowReader) (int64, domain.Policy, error) {
 	var rev int64
 	var p domain.Policy
 	err := tx.QueryRowContext(ctx, `SELECT revision,rule_id,enabled,source,agent_id,requester,repository,scope,max_strength
