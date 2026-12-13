@@ -4,7 +4,7 @@
 
 ## Summary
 
-先验证一件可推翻的假设：在渠道重复投递、执行证据不全或回复回执丢失时，用户仍能得到唯一、可核对的结果。离线演练已完成。下一步用同一组可观察结果约束 Go 实现，不从实验导入代码；真实客户端与渠道另验。
+先验证一件可推翻的假设：在渠道重复投递、执行证据不全或回复回执丢失时，用户仍能得到唯一、可核对的结果。离线演练已完成。首条 Go 隔离旅程已按同一组可观察结果验证，不从实验导入代码；真实客户端与渠道另验。
 
 ## Technical Context
 
@@ -64,6 +64,8 @@
 `internal/engine/report.go` 编排固定动作并接收结构化报告，`internal/protocol/local.go` 绑定结果摘要。`internal/store/evidence.go`、`migrations/005_evidence.sql` 匹配两端原记录，先在私有工单目录同步并重读补丁，在事务外复核工作版本，再一起提交主会话、报告、结果意图和工单阶段。`tests/integration/report_test.go` 核对失败、错版、缺证、迟到与事务中断。
 
 `internal/engine/delivery.go` 只接受显式渠道，匹配回复键、原目的地和结果版本；`internal/store/delivery.go`、`migrations/006_delivery.sql` 记录接收凭据、失败、到期时间和修订。核对在事务外，交付前再读受众、来源、单据和前序；`sending` 中断也要先核对。`internal/engine/delivery_test.go` 验并发、失联、撤权和重试时序。
+
+`internal/engine/issue.go` 用 `IssueFlow.Prepare` 串联受控事件、原请求确认、独立 Worker 建议、修复和报告；`Flush` 只从已保存的回复核对渠道，不要求原工作区或模型可用。`tests/integration/issue_restart_test.go` 在子进程运行同一生产路径，父进程通过管道充当不去重的独立收件端，并对修复前创建的同基准临时副本独立验补丁。两个中断点都只覆盖结果已提交后的恢复，不扩展到中途任务自动接续。
 
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|

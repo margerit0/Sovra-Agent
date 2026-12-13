@@ -30,10 +30,11 @@ type Assignment struct {
 type Action string
 
 const (
-	Read   Action = "read"
-	Edit   Action = "edit"
-	Verify Action = "verify"
-	Patch  Action = "patch"
+	Suggest Action = "suggest"
+	Read    Action = "read"
+	Edit    Action = "edit"
+	Verify  Action = "verify"
+	Patch   Action = "patch"
 )
 
 type Operation struct {
@@ -60,7 +61,7 @@ func (a Assignment) Allows(op Operation) bool {
 	switch op.Action {
 	case Read:
 		return op.Parameter == ""
-	case Verify, Patch:
+	case Suggest, Verify, Patch:
 		return a.Strength == domain.Patch && op.Parameter == ""
 	case Edit:
 		return a.Strength == domain.Patch && op.Parameter != ""
