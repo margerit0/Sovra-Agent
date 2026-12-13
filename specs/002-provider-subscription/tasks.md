@@ -87,7 +87,9 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 - [X] T027 [P] [US1] 在 `internal/provider/codex.go` 接入原版 app-server 初始化、显式线程恢复、轮次与审批事件；验：`internal/provider/codex_test.go` 用合成双向流核当前轮次改令、结束交错、送达不明与不兼容版本，拒绝错线程和实验能力依赖，不整轮重跑。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025、T026；隔离〕
   - 2026-12-13：[Codex 双向协议与真实账本的双端隔离验证](quickstart.md#go-codex-app-server-协议)通过；先写反例，复用 T026 原请求并追加迁移 011 的协议检查点。输入未知不重发，恢复缺当前轮次证据继续核对，审批不自动批准，停止、原冻结及恢复库仍阻断。支持已核对的 0.177.1 默认文本协议，不代表设备当前安装兼容或真实模型验收；本轮仅勾选 T027。
 
-- [ ] T028 [P] [US1] 在 `internal/provider/claude.go` 接入原版双向 stream-json、指定会话恢复和权限事件；验：`internal/provider/claude_test.go` 合成回显、断流、错会话、认证冲突和累计用量，回显不推进已读，不按最近会话猜测、不自动换 SDK。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025；隔离〕
+- [X] T028 [P] [US1] 在 `internal/provider/claude.go` 接入原版双向 stream-json、指定会话恢复和权限事件；验：`internal/provider/claude_test.go` 合成回显、断流、错会话、认证冲突和累计用量，回显不推进已读，不按最近会话猜测、不自动换 SDK。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025、T026；隔离〕
+  - 复用 T026 已登记的原 UsageRequest，持久保存未知输入及原内容指纹；这项实际依赖不引入准备、费用许可或最终发送。
+  - 2026-12-13：[Claude 双向协议与真实账本的双端隔离验证](quickstart.md#go-claude-双向-stream-json-协议)通过；先反例后实现，迁移 012 保存独立检查点及追加历史。unknown 不重发，恢复缺当前会话证据阻断新输入，权限仅明确 deny；结果、回显、工具与累计用量独立记录，不分摊或结算。停止、原冻结、CAS、原子回滚及恢复库边界保持。支持已核对的 2.1.337 文本协议，不代表实际客户端版本兼容或真实模型验收；本轮仅勾选 T028。
 
 - [ ] T029 [US1] 在 `internal/runner/session.go`、`internal/runner/bridge.go` 每角色独立进程与会话目录，首选受限 MCP stdio 桥转交受信绑定的操作意图；验：`tests/integration/bridge_test.go` 用无账号测试进程覆盖中文空格路径、双向背压、断桥、篡改目标、Router 写入、内建工具/钩子/插件绕行，未批准操作零次。〔US-002、US-016；FR-001、FR-003、FR-004；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T027、T028、F01:T021；隔离〕
 

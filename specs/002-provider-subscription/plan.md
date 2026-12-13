@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)和 T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)，均通过双端隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)和 T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)，均通过双端隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
 
 ## Technical Context
 
@@ -81,13 +81,19 @@
 
 冻结限定原工作/角色/绑定修订，与差异同事务提交；`internal/store/binding.go` 只扩展该约束，后续观测恢复不能自动解冻。`internal/provider/reconcile_test.go` 先写延迟、缺失、重复、完整 tuple、池级、不同维度及矛盾反例；`internal/store/usage_test.go` 验证身份、持久去重、原子性和 009 升级；`tests/integration/usage_test.go` 复用真实 Record/Eval/Binding，验证转单、重投、重启、停止、旧快照及零发送。已有旧版迁移夹具只同步移除新增表，不重做原任务。不提前实现客户端、费用许可、预算、prepare/send 或控制入口。
 
-**T027 的协议适配归属（本轮实施范围）**：`internal/provider/codex.go` 只适配显式注入的原版 app-server 双向消息流，不启动进程或发现客户端。支持范围固定到已核对的 `rust-v0.177.1` 默认协议；接入端必须另行核对实际安装版本，不从 initialize 的 userAgent、原线程 cliVersion 或在线文档推定设备兼容。按 initialize → initialized 顺序，首次 thread/start 与明确 threadId 的 thread/resume 分开；恢复失败和新线程创建回执丢失都不另建线程重放。
+**T027 的协议适配归属（已完成阶段）**：`internal/provider/codex.go` 只适配显式注入的原版 app-server 双向消息流，不启动进程或发现客户端。支持范围固定到已核对的 `rust-v0.177.1` 默认协议；接入端必须另行核对实际安装版本，不从 initialize 的 userAgent、原线程 cliVersion 或在线文档推定设备兼容。按 initialize → initialized 顺序，首次 thread/start 与明确 threadId 的 thread/resume 分开；恢复失败和新线程创建回执丢失都不另建线程重放。
 
 原工作、角色、配置和请求复用 T024–T026。`internal/store/codex.go` 与迁移 `011_codex.sql` 在同一账本保存有界协议检查点及追加历史；新输入的原 UsageTarget、内容指纹、线程、expectedTurnId、协议请求号和 unknown 回执先经 write 落账，再交给注入流。正文与外部流处理不占事务，检查点不保存对话、命令、目录或客户端原始响应。重开后重新初始化并明确恢复原线程；仅匹配原输入 clientUserMessageId 的回执或历史能确认接收，缺少历史不能证明未送达。
 
 输入接收、轮次终态、审批和累计 token 统计各自记录，不写 Ticket、Assignment 或 Usage 的发送、业务、来源和金额结论。审批保留双向请求的原 ID、线程、轮次、item 与规范化指纹；本层仅允许显式拒绝或取消，不提供批准和扩大权限入口。中断整轮不取消原工具或整单。协议未知与差异阻断本会话的新输入，原角色的用量冻结不能由恢复解除。所有普通检查点写入仍经 write；停止只允许原事实补记，恢复库仍 ErrRestoring。
 
-`codex_test.go` 先运行反例，再以合成双向流验证初始化、明确恢复、当前轮改令、结束交错、断流、历史核对、审批、错对象、版本不兼容及默认能力限制；`internal/store/codex_test.go` 和 `tests/integration/codex_test.go` 验证原工作关联、持久未知、并发条件更新、短事务、停止、冻结和旧快照。既有旧版迁移夹具只同步还原新增表和最新版本，不重做原任务。T028、T029、费用许可与最终发送均不在本轮实施范围。
+`codex_test.go` 先运行反例，再以合成双向流验证初始化、明确恢复、当前轮改令、结束交错、断流、历史核对、审批、错对象、版本不兼容及默认能力限制；`internal/store/codex_test.go` 和 `tests/integration/codex_test.go` 验证原工作关联、持久未知、并发条件更新、短事务、停止、冻结和旧快照。既有旧版迁移夹具只同步还原新增表和最新版本，不重做原任务。T027 阶段未实施 T028、T029、费用许可与最终发送。
+
+**T028 的 Claude 协议归属**：`internal/provider/claude.go` 接收受信端明确注入并声明版本、原 session ID 及恢复方式的双向流，不启动客户端。纯启动描述固定 `-p`、双向 stream-json、verbose、输入回显和 stdio 权限请求；首次指定 session ID，恢复明确指定原 `--resume` ID。该描述与流的元数据不能证明真实进程已应用参数；进程、目录隔离和工具桥仍归 T029。公开类型基线见 research，不从历史帮助文本推定消息结构。
+
+原输入复用 T026 的 UsageRequest，由独立的 Claude UUID 与原工作、角色、会话及内容指纹关联；unknown 先保存，回显仅补协议接收事实。结果、工具声明和客户端用量快照分别保存；没有正向原输入证据时不重发。初始化与当前会话核对每条连接重做，恢复失败或缺少当前会话证据阻断新输入，不猜最近会话、不换 SDK。
+
+`internal/store/claude.go` 与迁移 `012_claude.sql` 在同一 Store 保存有界 Claude 检查点与追加历史，复用原 WorkRef、Binding、UsageRequest、停止和用量冻结。普通写入均经 write；历史不提升恢复库。解析、内容指纹与外部 Send/Receive 不占写事务。权限请求按原 request_id、tool_use_id、会话及内容指纹核对，只支持明确否定，未知关联不能答复；客户端取消不证明工具退出。`claude_test.go`、Store 包内与 `tests/integration/claude_test.go` 先反例后实现，并验证持久未知、CAS、原子回滚、双向背压、停止/冻结和旧快照。既有迁移夹具仅同步新表及最新版本，不重做 T027 或扩展其他任务。
 
 ### 规划与既有实验
 

@@ -82,3 +82,15 @@
 适配器只接受明确提供且与支持基线一致的客户端版本。InitializeResponse 没有独立协议版本字段；userAgent、codexHome 和创建原线程时的 cliVersion 都不作为当前安装兼容性的证明。未知版本或缺少本轮需要的字段保持不兼容，不换 SDK、启动 codex exec 或启用 experimentalApi。使用唯一 clientUserMessageId 与原内容指纹核对正向接收证据；历史缺项、轮次结束及 token 数都不能证明输入未送达或已处理。
 
 为跨重启保留未知输入，本轮在既有 Store 追加有界检查点，不建立第二套配置、工作身份或费用账本。审批只记录关联和指纹；显式 decline/cancel 不授予工具权限，accept、会话级许可及策略修订仍由后续受控工具路径处理。本阶段不提供真实进程、MCP 桥或最终模型出口。
+
+## T028 双向文本协议支持范围 · 2026-12-13
+
+只读取得 Anthropic 官方 Python SDK 仓库 `v0.2.190` 标签对应提交 `ffa7c116e4b18aefad5c3683b2222df2b5094277` 的公开源码；[版本声明](https://github.com/anthropics/claude-agent-sdk-python/blob/ffa7c116e4b18aefad5c3683b2222df2b5094277/src/claude_agent_sdk/_cli_version.py)固定配套 Claude Code **2.1.337**。本轮仅用源码声明设计原版 CLI 协议，不安装或调用 SDK，也不启动客户端。历史 2.1.339 帮助检查只能证明当时的参数声明，不据此声明当前设备兼容；其他版本须另行核对，不能静默升级或换 SDK。
+
+[公开消息与控制类型](https://github.com/anthropics/claude-agent-sdk-python/blob/ffa7c116e4b18aefad5c3683b2222df2b5094277/src/claude_agent_sdk/types.py)、[双向控制实现](https://github.com/anthropics/claude-agent-sdk-python/blob/ffa7c116e4b18aefad5c3683b2222df2b5094277/src/claude_agent_sdk/_internal/query.py)、[用户消息写入](https://github.com/anthropics/claude-agent-sdk-python/blob/ffa7c116e4b18aefad5c3683b2222df2b5094277/src/claude_agent_sdk/client.py)和[CLI 参数构造](https://github.com/anthropics/claude-agent-sdk-python/blob/ffa7c116e4b18aefad5c3683b2222df2b5094277/src/claude_agent_sdk/_internal/transport/subprocess_cli.py)用于核对：stream-json 输入带 type=user、message、parent_tool_use_id、session_id 和可指定的 uuid；控制请求以字符串 request_id 和 request.subtype 关联，响应嵌在 response 内，不是 JSON-RPC。初始化为 control_request/initialize；权限为 can_use_tool，原 tool_use_id 独立于请求号；control_cancel_request 仅撤销该权限请求。
+
+恢复使用明确原 `--resume=<session_id>`，首次使用明确 `--session-id=<session_id>`，均不使用 continue 或无值 resume。权限请求本身没有必需的 session_id，关联来自受信流的固定会话和已核对的工具声明，不能套用 Codex thread/turn。否定响应为 control_response/success，内层 behavior=deny，不传 updatedInput、updatedPermissions、会话授权或跳过审批。未知工具和能力保持阻断。
+
+ResultMessage 的 uuid 是结果号；user_message_uuid/user_message_uuids 可关联原输入，但可能缺失、仅有部分或在中途合并多个输入，不能按“最近发的请求”分摊。输入回显仍须核对原 UUID、原会话和内容指纹；没有充分正向证据时保留 unknown。累计金额和 token 声明按客户端快照保存，缺失为 null；恢复可能包含以前开销，不重复相加、相减或结算到单请求。会话重置会改变会话并清零累计值，本轮将其阻断，不以清零释放原输入、冻结或费用。
+
+本轮不读取会话目录或账户，不实现历史发现。若默认协议没有返回足够的原输入或当前会话证据，只能等待受信流补充，不能发探测输入或重放整轮。客户端声明、bound、Trusted 和可恢复都不提供模型发送或消费许可；真实进程、工具隔离及最终出口仍待 T029、T034、T040 等任务。

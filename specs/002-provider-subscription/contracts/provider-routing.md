@@ -118,6 +118,31 @@ JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化�
 
 本轮只用测试注入的双向流和临时账本验这些规则。真实进程、会话目录隔离、受限 MCP 桥、模型最终出口、费用与角色联装分别归 T029、T030–T034、T039、T040 等后续任务；不据此开放真实客户端或核销 AC-01/AC-02。
 
+### T028 的 Claude 双向 stream-json 适配边界
+
+`provider.NewClaude(ctx, ClaudeOptions)` 接收原 UsageRequest、T025 的受信脱敏 Observation、显式 ClaudeStream 和同一 Store 的 ClaudeJournal。支持范围固定为已核对公开声明的 **Claude Code 2.1.337 文本协议子集**，依据见[调研](../research.md#t028-双向文本协议支持范围--2026-12-13)。Observation 与连接版本须匹配；解析或客户端自报不能授信。其他版本、认证冲突或缺证保持可诊断阻断，不读取账号、刷新身份、执行 helper 或回退 SDK/API。
+
+| 入口或事件 | 关联和结果 |
+|---|---|
+| `ClaudeConnection.Args` | 纯描述固定 `-p`、双向 stream-json、verbose、输入回显和 stdio 权限请求。首次显式 `--session-id=<ID>`，恢复显式 `--resume=<原ID>`；不使用 continue 或无值 resume。流元数据和描述不证明真实进程应用参数，T029 仍需单独验证。 |
+| `Initialize` / `control_response` | 初始化意图先保存，再发送带字符串 request_id 的 control_request/initialize；只接受原 ID 对应的成功响应，拒绝混合 success/error。每条连接重新握手，旧响应不能绕过初始化；失败不创建替代会话。 |
+| `system/init` | 核对原 session ID、固定版本、认证来源及支持的权限模式。恢复必须取得本连接的会话证据，不能依赖历史 confirmed；认证来源未知、helper 或与原观测冲突均阻断，不查询真实环境补齐。 |
+| `DeliverInput` | 正文须匹配原 UsageRequest 内容指纹，写流前持久保存原目标、独立 UUID、session ID 和 unknown。原请求重投复用原 UUID；unknown 不重发，已 accepted 的重投也不再次写流。有未核清输入或恢复缺当前会话证据时不能提交新输入。 |
+| 用户回显 | 同一原 UUID、原会话和正文指纹的正向回显才记 accepted。相同正文、不同 UUID、结果完成或写成功都不确认原输入送达；accepted 只表示协议接收，不推进已读、指令处理或模型发送事实。 |
+| `ReconcileInput` | 只核对原检查点并等待受信流补充，不发历史查询或探测输入，不读取会话目录。缺少正向证据继续 unknown，不按最近会话或请求猜测，不重放整轮。 |
+| `control_request/can_use_tool` | 保留字符串 request_id、tool_use_id、原会话及规范化请求/输入指纹；与已知工具声明和显式原输入关联核对。协议没有必需会话字段时仍依赖固定受信流；若外层或内层声明会话，必须一致。重投同义保留原决定，异义阻断；子代理和其他控制能力不支持。 |
+| `ReplyPermission` | 仅支持显式 deny；须有原工具、相同输入指纹及已确认的原输入关联。否定意图先保存，再发 control_response/success 内嵌 behavior=deny；未知关联不能响应。无 allow、updatedInput、updatedPermissions 或会话授权入口，响应写入不证明客户端处理或工具退出。 |
+| `control_cancel_request` | 只取消原权限 request_id，保留关联及此前的否定决定；不取消工具、停止整单或产生执行终态。 |
+| assistant 工具声明 / user 工具结果 | 按原 tool_use_id、会话和指纹单独保存；未知、错对象或异义不能借回显取得权限。工具结果不当作用户输入送达，也不更新原执行记录。 |
+| result 与用量 | 结果自身 UUID 与 user_message_uuid/user_message_uuids 分开，显式主输入与最多 64 项列表独立保存，只映射已知原请求。缺项、截断、合并输入或恢复前开销不分摊；累计 token 与精确十进制 USD 金额按 session_snapshot 保存，可空，不相加、不结算。 |
+| 其他消息与会话重置 | 未使用通知不形成业务事实或返回原文。会话重置、认证状态冲突、错会话及不兼容能力持久阻断，不能通过新会话清零、改源或重放恢复。 |
+
+这不是 JSON-RPC，不采用 Codex thread/turn 和回执规则。输入拒绝重复 JSON 键、大小写别名、多份 JSON、非法 UUID、错关联及超限帧；事件只返回脱敏协议事实。各类记录有界，完整限制及字段见[数据模型](../data-model.md#t028-的-claude-协议检查点)。
+
+原输入和否定响应经 SaveClaude → write 提交后才写流，外部 Send/Receive 分开且不占写事务；接收事实保存失败时阻断该连接的后续输入。Store 重新核对原请求、工作、配置、停止和用量冻结，CAS 与历史原子提交；所有普通写入仍受 ErrRestoring 保护。迟到事实只补已有检查点，不能创建新输入或否定响应意图。客户端声明、bound、Trusted、not_called 与可恢复均不提供消费许可，协议事实不更新 Usage 的发送、业务、来源和结算维度。
+
+本阶段用合成双向流、测试进程和临时真实 Store 验证。真实客户端、独立进程/会话目录、受限 MCP 桥、最终发送、费用与联装仍由 T029、T030–T034、T039、T040 等后续任务完成；本契约不核销 AC-01/AC-02 或真实订阅验收。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。

@@ -9,7 +9,7 @@ import (
 	"sovra/internal/provider"
 )
 
-const dropCodexSchema = "DROP TABLE provider_codex_checks; DROP TABLE provider_codex_sessions;"
+const dropCodexSchema = dropClaudeSchema + "DROP TABLE provider_codex_checks; DROP TABLE provider_codex_sessions;"
 
 func codexFixture(t *testing.T) (*Store, Location, provider.UsageRequest) {
 	t.Helper()
@@ -153,7 +153,7 @@ func TestCodexMigrationFrom010KeepsOriginalUsage(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 11 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 12 || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	bound, err := s.Bind(t.Context(), ref, in, &obs)
