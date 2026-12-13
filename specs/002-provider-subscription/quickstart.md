@@ -229,8 +229,66 @@ done'
 
 **范围**：本轮只勾选 T025。获准文件和账户均为临时合成输入，不能证明用户的真实登录、管理工具、上游服务、订阅或收费。受信、bound、observed、constrained、not_called 及历史 Binding 都不是发送许可；没有新增 T026 用量核对、客户端会话、费用许可、预算、改选、工具桥或完整控制入口。未发真实模型请求，未操作真实仓库或渠道。T040、T017–T020 与全部真实门槛继续待授权，不构成完整 US-002、SC-001/SC-002、AC-01/AC-02、EX-08 或 MVP 验收。
 
+## Go 原请求用量核对
+
+**T026 · 2026-12-13，Windows amd64 与 WSL2 Ubuntu 24.04 linux/amd64 生产实现及隔离验证通过。** 从 main 的 0cbee86 继续，本轮只推进 T026。先写 `internal/provider/reconcile_test.go`，运行后因 UsageRequest、UsageEvidence、Reconcile 缺失而失败；账本反例也先因 RecordUsageRequest、ReconcileUsage 等入口缺失而失败。补充反例又实际捕获未知池误冻结、旧摘要校验不足、空集合误记变体及部分证据绕过完整 tuple 范围，再实现修正。
+
+`provider.Reconcile` 复用原 Profile、Route 与 Binding；`store.RecordUsageRequest` 只固定原工作/角色/业务操作、内容指纹及当时的绑定与设备，初态 not_called。独立受信的 delivery、result、usage 分别核对发送、业务结果、来源和金额，用量或业务完成不能自行证明模型发送。详细语义见[数据模型](data-model.md#t026-的最小原请求关联与核对)与[契约](contracts/provider-routing.md#t026-的原请求核对边界)。本轮所有出口、账户和费用事实均由测试显式合成，生产入口没有默认替身或实际发送能力。
+
+迁移由 009 增至 **010**，在原账本追加请求、证据键、变体、逐次核对和冻结。配置仍取原 Binding，不读最新外部默认。普通写入经 write，证据规范化与指纹在事务外，事务只重读原身份、键和有界摘要。Go 1.27.5、modernc.org/sqlite v1.64.0 与模块依赖不变；两端重新实测 SQLite **3.54.1**、WAL、FULL、外键及 500 ms 锁等待。
+
+在已核准工具链的仓库根执行：
+
+```powershell
+go test -count=1 -v -run 'TestReconcile|TestUsage|TestObserve|TestBinding|TestSQLiteSettings' ./internal/provider ./internal/runner ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 -p 3 ./...
+python -B -X utf8 tools/check_sdd.py
+foreach ($sovraSuite in @('tools','spikes/issue_to_result','spikes/provider_subscription','spikes/task_control_recovery','spikes/client_protocol','spikes/sqlite_stop')) {
+    python -B -X utf8 -m unittest discover -s $sovraSuite -v
+    if ($LASTEXITCODE -ne 0) { throw '回归失败' }
+}
+```
+
+WSL 在仓库根实际运行 Linux 工具链，账本位于 Linux 本地临时目录；模块从既有缓存读取，保留校验：
+
+```powershell
+wsl -d Ubuntu-24.04 --exec bash -c 'set -e
+export PATH=$HOME/.cache/sovra-f01-sdk-1275/go/bin:/usr/bin:/bin
+export GOTOOLCHAIN=local GOPROXY=file:///mnt/c/Users/ml/go/pkg/mod/cache/download
+go test -count=1 -v -run "TestReconcile|TestUsage|TestObserve|TestBinding|TestSQLiteSettings" ./internal/provider ./internal/runner ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+python3 -B -X utf8 tools/check_sdd.py
+for sovra_suite in tools spikes/issue_to_result spikes/provider_subscription spikes/task_control_recovery spikes/client_protocol spikes/sqlite_stop
+do
+    python3 -B -X utf8 -m unittest discover -s "$sovra_suite" -v
+done'
+```
+
+| 核对 | 预期与实际结果 |
+|---|---|
+| 原请求身份 | Record → Binding → Eval → Ticket，三次重投、转单与重启保留原工作、操作及配置修订。不同 ID 不能为同操作另建请求；错角色、设备、内容指纹或绑定拒绝。只由 Eval 建单，登记和核对不新增 Assignment、工具调用或 Outbox。 |
+| 独立维度 | 登记仍未调用，possible 不等于 sent，业务完成和用量声明不提供发送证明。已核实来源可以没有金额；有请求级实付也可仍待核实来源。估算单列，null 不是零；明确实付零在独立发送事实成立后才结算。 |
+| 延迟、缺失与池级 | 迟到或缺证保持 pending，不重发取证。池级候选不猜具体账户，单账户候选也不填账户；池总金额不结算到单请求。未知池字段保留，部分字段不从预期或其他凭据拼出完整来源。 |
+| 完整路径及历史矛盾 | 服务、账户、计费按完整 tuple 核对，扩容、拆列和原范围内互相矛盾的证据均保留差异。原已核实来源及金额不被后来凭据覆盖；多个部分声明无共同原 tuple 时冻结，但不生成虚构的实际组合。 |
+| 持久去重与变体 | 时间转 UTC，候选排序去重，空集合统一。24 路提交同份证据只新增一份；重启继续去重。source/evidence_id 归原请求，同键改变内容追加变体和差异；跨请求复用拒绝，另一请求不被污染。 |
+| 冻结、停止与原子性 | 冻结原工作/角色/绑定修订；原观测恢复仍 paused/evidence_mismatch，其他角色或工作不受影响。证据、结论、冻结和绑定暂停同事务提交，注入失败无半份记录。停止后旧请求可补账，新请求拒绝，Ticket/Mandate 保持撤权。 |
+| 进程与旧快照 | 子进程在冻结写入后、提交前以 61 退出时完整回滚；提交后以 62 退出时全部保留，重投不重复结算。历史读者保留旧结论但不阻挡冻结/停止；恢复库可审计旧用量，重复登记、带证或无证核对仍 ErrRestoring，重开也不解除。 |
+| 两端与零外发 | 两设备、四种角色客户端搭配分别核对，原事件到 Ticket 后保持原账户。明确临时私人配置对照、环境与本机计数端点证明 T026 无文件发现、身份刷新、配置改写或网络调用。没有真实模型、管理工具、费用或渠道验收。 |
+
+**实际验证**：两端专项、vet、全量普通及 race 均通过；Windows race 使用 `-p 3`。项目共 **130 个 Go 顶层测试**，provider 32、store 27、runner 9、集成 48；本轮新增 **26**（provider 12、store 9、集成 5）。Windows Python 3.13.5 与 WSL Python 3.12.3 **各自通过 124 项回归**（8 + 13 + 31 + 66 + 4 + 2）。SDD、F02 前置、只读清单 16/16、gofmt 与差异检查通过，无实现前后扩展钩子。
+
+**Windows 工具链记录**：开始时复用原 C 盘 SDK；第一次最终 race 编译因 compile.exe 路径缺失中断，随后确认 gofmt 和部分编译器文件也已缺失，原因未确定，不能将该次记为通过。既有缓存 ZIP 的 CRC 检查通过，Go 程序与留存版本一致；将同版本 Go/LLVM-MinGW 恢复到项目外 `D:\sovra-t026-sdk-6a6f4d9393df43cd983b11f7eae79852`，复核 Go 1.27.5、Clang 23.1.7，再完整重跑专项、vet、普通及 race，均通过。未重新下载、修改全局或删除用户文件。GOCACHE 仍为原 D 盘缓存，TEMP/TMP/GOTMPDIR 为 `D:\sovra-t026-817f9d1b578342edaa22564c846c0605`；复现时使用自己的已核准项目外目录，不依赖忽略文件。
+
+**平台限制与保留风险**：Windows 的 `TestObserveFileGuards/symlink` 因创建权限错误 1314 明确跳过，同例在 WSL 实际通过；没有修改系统策略。历史 [WSL SQLite 初始化竞态](../001-issue-to-result/quickstart.md#go-github-隔离验证)本轮未复现，根因仍未确认。恢复库仍缺完整费用、清理区间事实，不提升为活动 Engine。
+
+**范围**：只勾选 T026。已实现的规则、迁移、事务、去重和冻结使用真实 Store，发送及费用凭据只在测试合成；这不是用户真实订阅或账单的核实成功。冻结是现有绑定入口的持久约束，不能冒充尚未实现的最终出口保护。没有开始 T027/T028 客户端协议、T029 会话/工具桥、T030 费用许可、预算、prepare/send、改选或控制入口；完整 US-002/US-016、AC-01/AC-02、MVP 和全部真实验收仍未通过。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T026–T039 的用量核对、客户端协议、并发预算、受控进程和恢复尚未实施；T025 止于获准元数据观测，不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T027–T039 的客户端协议、并发预算、受控进程和恢复尚未实施；T026 止于原请求事实与用量核对，不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

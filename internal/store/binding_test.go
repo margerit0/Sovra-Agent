@@ -213,7 +213,7 @@ func TestBindingMigrationFrom008(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 在临时库还原确切的 008 结构；保留已有事件、游标和 origin。
-	if _, err = s.writer.Exec("DROP TABLE provider_binding_checks; DROP TABLE provider_bindings; PRAGMA user_version=8"); err != nil {
+	if _, err = s.writer.Exec(dropUsageSchema + "DROP TABLE provider_binding_checks; DROP TABLE provider_bindings; PRAGMA user_version=8"); err != nil {
 		t.Fatal(err)
 	}
 	origin := s.origin
@@ -222,7 +222,7 @@ func TestBindingMigrationFrom008(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 9 || s.origin != origin {
+	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 10 || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	in, o := bindingInput("profile-a")
@@ -239,7 +239,7 @@ func TestBindingMigrationFrom008(t *testing.T) {
 func TestBindingMigrationFailureIsAtomic(t *testing.T) {
 	loc := location(t)
 	s := mustOpen(t, loc)
-	if _, err := s.writer.Exec("DROP TABLE provider_binding_checks; DROP TABLE provider_bindings; CREATE TABLE provider_binding_checks(collision INTEGER); PRAGMA user_version=8"); err != nil {
+	if _, err := s.writer.Exec(dropUsageSchema + "DROP TABLE provider_binding_checks; DROP TABLE provider_bindings; CREATE TABLE provider_binding_checks(collision INTEGER); PRAGMA user_version=8"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {

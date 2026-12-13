@@ -129,6 +129,14 @@ func (s *Store) Bind(ctx context.Context, ref WorkRef, input provider.SelectionI
 				Code: "work_denied", NextAction: "原事件未获接单或工单授权已撤回；配置核对不能恢复工单执行权。"})
 		}
 		b := result.Binding
+		frozen, err := usageFrozen(ctx, tx, b.WorkID, b.Role, b.Revision)
+		if err != nil {
+			return err
+		}
+		if frozen {
+			pauseForUsage(&result)
+			b = result.Binding
+		}
 		if existing == nil {
 			profile, err := json.Marshal(b.Profile)
 			if err != nil {

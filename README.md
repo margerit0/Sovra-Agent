@@ -4,7 +4,7 @@
 
 **当前进度：F01:T016–T028 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护和 GitHub 本机假服务收发。真实验收尚未开始。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
 
-F02:T023–T025 已通过两端[只读配置检查](specs/002-provider-subscription/quickstart.md#go-只读配置检查)、[初始绑定](specs/002-provider-subscription/quickstart.md#go-初始配置绑定)和[获准设备观测](specs/002-provider-subscription/quickstart.md#go-获准设备配置观测)的隔离验证。Runner 只读取显式登记的脱敏元数据文件，按原配置 ID、修订和设备核对；读取失败不降低选择层，未知不由预期补齐。两设备、四种客户端搭配及外部 A/角色 B/任务 C 并行不串用，事件转工单、重投和重启保留原账本绑定。`go test -count=1 -v -run 'TestManaged|TestObserve|TestSelection|TestBinding' ./internal/provider ./internal/runner ./internal/store ./tests/integration` 可复现。选择与观测均不授予发送许可；真实身份、管理工具隔离、请求级用量和模型会话仍待分别验证。
+F02:T023–T026 已通过两端[只读配置检查](specs/002-provider-subscription/quickstart.md#go-只读配置检查)、[初始绑定](specs/002-provider-subscription/quickstart.md#go-初始配置绑定)、[获准设备观测](specs/002-provider-subscription/quickstart.md#go-获准设备配置观测)和[原请求用量核对](specs/002-provider-subscription/quickstart.md#go-原请求用量核对)的隔离验证。Runner 只读取显式登记的脱敏元数据文件，按原配置 ID、修订和设备核对；读取失败不降低选择层，未知不由预期补齐。两设备、四种客户端搭配及外部 A/角色 B/任务 C 并行不串用，事件转工单、重投和重启保留原账本绑定。用量按原工作、角色、业务操作及当时绑定追加，分别核对发送事实、业务结果、来源和结算；重复持久去重，矛盾保留历史并冻结原角色路径，池级证据不猜账户或单请求金额。`go test -count=1 -v -run 'TestReconcile|TestUsage|TestManaged|TestObserve|TestSelection|TestBinding' ./internal/provider ./internal/runner ./internal/store ./tests/integration` 可复现。核对不产生发送许可；真实身份、管理工具隔离、真实用量和模型会话仍待分别验证。
 
 `go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。这条重启用例的来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。
 
@@ -16,7 +16,7 @@ F02:T023–T025 已通过两端[只读配置检查](specs/002-provider-subscript
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T025 已完成，后续按 [F02 生产清单](specs/002-provider-subscription/tasks.md#go-生产任务) 选择用量或客户端任务；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
+| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T026 已完成，后续按 [F02 生产清单](specs/002-provider-subscription/tasks.md#go-生产任务) 单独委托客户端等任务；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -41,9 +41,9 @@ F02:T023–T025 已通过两端[只读配置检查](specs/002-provider-subscript
 │   ├── domain/                         # 来源事件、业务键与确定性准入
 │   ├── engine/                         # 评估、派工、Router 主会话与回复编排
 │   ├── protocol/                       # 全本地操作、执行尝试和登记回执
-│   ├── provider/                       # 脱敏元数据解析、被动观测和固定配置复核，尚不调用客户端
+│   ├── provider/                       # 脱敏观测、固定配置和原请求用量核对，尚不调用客户端
 │   ├── runner/                         # 获准配置文件观测、本机原调用登记、隔离 Git 修改与验证
-│   ├── store/                          # 受保护的本机 SQLite 账本、快照和恢复保护
+│   ├── store/                          # 本机 SQLite、用量证据与冻结、快照和恢复保护
 │   └── source/github/                  # Issue 与评论只读补收、身份核对和授权投递
 ├── tests/contract/                     # 本地操作、重投与撤权契约
 ├── tests/integration/                  # 受控输入、真实账本与进程恢复

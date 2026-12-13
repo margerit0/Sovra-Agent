@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)和 T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)，均通过隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)和 T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)，均通过双端隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
 
 ## Technical Context
 
@@ -76,6 +76,10 @@
 `ConfigObserver.Bind` 先从原 Trigger/Ticket 查询现有绑定，再通过 T024 的 Select 确定本次核对目标，在写事务外读取原配置修订的文件。文件正文不能自报 Trusted 或改写目标设备；受信接入点才设置 Trusted，实际身份仍交给 Inspect 比对。读取失败携带固定 ReadProblem，Inspect 仅生成诊断、不生成实际观测，最终由原 Store.Bind 经 write 原子落账。原快照、并发首次提交、相邻去重及 ErrRestoring 均沿用 T024；不新增数据库迁移，仍为 001–009。没有原引用不等于该层未指定；最新默认或同名新修订不能填补原绑定。
 
 `tests/integration/selection_test.go` 先于实现运行反例，覆盖两设备、四种角色客户端搭配、两款管理来源分别直连或转发、A/B/C 并行与后续任务、原事件三投和转单重启、池轮换与扩容、读取失败、零网络及全局不变、停止和旧快照。`managed_test.go` 检查重复键、大小写别名、自报信任、敏感字段及未知保留；`runner/observe_test.go` 检查引用登记、文件大小、链接和目录替换、取消与独立读取。这是无账号元数据的生产解析、接入与持久化；管理主体、真实客户端身份、实际出口和用量依然分别由后续任务验证。
+
+**T026 的最小请求与用量归属**：`internal/provider/reconcile.go` 复用 Profile、Route 与 Binding，分别核对发送事实、业务完成、来源及金额；`internal/store/usage.go` 在同一 Store 登记原工作/角色/业务操作的唯一请求身份，按当时的设备和绑定修订追加脱敏凭据、变体及核对历史。必要表由 `internal/store/migrations/010_usage.sql` 追加；普通写入仍经 write，历史读取不解除恢复阻断。请求初态 not_called，测试替身只在测试注入，不装配真实发送源。
+
+冻结限定原工作/角色/绑定修订，与差异同事务提交；`internal/store/binding.go` 只扩展该约束，后续观测恢复不能自动解冻。`internal/provider/reconcile_test.go` 先写延迟、缺失、重复、完整 tuple、池级、不同维度及矛盾反例；`internal/store/usage_test.go` 验证身份、持久去重、原子性和 009 升级；`tests/integration/usage_test.go` 复用真实 Record/Eval/Binding，验证转单、重投、重启、停止、旧快照及零发送。已有旧版迁移夹具只同步移除新增表，不重做原任务。不提前实现客户端、费用许可、预算、prepare/send 或控制入口。
 
 ### 规划与既有实验
 
