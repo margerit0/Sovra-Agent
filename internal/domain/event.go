@@ -45,7 +45,7 @@ func validID(s string) bool {
 }
 
 func validScope(s string) bool {
-	return s != "." && fs.ValidPath(s) && !strings.ContainsAny(s, `\:*?"<>|`) && strings.IndexFunc(s, unicode.IsControl) < 0
+	return s != "." && strings.TrimSpace(s) != "" && fs.ValidPath(s) && !strings.ContainsAny(s, `\:*?"<>|`) && strings.IndexFunc(s, unicode.IsControl) < 0
 }
 
 func (e Event) Validate() error {

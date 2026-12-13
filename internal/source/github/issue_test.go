@@ -34,7 +34,8 @@ func TestRejectInvalidIssue(t *testing.T) {
 	for name, change := range map[string]func(*Issue){
 		"source": func(i *Issue) { i.Source = "" }, "repo": func(i *Issue) { i.Repository = "a/.." }, "thread": func(i *Issue) { i.Number = 0 },
 		"event": func(i *Issue) { i.EventID = " " }, "actor": func(i *Issue) { i.Author.ID = "" }, "unknown": func(i *Issue) { i.Author.Kind = "unknown" },
-		"unverified": func(i *Issue) { i.Author.Verified = false }, "missing scope": func(i *Issue) { i.Scope = "" }, "traversal": func(i *Issue) { i.Scope = "../secret" },
+		"unverified": func(i *Issue) { i.Author.Verified = false }, "blank scope": func(i *Issue) { i.Scope = " " },
+		"missing scope": func(i *Issue) { i.Scope = "" }, "traversal": func(i *Issue) { i.Scope = "../secret" },
 		"windows": func(i *Issue) { i.Scope = `a\..\b` }, "drive": func(i *Issue) { i.Scope = "C:/a" }, "strength": func(i *Issue) { i.Strength = 0 },
 		"kind": func(i *Issue) { i.Kind = "" }, "empty": func(i *Issue) { i.Body = " \n" }, "encoding": func(i *Issue) { i.Body = "\xff" },
 	} {

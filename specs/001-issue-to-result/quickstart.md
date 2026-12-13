@@ -29,9 +29,11 @@ Windows，Python 3.13.5，Git 2.50.1.windows.1。13 项离线测试通过；故�
 
 ## Go 隔离验证
 
-2026-12-13，在 Windows amd64 与同机 WSL2 Ubuntu 24.04 linux/amd64 分别运行。两端均用 [官方 Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5)，安装前对照下载清单核验 SHA-256。`go.mod` 的 go 行指定最低修订，复现时用该版本执行并设置 `GOTOOLCHAIN=local`，先核版本，不把自动切换当作锁定。竞态检测启用 CGO，Windows 用 LLVM-MinGW 20261202 的 clang，Linux 用 GCC 13.3。无需账户。
+2026-12-13，在 Windows amd64 与同机 WSL2 Ubuntu 24.04 linux/amd64 分别运行。两端均用 [官方 Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5)，安装前对照下载清单核验 SHA-256。`go.mod` 的 go 行指定最低修订，复现时用该版本执行并设置 `GOTOOLCHAIN=local`，先核版本，不把自动切换当作锁定。需将上述 Go 的 `bin` 加到当前终端 PATH；示例不改系统环境。竞态检测启用 CGO，Windows 用 LLVM-MinGW 20261202 的 clang，Linux 用 GCC 13.3。无需账户。
 
 ```powershell
+$env:GOTOOLCHAIN = 'local'
+# Linux 使用 export GOTOOLCHAIN=local
 go version
 go vet ./...
 go test -count=1 ./...
@@ -46,10 +48,34 @@ python -B -X utf8 -m unittest discover -s spikes/issue_to_result
   - 使用可信父目录下新建的专用目录：Windows 固定盘、私有 ACL；Linux 本地 ext 系、XFS 或 Btrfs、目录 0700。拒绝链接、项目标记、网络路径、已知同步根和显式排除目录。非标准项目及自定义同步根须由部署者列入 `Location.ExcludedRoots`，不能自动发现任意同步软件。未实测云主机、物理断电、磁盘满、旧备份恢复。
 - **T018**：`go test -count=1 -v ./internal/store -run "TestConcurrent|TestConflict|TestCursor|TestTrigger"`。三路并发同键仅一条原记录，异 Issue 同文独立；改正文、身份、范围或对话只记录冲突摘要与原因，原事件不变。游标写失败时事件也回滚；提交后子进程不关闭账本直接退出，两次重开仍能查到位置 1 和同一待评估事实。
 - **T019**：`go test -count=1 -v ./internal/domain -run TestGate`。15 组确定性分流都符合预期；停用、越权、冒充、自发、强度不足返回固定原因码，不含输入内容。后续评论和同范围已有归属均不进入新工作评估。此项单测不证明真实渠道的身份或执行权限。
+- **T020**：运行下列隔离集成测试。只在测试中提供 Issue 元数据和确定性 Router 建议；Gate、Policy、Eval、互斥、事务、迁移及恢复均走生产代码。测试用另一个只读连接独立清点落账行。
+
+```powershell
+go test -count=1 -v ./tests/integration
+go test -race -count=5 -timeout=90s -run 'TestConcurrent|TestPolicyChange|TestProcessCrash' ./tests/integration
+```
+
+| 预期 | 2026-12-13 实测 |
+|---|---|
+| 同一请求最多接受一次 | 顺序三投及三路并发均只有一次有效评估接受、一个 Ticket、一份 Mandate、一个待发确认意图；异 Issue 同文独立。工单为 `queued`，未创建 Worker 尝试，不占名额。 |
+| 无权输入不启动工作 | 停用、不同来源、越权、自发和机器人未获工单或确认意图；后续评论和已有归属留给追问路由；无模型、工作区及渠道执行入口。未配置 Policy 或 Router 不自动批准。 |
+| 不凭旧判断或建议扩大权限 | 同对话按原输入位置串行，切版令在途评估 `unavailable`，原事件待重评。旧尝试、自由文本不能接受，重新启用不重放拒绝；篡改 Router 输入副本不改变原只读授权。 |
+| 崩溃不留下半张工单 | 测试子进程在确认意图插入后、提交前直接退出（41）：重启四项均为 0，原输入待重评。提交后退出（42）：四项各 1，重投不增加。另注入末条写入失败，四项均回滚，解除故障后仅接受一次。 |
+
+两端的 `go vet`、普通测试及竞态检测均通过（24 个顶层测试，含 9 个集成测试，子用例不重复计）；Windows 另将并发、切版与崩溃用例在竞态检测下重复 5 次。Windows 上 SDD 检查通过，Python 回归 8 + 13 + 31 + 66 + 4 + 2 = 124 项通过。补充命令：
+
+```powershell
+python -B -X utf8 -m unittest discover -s spikes/provider_subscription
+python -B -X utf8 -m unittest discover -s spikes/task_control_recovery
+python -B -X utf8 -m unittest discover -s spikes/client_protocol
+python -B -X utf8 spikes/sqlite_stop/test_stop.py
+```
+
+WSL 使用 Linux 本地 ext4 临时目录，不是自有云。**意图不等于已发确认，接单不等于派工或交付**。未接真实 GitHub、订阅、模型、渠道、工作区和 CLI；本批不判定 AC-01、完整 EX-01 或任何真实门槛通过。
 
 ## Go 首条旅程（计划，尚未运行）
 
-按[生产任务](tasks.md#go-生产任务) T016–T026 增量执行。建工程时先核对 ADR 001 的工具链安全修订和 ADR 002 的驱动、内嵌版本；在 Windows、Linux 各自运行包测试，不把交叉编译算作实测。以下命令须等对应文件存在后才运行：
+[生产任务](tasks.md#go-生产任务) T016–T020 已验证至待派工；T021–T026 尚未完成。以下完整命令须等契约测试目录存在后再执行，在 Windows、Linux 各自运行，不把交叉编译算作实测：
 
 ```powershell
 go test -count=1 ./internal/source/github

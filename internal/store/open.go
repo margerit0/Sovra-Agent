@@ -59,7 +59,12 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 	if s.writer, err = openPool(ctx, path, false); err != nil {
 		return nil, err
 	}
-	if err = s.write(ctx, migrate); err != nil {
+	if err = s.write(ctx, func(tx *sql.Tx) error {
+		if err := migrate(tx); err != nil {
+			return err
+		}
+		return invalidateRunning(tx, "engine_restarted")
+	}); err != nil {
 		return nil, fmt.Errorf("迁移账本: %w", err)
 	}
 	if s.reader, err = openPool(ctx, path, true); err != nil {
