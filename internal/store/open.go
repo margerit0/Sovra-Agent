@@ -1,0 +1,261 @@
+// Package store 管理单个活动 Engine 的本机账本。外部操作不能放入写事务。
+package store
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"embed"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+
+	"modernc.org/sqlite"
+
+	"sovra/internal/domain"
+)
+
+const busyMS = 500
+const ledger = "engine.sqlite"
+
+var ErrActive = errors.New("已有活动 Engine")
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+type Store struct {
+	writer, reader *sql.DB
+	lock           *os.File
+	lifecycle      sync.RWMutex
+	closed         bool
+}
+
+func Open(ctx context.Context, loc Location) (*Store, error) {
+	lock, err := loc.acquire()
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{lock: lock}
+	ok := false
+	defer func() {
+		if !ok {
+			s.Close()
+		}
+	}()
+	path := filepath.Join(loc.Dir, ledger)
+	// 先以私有权限创建主库，避免 SQLite 的默认模式被日志文件继承。
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err = f.Close(); err != nil {
+		return nil, err
+	}
+	if s.writer, err = openPool(ctx, path, false); err != nil {
+		return nil, err
+	}
+	if err = s.write(ctx, migrate); err != nil {
+		return nil, fmt.Errorf("迁移账本: %w", err)
+	}
+	if s.reader, err = openPool(ctx, path, true); err != nil {
+		return nil, err
+	}
+	ok = true
+	return s, nil
+}
+
+func (s *Store) Close() error {
+	s.lifecycle.Lock()
+	defer s.lifecycle.Unlock()
+	if s.closed {
+		return nil
+	}
+	s.closed = true
+	var err error
+	for _, db := range []*sql.DB{s.reader, s.writer} {
+		if db != nil {
+			err = errors.Join(err, db.Close())
+		}
+	}
+	return errors.Join(err, s.lock.Close())
+}
+
+func connectionURL(path string, readOnly bool) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	q := url.Values{"_busy_timeout": {strconv.Itoa(busyMS)}, "_foreign_keys": {"1"}, "_synchronous": {"FULL"}}
+	if readOnly {
+		q.Set("mode", "ro")
+		q.Set("_query_only", "1")
+	} else {
+		q.Set("_query_only", "0")
+		q.Set("_journal_mode", "WAL")
+		q.Set("_txlock", "immediate")
+	}
+	return (&url.URL{Scheme: "file", Path: p, RawQuery: q.Encode()}).String()
+}
+
+func openPool(ctx context.Context, path string, readOnly bool) (*sql.DB, error) {
+	base, err := sqlite.NewConnector(connectionURL(path, readOnly))
+	if err != nil {
+		return nil, err
+	}
+	db := sql.OpenDB(checkedConnector{base, readOnly})
+	db.SetMaxOpenConns(1)
+	if readOnly {
+		db.SetMaxOpenConns(4)
+	}
+	if err = db.PingContext(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+// 包括掉线后池内补建的物理连接。不能仅在第一次 Open 后查询一次 PRAGMA。
+type checkedConnector struct {
+	driver.Connector
+	readOnly bool
+}
+
+func (c checkedConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.Connector.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = checkSettings(ctx, conn.(driver.QueryerContext), c.readOnly); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+func checkSettings(ctx context.Context, conn driver.QueryerContext, readOnly bool) error {
+	ro := int64(0)
+	if readOnly {
+		ro = 1
+	}
+	for query, want := range map[string]driver.Value{
+		"PRAGMA journal_mode": "wal", "PRAGMA synchronous": int64(2), "PRAGMA foreign_keys": int64(1),
+		"PRAGMA busy_timeout": int64(busyMS), "PRAGMA query_only": ro, "SELECT sqlite_version()": nil,
+	} {
+		rows, err := conn.QueryContext(ctx, query, nil)
+		if err != nil {
+			return err
+		}
+		var row [1]driver.Value
+		if err = errors.Join(rows.Next(row[:]), rows.Close()); err != nil {
+			return err
+		}
+		if want == nil {
+			v, _ := row[0].(string)
+			if !walFixed(v) {
+				return errors.New("未确认 SQLite WAL-reset 修复")
+			}
+		} else if row[0] != want {
+			return fmt.Errorf("账本连接配置不符: %s", query)
+		}
+	}
+	return nil
+}
+
+// 仅接受上游 3.51.3 及以后版本，不推断早期发行版是否回移了修复。
+func walFixed(v string) bool {
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	var n [3]int
+	for i, s := range parts {
+		x, err := strconv.Atoi(s)
+		if err != nil || x < 0 {
+			return false
+		}
+		n[i] = x
+	}
+	return n[0] > 3 || n[0] == 3 && (n[1] > 51 || n[1] == 51 && n[2] >= 3)
+}
+
+func migrate(tx *sql.Tx) error {
+	files, err := migrations.ReadDir("migrations")
+	if err != nil {
+		return err
+	}
+	var current int
+	if err = tx.QueryRow("PRAGMA user_version").Scan(&current); err != nil {
+		return err
+	}
+	if current < 0 || current > len(files) {
+		return fmt.Errorf("不支持账本版本 %d", current)
+	}
+	for i, f := range files {
+		if !strings.HasPrefix(f.Name(), fmt.Sprintf("%03d_", i+1)) {
+			return errors.New("迁移序号不连续")
+		}
+		if i < current {
+			continue
+		}
+		script, err := migrations.ReadFile("migrations/" + f.Name())
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(string(script)); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", i+1)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) write(ctx context.Context, fn func(*sql.Tx) error) error {
+	s.lifecycle.RLock()
+	defer s.lifecycle.RUnlock()
+	if s.closed {
+		return errors.New("账本已关闭")
+	}
+	tx, err := s.writer.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+type Entry struct {
+	ID            int64
+	Key           domain.EventKey
+	State, Reason string
+}
+
+// History 只读一页审计摘要；返回前释放快照，结果不能作为后续授权。
+func (s *Store) History(ctx context.Context, after int64, limit int) ([]Entry, error) {
+	if after < 0 || limit < 1 || limit > 100 {
+		return nil, errors.New("分页参数无效")
+	}
+	rows, err := s.reader.QueryContext(ctx, `SELECT id,source,repository,event_id,state,reason FROM triggers WHERE id>? ORDER BY id LIMIT ?`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var page []Entry
+	for rows.Next() {
+		var e Entry
+		if err = rows.Scan(&e.ID, &e.Key.Source, &e.Key.Repository, &e.Key.EventID, &e.State, &e.Reason); err != nil {
+			return nil, err
+		}
+		page = append(page, e)
+	}
+	return page, rows.Err()
+}

@@ -30,9 +30,10 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 ├── README.md                           # 项目入口与本地验证
 ├── AGENTS.md                           # Agent 开发约定与文件归属
 ├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
-├── go.mod                              # 单模块 sovra，Go 1.27.5
+├── go.mod、go.sum                      # 单模块 sovra，Go 1.27.5 与依赖校验
 ├── internal/
 │   ├── domain/                         # 来源事件、业务键与范围
+│   ├── store/                          # 受保护的本机 SQLite 账本、迁移与互斥
 │   └── source/github/                  # 已核实的 Issue 元数据转换
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围

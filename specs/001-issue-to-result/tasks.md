@@ -42,7 +42,7 @@ T001–T011 为原实验，T012–T015 为原联验。以下从 T016 续编；�
 
 以重启后还能按原事件查到同一份记录为门槛，不引入第二个写者。
 
-- [ ] T017 在 `go.mod`、`go.sum` 固定通过验证的 SQLite 驱动，`internal/store/open.go`、`internal/store/migrations/001_issue.sql` 实现本地受保护路径、跨进程互斥、迁移、短写与分页读；验：`internal/store/open_test.go` 逐连接检查外键、WAL、FULL、有限锁等待、内嵌 WAL-reset 修复，拒绝错误配置、项目/同步/网络盘及第二 Engine。〔US-013、US-015；FR-001、FR-007；SC-002、SC-004；EX-01、EX-03；依赖：T016；隔离〕
+- [X] T017 在 `go.mod`、`go.sum` 固定通过验证的 SQLite 驱动，`internal/store/open.go`、`internal/store/migrations/001_issue.sql` 实现本地受保护路径、跨进程互斥、迁移、短写与分页读；验：`internal/store/open_test.go` 逐连接检查外键、WAL、FULL、有限锁等待、内嵌 WAL-reset 修复，拒绝错误配置、项目/同步/网络盘及第二 Engine。〔US-013、US-015；FR-001、FR-007；SC-002、SC-004；EX-01、EX-03；依赖：T016；隔离〕
 
 - [ ] T018 在 `internal/store/trigger.go` 先保存事件、指纹、处理位置和拒绝依据，再允许推进来源游标；验：`internal/store/trigger_test.go` 中断、并发重投三次只留一个原事件，同键异文隔离，不同 Issue 同文独立。〔US-013；FR-001、FR-002、FR-007；SC-002；EX-01；依赖：T017；隔离〕
 
