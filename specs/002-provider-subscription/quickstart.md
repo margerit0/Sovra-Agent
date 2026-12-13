@@ -172,8 +172,65 @@ go test -race -count=1 ./...'
 
 **未覆盖项**：输入是无账号的显式配置和受信观测样例，不能证明用户设备的认证、隔离或真实出口有效。这里只读历史及核对元数据，没有模型发送路径；不是对两种真实客户端的零越权外发验收。换机保持原键和原设备绑定并暂停，跨设备身份证明及会话接续仍待后续任务；实际配置采集 T025、费用许可 T030、发送 T033–T034、手动改选 T035、管理入口 T038、联装 T039 和全部真实门槛未完成。本轮只勾选 T024，不构成完整 US-002/US-016、SC-002/SC-003、EX-08/EX-09 或 MVP 验收。
 
+## Go 获准设备配置观测
+
+**T025 · 2026-12-13，Windows amd64 与 WSL2 Ubuntu 24.04 linux/amd64 隔离验证通过。** 首先完整复核交接、需求、五份 ADR 和 T023/T024，沿用 main 的 a43d61b 基线。先新增 `tests/integration/selection_test.go` 并运行 `go test -count=1 -run '^TestSelection' ./tests/integration`，因缺少 ConfigObserver、ConfigFile、AllowConfigFile 等生产入口而失败，再实现设备接入。
+
+`provider.DecodeManaged` 实际解析明确提供的脱敏元数据文件；`runner.AllowConfigFile` 仅登记设备内路径，`ConfigObserver` 仅读取该集合。当前格式是 Observation 的公开字段，见[接入契约](contracts/provider-routing.md#t025-的获准文件接入边界)，不是客户端原始配置或管理工具私库格式。字段中的管理来源、转发、认证与服务/账户/计费 tuple 分开核对。JSON 无法自报信任，文件引用不进入返回值或账本。
+
+同机组合入口 `ConfigObserver.Bind` 先取真实账本的原绑定，再在事务外读取对应 ID/修订的文件，最终经 Store.Bind → write 复核并原子保存。不新增配置状态、数据库迁移或依赖；Go 1.27.5、modernc.org/sqlite v1.64.0、迁移 001–009 不变。两端开工时重新实测内嵌 SQLite 3.54.1、WAL、FULL、外键与锁等待配置。
+
+Windows 先按 [F01 工具链说明](../001-issue-to-result/quickstart.md#go-隔离验证)加载已核对的进程内 SDK/clang 环境。本轮复用 `D:\sovra-t028-d397dda8f9c14eea8d3b321134c85bf0\cache`；TEMP、TMP、GOTMPDIR 使用新建的项目外目录 `D:\sovra-t025-65dc9a80bcbd44ce85a281f6461219d4`。不改全局配置，不清理用户文件或全局缓存。复现时指定自己的项目外临时目录。
+
+```powershell
+go test -count=1 -v -run 'TestManaged|TestObserve|TestSelection|TestSelect|TestInspect|TestBinding' ./internal/provider ./internal/runner ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 -p 3 ./...
+python -B -X utf8 tools/check_sdd.py
+foreach ($suite in @('tools','spikes/issue_to_result','spikes/provider_subscription','spikes/task_control_recovery','spikes/client_protocol','spikes/sqlite_stop')) {
+    python -B -X utf8 -m unittest discover -s $suite -v
+    if ($LASTEXITCODE -ne 0) { throw "回归失败" }
+}
+```
+
+WSL 从仓库根实际运行 Linux 工具链及本地临时账本，保留模块校验，读取既有模块缓存；不是交叉编译或自有云验收：
+
+```powershell
+wsl -d Ubuntu-24.04 --exec bash -c 'set -e
+export PATH=$HOME/.cache/sovra-f01-sdk-1275/go/bin:/usr/bin:/bin
+export GOTOOLCHAIN=local GOPROXY=file:///mnt/c/Users/ml/go/pkg/mod/cache/download
+go version
+go test -count=1 -v -run "TestManaged|TestObserve|TestSelection|TestSelect|TestInspect|TestBinding" ./internal/provider ./internal/runner ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+python3 -B -X utf8 tools/check_sdd.py
+for suite in tools spikes/issue_to_result spikes/provider_subscription spikes/task_control_recovery spikes/client_protocol spikes/sqlite_stop
+do
+    python3 -B -X utf8 -m unittest discover -s "$suite" -v
+done'
+```
+
+| 检查 | 预期与本轮实际 |
+|---|---|
+| 两设备与四种原生搭配 | 分别从各设备的明确临时文件读取 Router/Worker 观测，同名 ID 不借用另一设备账户；Router 留空客户端时默认 Codex。只有 Eval 接单，单纯核对不新增 Ticket、Mandate、Assignment 或 Outbox。 |
+| CC Switch / Magpie 与 A/B/C 并行 | 两工具代号分别覆盖直连与转发，乘以四种客户端搭配，再逐设备同时核对普通与指定任务。Router 取外部 A、普通 Worker 取角色 B、指定 Worker 取任务 C，后续普通任务仍取 B。配置内容和全局环境保持原值。这里的工具来源均为显式合成元数据。 |
+| 未指定与指定失败 | 已登记文件丢失、未登记、解析失败、自报 Trusted、错设备或修订、缺证、未知上游及需要凭据脚本都保持原选择并暂停。只有新工作确定未指定时才检查下一层。具体失败与原绑定一起持久保存；无可用实际观测时保持 observed 为 null。 |
+| 原工作、路径范围与恢复 | 原事件三投、Trigger/Ticket 数值不同、外部 A→B 和重开账本均沿用原绑定。新工作可以选 B；旧工作仅读取原 ID/修订文件。原池内子集轮换通过元数据核对，新修订、扩容、额外付费与拆列拼接暂停。换设备保留原设备并返回 runner_changed。 |
+| 并发与去重 | 24 路 A/B 同时首次核对，只有一个固定快照。随后即使提供相反偏好仍读胜出的原配置；相邻相同核对不增记历史。 |
+| 严格解析与私有引用 | 重复键、转义重复、大小写别名、多份 JSON、非法枚举、超限、URL、邮箱、常见密钥及脚本字段均拒绝，不回显原文。解析不授信，JSON 不能构造设备文件引用或接入上下文。修改一次返回值不影响输入、后续读取或账本。 |
+| 文件保护与零副作用 | 限定普通文件及大小，硬链接、目录替换均拒绝；WSL 文件符号链接反例通过。临时私人配置对照、钩子标记、本机计数服务和全局环境证明没有扫描后触发脚本、改写或网络调用。生产代码只有明确文件的读取入口。 |
+| 停止与旧快照 | 历史 bound 仍可审计；恢复库对新旧角色核对都返回 ErrRestoring，重开也不解除。已永久停止的工单只记录 paused/work_denied，不恢复 Ticket/Mandate 或派工。 |
+
+**实际验证**：两端专项、vet、全量普通及 race 套件通过。项目共 **104 个 Go 顶层测试**，其中集成 43、provider 20、runner 9；本轮新增 16（集成 7、provider 4、runner 5）。Windows race 使用 `-p 3`，WSL 使用默认并行度。Windows Python 3.13.5 与 WSL Python 3.12.3 **各自实际重跑并通过 124 项回归**（8 + 13 + 31 + 66 + 4 + 2）。SDD、F02 前置、gofmt 与差异检查通过，requirements 只读清单仍为 16/16，无实现前后扩展钩子配置。
+
+**平台限制与保留风险**：Windows 当前身份创建文件符号链接返回权限错误 1314，`TestObserveFileGuards/symlink` 在该端明确跳过，没有提升权限或修改全局策略；同一子例在 WSL Linux 实际通过。Windows 的硬链接和目录身份替换反例通过。历史 [WSL SQLite 初始化竞态](../001-issue-to-result/quickstart.md#go-github-隔离验证)本轮未复现，根因仍未确认，没有关闭检测或删除记录。旧快照仍没有提升为活动 Engine 的入口。
+
+**范围**：本轮只勾选 T025。获准文件和账户均为临时合成输入，不能证明用户的真实登录、管理工具、上游服务、订阅或收费。受信、bound、observed、constrained、not_called 及历史 Binding 都不是发送许可；没有新增 T026 用量核对、客户端会话、费用许可、预算、改选、工具桥或完整控制入口。未发真实模型请求，未操作真实仓库或渠道。T040、T017–T020 与全部真实门槛继续待授权，不构成完整 US-002、SC-001/SC-002、AC-01/AC-02、EX-08 或 MVP 验收。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T025–T039：从设备配置观测到并发预算、受控进程和恢复，尚未实施；预检检查实际出口零调用。下一入口优先 T025。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T026–T039 的用量核对、客户端协议、并发预算、受控进程和恢复尚未实施；T025 止于获准元数据观测，不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

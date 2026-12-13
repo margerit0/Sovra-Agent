@@ -30,6 +30,16 @@
 
 本阶段的 `bound` 仅表示设备元数据与原快照匹配，仍为 `not_called`。后续须独立核对 Policy/Mandate、费用、当前尝试与实际出口。只读 `Binding` 可用于查看旧记录，不能据其历史状态解除暂停或恢复旧副本；`Bind` 才执行新的核对和落账，并受 `ErrRestoring` 保护。新设备暂不提供替换原设备的入口：返回 `runner_changed` 并保留原绑定，后续会话接续须另行证明身份。手动改选及其版本转换仍归 T035。
 
+### T025 的设备内引用与读取失败
+
+`runner.ConfigFile` 仅在设备内保存 `(profile_id, revision, client)` 对应的获准文件路径及父目录身份，不复制 Profile 的路由或维护选择优先级。它的字段不能通过 JSON 填充，序列化与普通格式化不包含路径。`ConfigObserver` 使用受信装配端指定的 Runner 身份；同名配置在另一设备的观测不能证明原设备可用。
+
+预期 Profile 仍由 SelectionInput 或原 Binding 提供。文件只提供本次 Observation 的公开元数据；解析没有 Trusted，接入端核准来源后才设置。管理来源、转发标志、认证类别及完整服务/账户/计费组合彼此独立，未知不能从 Profile、工具名或代理地址补齐。仅有账户池证据也不能填写具体账户。
+
+`Observation.ReadProblem` 是不进入 JSON 的受信读取失败码，限 `config_not_approved`、`config_unavailable`、`config_invalid`、`config_changed`。它不代表一条实际观测：Inspect 返回 `observed: null`、`unverified/not_called` 及固定诊断，原绑定仍保留并暂停。失败不得转换为 SelectionInput 的 nil。合法文件中的证据缺失与未知路径则保留实际已知字段，按原 Inspect 规则暂停。
+
+本阶段没有新表或迁移。既有 `provider_binding_checks` 保存最终 Inspection，原配置及诊断在 Store.Bind 的同一短 write 事务内提交；设备文件读取和解析不占写事务。相同文件或相同失败重投不重复追加相邻核对，重启后仍读原 ID/修订对应的获准文件。任何历史 bound、受信来源或隔离声明都不授予费用与发送许可。
+
 ## 请求与证据（FR-005–007）
 
 - **调用 `Dispatch`**：全局唯一 `request_id`，关联 `work_id`、角色、业务操作 ID、尝试、绑定版本、设备、所依据的权限和预算版本、待发送内容的受保护指纹、时间与结果引用。重投同一操作先查原调用，不能靠生成新 ID 绕开去重。同键不同内容报冲突。每次可独立收费的发送须受控，内部重试也不例外。

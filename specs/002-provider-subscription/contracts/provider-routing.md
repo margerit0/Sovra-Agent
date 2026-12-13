@@ -65,6 +65,22 @@
 
 生产表和恢复验证见[数据模型](../data-model.md#t024-的-go-持久化映射)及[Go 初始配置绑定](../quickstart.md#go-初始配置绑定)。T025 配置采集、T030 费用许可、T033–T034 最终发送、T035 手动改选及 T038 管理身份不由本接口代替。
 
+### T025 的获准文件接入边界
+
+`runner.AllowConfigFile(profile, absolutePath)` 由已经核准读取范围的设备装配端登记**一个明确的脱敏元数据文件**，仅提取 Profile 的稳定 ID、修订与客户端作为查找键。父目录必须存在、无符号链接别名并固定身份，文件暂不可读不表示配置未指定。引用不能由网络 JSON 或模型构造，默认没有任何登记；不检查用户的 HOME、客户端配置目录、管理工具私库或全局环境。此函数不负责 T038 的管理主体认证或 T040 的真实设备准入。
+
+`runner.NewConfigObserver(runnerID, files...)` 创建该设备的只读接入上下文，同一查找键不得登记多个文件。`Observe(ctx, target)` 只读取与该设备及目标完全对应的引用，返回 Observation，不返回本机路径。读取有 64 KiB 上限，拒绝非普通文件、多硬链接、重解析点、父目录替换及读中检测到的文件变化，不执行任何内容。`ConfigFile` 和 ConfigObserver 的普通格式化及 JSON 序列化均不含设备内路径。
+
+文件只接受 Observation 的公开元数据字段：`runner_id`、`profile_id`、`profile_revision`、`client`、`client_version`、`manager`、`forwarded`、`auth_class`、`possible_routes`、`constrained`、`evidence_ref`、`observed_at`。每条路径仅有 `service`、`account_ref`、`billing`。设备、ID、正修订及客户端必填；可缺省的管理来源、认证和计费归为 unknown，转发未知为 null，其余证据缺失保持缺口。不存在从预期、模型名、客户端名或转发地址补齐的路径。
+
+`provider.DecodeManaged` 拒绝多份 JSON、重复键（含转义后的重复）、大小写别名、未知字段、非法枚举及未脱敏元数据。凭据、钩子、代理 URL、`trusted`、`LocalRef` 和 `ReadProblem` 不能混入文件；解析结果的 Trusted 始终为 false。只有已登记设备的接入点在读取后设置该标志，文件声明的设备、客户端、ID 和修订仍须由 Inspect 与实际目标比对。受信来源不等于已经验证真实上游或费用。
+
+读取失败分别返回固定的 `config_not_approved`、`config_unavailable`、`config_invalid` 或 `config_changed`，没有原文、路径或系统错误。Inspect 将其记录为 `observed: null` 的暂停诊断，不伪造认证、账户或隔离能力。合法但缺证或未知上游的输入仍展示已知字段并暂停。**这些情况都不能使 SelectionInput 的某层变成 nil**。
+
+同机组合入口 `ConfigObserver.Bind(ctx, store, WorkRef, SelectionInput)` 先查权威账本，优先确定原绑定目标；不以最新偏好选择待读文件。读取发生在事务外，随后原 Store.Bind 在 write 中重读并仲裁首次选择或复核，保留事件到 Ticket 的工作键、原设备、选择层和完整 Profile 快照。并发首次竞争以首个提交为准，输了竞争的其他观测只能导致暂停，不能替换胜出的配置。恢复库仍返回 ErrRestoring，停止工单仍为 work_denied。
+
+这不是原版客户端配置格式或管理工具私库的读取器。当前生产入口消费获准的脱敏元数据，测试只使用显式临时文件和合成账户；真实登录、两款工具的隔离与请求级用量仍待 T040、T018 等任务分别取证。下方费用准备样例是逻辑协议消息，不是此文件格式。所有返回状态仍为元数据核对，不能据此发送模型请求。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。

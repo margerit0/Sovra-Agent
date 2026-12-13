@@ -77,7 +77,8 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 
 独验：原生四组合和两款管理工具分别对照；并行甲乙与后续任务不串配置，预检模型请求为零，不能凭客户端名核实订阅。
 
-- [ ] T025 [P] [US1] 在 `internal/provider/managed.go`、`internal/runner/observe.go` 分离本机获准的管理配置引用与有效上游、账户和计费组合；验：`tests/integration/selection_test.go` 分两设备、四搭配、外部 A/角色 B/任务 C 并行核对，未知不猜、不读私库或改全局。〔US-002；FR-001、FR-002、FR-003；SC-001、SC-002；AC-01、AC-02、EX-08；依赖：T024；隔离〕
+- [X] T025 [P] [US1] 在 `internal/provider/managed.go`、`internal/runner/observe.go` 分离本机获准的管理配置引用与有效上游、账户和计费组合；验：`tests/integration/selection_test.go` 分两设备、四搭配、外部 A/角色 B/任务 C 并行核对，未知不猜、不读私库或改全局。〔US-002；FR-001、FR-002、FR-003；SC-001、SC-002；AC-01、AC-02、EX-08；依赖：T024；隔离〕
+  - 2026-12-13：[获准临时元数据文件及真实账本的双端验证](quickstart.md#go-获准设备配置观测)通过；解析不授信、读取失败保留原选择、恢复库仍拒写。Windows 文件符号链接子例缺创建权限，明确跳过；WSL 同例实际通过。不核销真实身份、管理工具或模型出口验收。
 
 - [ ] T026 [P] [US1] 在 `internal/store/usage.go`、`internal/provider/reconcile.go` 按原请求追加脱敏用量与差异，分别表示业务完成、来源核实和金额结算；验：`internal/provider/reconcile_test.go` 覆盖延迟、缺失、矛盾、重复及池级证据，不重发、不误报，矛盾冻结路径。〔US-002、US-016；FR-007；SC-001、SC-005；AC-01、AC-02、EX-08、EX-09；依赖：T024；隔离〕
   - 按 [data-model.md](data-model.md)：`UsageEvidence.source`、`UsageEvidence.evidence_id`、`UsageEvidence.request_id`、`UsageEvidence.actual_route`、`UsageEvidence.amount`、`UsageEvidence.state`、`UsageEvidence.time`、`UsageEvidence.ref`。

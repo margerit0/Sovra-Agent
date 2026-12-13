@@ -46,6 +46,7 @@ type InspectTarget struct {
 type Observation struct {
 	Trusted         bool      `json:"-"`
 	LocalRef        string    `json:"-"`
+	ReadProblem     string    `json:"-"` // 仅受信接入端的固定读取失败码，不是实际观测字段。
 	RunnerID        string    `json:"runner_id"`
 	ProfileID       string    `json:"profile_id"`
 	ProfileRevision int64     `json:"profile_revision"`
@@ -122,14 +123,21 @@ func Inspect(target InspectTarget, profile Profile, observation *Observation) (I
 	if !o.Trusted {
 		return Inspection{}, errUntrustedObservation
 	}
-	if !validAlias(o.RunnerID) || !validAlias(o.ProfileID) || o.ProfileRevision < 1 || !validClient(o.Client) ||
-		!validManager(o.Manager) || !validAuthClass(o.AuthClass) || !validRoutes(o.PossibleRoutes) ||
-		(o.EvidenceRef != "" && !validAlias(o.EvidenceRef)) ||
-		(o.ClientVersion != "" && (len(o.ClientVersion) > 64 || !versionPattern.MatchString(o.ClientVersion))) ||
-		o.ObservedAt.Year() < 1 || o.ObservedAt.Year() > 9999 {
+	if o.ReadProblem != "" {
+		d, ok := managedReadProblem(o.ReadProblem)
+		if !ok || !validObservationIdentity(o) {
+			return Inspection{}, errInvalidObservation
+		}
+		if !observationMatches(target, o) {
+			return Inspection{}, errObservationMismatch
+		}
+		result.Diagnostics = append(result.Diagnostics, d)
+		return result, nil
+	}
+	if !validObservation(o) {
 		return Inspection{}, errInvalidObservation
 	}
-	if o.RunnerID != target.RunnerID || o.ProfileID != target.ProfileID || o.ProfileRevision != target.ProfileRevision || o.Client != target.Client {
+	if !observationMatches(target, o) {
 		return Inspection{}, errObservationMismatch
 	}
 	result.Observed = &ObservationView{
@@ -187,6 +195,22 @@ func Inspect(target InspectTarget, profile Profile, observation *Observation) (I
 		result.Observed.Constrained = false
 	}
 	return result, nil
+}
+
+func validObservationIdentity(o *Observation) bool {
+	return validAlias(o.RunnerID) && validAlias(o.ProfileID) && o.ProfileRevision > 0 && validClient(o.Client)
+}
+
+func validObservation(o *Observation) bool {
+	return validObservationIdentity(o) && validManager(o.Manager) && validAuthClass(o.AuthClass) && validRoutes(o.PossibleRoutes) &&
+		(o.EvidenceRef == "" || validAlias(o.EvidenceRef)) &&
+		(o.ClientVersion == "" || len(o.ClientVersion) <= 64 && versionPattern.MatchString(o.ClientVersion)) &&
+		o.ObservedAt.Year() >= 1 && o.ObservedAt.Year() <= 9999
+}
+
+func observationMatches(target InspectTarget, o *Observation) bool {
+	return o.RunnerID == target.RunnerID && o.ProfileID == target.ProfileID &&
+		o.ProfileRevision == target.ProfileRevision && o.Client == target.Client
 }
 
 func (r *Inspection) add(code, action string) {

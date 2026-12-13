@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)和 T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)，均通过隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)和 T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)，均通过隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
 
 ## Technical Context
 
@@ -70,6 +70,12 @@
 **T024 的初始绑定归属**：`internal/provider/select.go` 只解析单个角色的初始优先级并复用 `Inspect` 核对原快照。`internal/store/binding.go` 通过 `WorkRef` 解析已登记的 Trigger 或 Eval 创建的 Ticket；工作键为 `work:<ledger origin>:<原 Trigger ID>`，不以会话、投递位置或 Ticket 数值重新生成。迁移 `009_binding.sql` 在既有账本增加固定配置和追加核对记录，按工作/角色及事件/角色唯一约束；配置 ID、配置修订、初始设备、选择层及完整路径集合只在首次提交时固定。所有绑定写入经过 `write`，恢复库仍返回 `ErrRestoring`。
 
 `select_test.go` 验证优先级、缺证不降级、跨设备拒绝、池内轮换和禁止扩容；`internal/store/binding_test.go` 验证并发首次选择、核对历史、事务回滚、008 升级及重开后的原池范围；`tests/integration/binding_test.go` 沿用真实的 Record → Eval → Ticket 关系，验证原事件三投、两个提交中断点、停止及旧快照保护。GitHub 的 007 迁移夹具同步移除新增表，以保持其原来的旧队列反例。这些路径不装配真实角色会话；配置采集、跨设备身份证明、改选、费用与最终发送仍按后续任务接入。`bound` 只表示本次元数据完整，不是可发送状态；只读查询返回最后一次已提交的历史核对，不能替代下一次使用前的复核。
+
+**T025 的获准设备观测归属**：`internal/provider/managed.go` 严格解析显式提供的脱敏元数据文件，复用 Observation 与完整 Route tuple；解析结果不授予信任。`internal/runner/observe.go` 的 `AllowConfigFile` 由受信装配端登记配置 ID、修订、客户端与本机文件的对应关系，固定父目录身份；`ConfigObserver` 只读这些引用，不保存第二份 Profile、选择偏好或绑定账本。它不发现默认目录、不读取管理工具私库，不接受原始客户端配置、凭据、脚本或模型输出。
+
+`ConfigObserver.Bind` 先从原 Trigger/Ticket 查询现有绑定，再通过 T024 的 Select 确定本次核对目标，在写事务外读取原配置修订的文件。文件正文不能自报 Trusted 或改写目标设备；受信接入点才设置 Trusted，实际身份仍交给 Inspect 比对。读取失败携带固定 ReadProblem，Inspect 仅生成诊断、不生成实际观测，最终由原 Store.Bind 经 write 原子落账。原快照、并发首次提交、相邻去重及 ErrRestoring 均沿用 T024；不新增数据库迁移，仍为 001–009。没有原引用不等于该层未指定；最新默认或同名新修订不能填补原绑定。
+
+`tests/integration/selection_test.go` 先于实现运行反例，覆盖两设备、四种角色客户端搭配、两款管理来源分别直连或转发、A/B/C 并行与后续任务、原事件三投和转单重启、池轮换与扩容、读取失败、零网络及全局不变、停止和旧快照。`managed_test.go` 检查重复键、大小写别名、自报信任、敏感字段及未知保留；`runner/observe_test.go` 检查引用登记、文件大小、链接和目录替换、取消与独立读取。这是无账号元数据的生产解析、接入与持久化；管理主体、真实客户端身份、实际出口和用量依然分别由后续任务验证。
 
 ### 规划与既有实验
 
