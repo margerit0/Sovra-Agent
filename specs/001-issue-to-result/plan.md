@@ -51,6 +51,8 @@
 
 `internal/store/trigger.go` 按来源、仓库、稳定事件 ID 查重，指纹只判冲突。每个来源和仓库的接入端依次提交从 1 开始的连续补收位置，不将稀疏的平台事件 ID 当游标。`trigger_test.go` 覆盖并发重投、游标写入失败及进程中断。
 
+`internal/domain/gate.go` 按本规格的显式准入表分流，既不直接接单也不调用 Router。`gate_test.go` 验证身份、范围、强度、原归属和重放，包括正文不能改变决定。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

@@ -50,7 +50,7 @@ T001–T011 为原实验，T012–T015 为原联验。以下从 T016 续编；�
 
 独验：原事件三投仅一单；拒绝时零派工、零工作区写入、零对外回复。
 
-- [ ] T019 [US2] 在 `internal/domain/gate.go` 按 Source、发送者、范围、强度、已有归属分流；验：`internal/domain/gate_test.go` 覆盖停用、越权、自发、机器人冒充、越界与后续评论，拒绝可查且不泄露。〔US-013；FR-001、FR-007；SC-002；EX-01；依赖：T018；隔离〕
+- [X] T019 [US2] 在 `internal/domain/gate.go` 按 Source、发送者、范围、强度、已有归属分流；验：`internal/domain/gate_test.go` 覆盖停用、越权、自发、机器人冒充、越界与后续评论，拒绝可查且不泄露。〔US-013；FR-001、FR-007；SC-002；EX-01；依赖：T018；隔离〕
 
 - [ ] T020 [US2] 在 `internal/engine/eval.go`、`internal/store/accept.go` 串行同 Thread 的 Eval，Router 仅建议；按主会话位置保存评估输入与尝试，核当前 Policy 后原子提交决定、Ticket、Mandate、确认意图；验：`tests/integration/accept_test.go` 注入旧判断、提交前后崩溃及重投，零半单、至多一次接受，未派工不占尝试。〔US-013、US-001；FR-001、FR-002、FR-007；SC-002、SC-001；EX-01、AC-01；依赖：T019；隔离〕
 
