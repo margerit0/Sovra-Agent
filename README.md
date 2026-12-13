@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：五项技术决策已采纳，F01–F04 已拆分生产任务，尚未初始化 Go 工程。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
+**当前进度：五项技术决策已采纳，F01–F04 已拆分生产任务，已初始化 Go 单模块并实现受控 Issue 输入。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
 
 F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。已检查本机两款客户端的接口声明，尚未接入真实模型会话、GitHub、CC Switch 或 Magpie，不是可部署的 Agent。
 
@@ -30,6 +30,10 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 ├── README.md                           # 项目入口与本地验证
 ├── AGENTS.md                           # Agent 开发约定与文件归属
 ├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
+├── go.mod                              # 单模块 sovra，Go 1.27.5
+├── internal/
+│   ├── domain/                         # 来源事件、业务键与范围
+│   └── source/github/                  # 已核实的 Issue 元数据转换
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围
 │   ├── mvp-delivery.md                 # 生产任务依赖、首批入口和验收归属
@@ -84,11 +88,13 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 └── .agents/skills/                     # 仓库内的 Spec Kit 技能
 ```
 
-[生产目录规划](specs/004-local-cloud-continuity/plan.md#project-structure)尚未创建。`spikes/` 中是彼此独立的实验，不是待拼装的生产模块。各实验的归属见对应计划的 `Project Structure`。
+[生产目录](specs/004-local-cloud-continuity/plan.md#project-structure)随旅程逐步建立。`spikes/` 中是彼此独立的实验，不是待拼装的生产模块。各实验的归属见对应计划的 `Project Structure`。
 
 ## 本地验证
 
-在仓库根目录使用 Python 3.11+ 和 Git，无需登录、模型额度或额外 Python 包。
+Go 隔离测试在仓库根目录执行 `go vet ./...`、`go test -count=1 ./...`，具备竞态检测环境时再执行 `go test -race -count=1 ./...`。环境和证据见 [F01 快速验证](specs/001-issue-to-result/quickstart.md#go-隔离验证)。
+
+以下离线实验使用 Python 3.11+ 和 Git，无需登录、模型额度或额外 Python 包。
 
 ```powershell
 python tools/check_sdd.py
@@ -105,7 +111,7 @@ python -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 
 ## SDD 工作流
 
-项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 用于仓库工具和离线实验，生产后端采用 [Go](docs/adr/001-backend-runtime.md)。下一步只从 F01 的受控 Issue 开始，先验证[补丁取回与进程重启](specs/001-issue-to-result/quickstart.md#go-首条旅程计划尚未运行)。
+项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 用于仓库工具和离线实验，生产后端采用 [Go](docs/adr/001-backend-runtime.md)。F01 从受控 Issue 开始，首条完整旅程须验证[补丁取回与进程重启](specs/001-issue-to-result/quickstart.md#go-首条旅程计划尚未运行)。
 
 先在故事地图确定用户结果和优先级，再为对应 Feature 编写规格、澄清、计划、任务、一致性检查与验收。`F01` 对应 `specs/001-issue-to-result/`，全局故事编号跨功能保持不变。新检出时可明确选择工作目录，避免依赖未入库的本机指针：
 

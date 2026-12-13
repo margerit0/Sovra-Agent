@@ -1,6 +1,6 @@
 # F01 快速验证
 
-从仓库根目录运行，只需 Python 3.11+ 与已在 PATH 中的 Git。样例使用临时目录，结束后不保留补丁或数据库。不会初始化外部仓库、启动模型或联系 GitHub。
+以下 Python 演练从仓库根目录运行，只需 Python 3.11+ 与已在 PATH 中的 Git。样例使用临时目录，结束后不保留补丁或数据库。不会初始化外部仓库、启动模型或联系 GitHub。
 
 ```powershell
 python -X utf8 spikes/issue_to_result/demo.py
@@ -26,6 +26,22 @@ Windows，Python 3.13.5，Git 2.50.1.windows.1。13 项离线测试通过；故�
 | SC-004 | 发送前关闭记录、回执丢失、查询不可用、停止期间回执未知 | 真实渠道提供强一致读取或已验证断电恢复 |
 
 真实入口、计费与渠道仍需 [T012–T015](tasks.md)。回执试验只重开本地 SQLite 连接，模拟收件箱仍存于同一进程；它不测试进程被杀或在途 Worker 恢复。
+
+## Go 隔离验证
+
+2026-12-13，在 Windows amd64 与同机 WSL2 Ubuntu 24.04 linux/amd64 分别运行。两端均用 [官方 Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5)，安装前对照下载清单核验 SHA-256。`go.mod` 的 go 行指定最低修订，复现时用该版本执行并设置 `GOTOOLCHAIN=local`，先核版本，不把自动切换当作锁定。竞态检测启用 CGO，Windows 用 LLVM-MinGW 20261202 的 clang，Linux 用 GCC 13.3。无需账户。
+
+```powershell
+go version
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+python -B -X utf8 -m unittest discover -s spikes/issue_to_result
+```
+
+- **T016**：两端 `go test -count=1 ./internal/source/github` 符合预期：完整保留可信来源、发送者、对话和单文件范围，正文冒充管理员无效，未核身份和字段缺失等反例拒收。不证明真实 GitHub 鉴权。
 
 ## Go 首条旅程（计划，尚未运行）
 

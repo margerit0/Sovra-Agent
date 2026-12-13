@@ -45,6 +45,8 @@
 
 遵循[共用布局与五项 ADR](../004-local-cloud-continuity/plan.md#project-structure)。F01 **不依赖其他功能先完成**。从受控 Issue 开始，在临时 Git 仓库跑真实准入、操作、验证、交付与重启；只替换外部来源、模型和收件端。测试替身只在测试中注入，不是 `local` 的默认身份或路由。
 
+单模块 `sovra` 的 `go.mod` 指定 Go 1.27.5。`internal/source/github/issue.go` 只接收核验后的来源元数据，转换为 `internal/domain/event.go` 的不可变值语义，避免领域规则反向依赖适配器。`issue_test.go` 只用合成身份；真实来源核验留给 T028、T012。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

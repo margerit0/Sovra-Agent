@@ -36,7 +36,7 @@ T001–T011 为原实验，T012–T015 为原联验。以下从 T016 续编；�
 
 首批从 T016 开始。外部模型和收件端只作为测试依赖，生产入口缺配置时拒绝运行。
 
-- [ ] T016 在 `go.mod` 锁定复核安全修订的 Go 1.27.x，在 `internal/source/github/issue.go` 定义可信事件，`internal/source/github/issue_test.go` 送入受控 Issue；验：来源、主体、仓库、对话、范围可追，正文自称身份无效、缺字段拒收。〔US-013；FR-001；SC-002；EX-01；依赖：无；隔离〕
+- [X] T016 在 `go.mod` 锁定复核安全修订的 Go 1.27.x，在 `internal/source/github/issue.go` 定义可信事件，`internal/source/github/issue_test.go` 送入受控 Issue；验：来源、主体、仓库、对话、范围可追，正文自称身份无效、缺字段拒收。〔US-013；FR-001；SC-002；EX-01；依赖：无；隔离〕
 
 ### 生产 2 · 先记住请求，再决定
 

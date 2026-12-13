@@ -12,3 +12,13 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+
+# Go and local ledgers
+*.exe
+*.test
+*.out
+/vendor/
+/sovra
+*.sqlite*
+*.db
+*.db-*
