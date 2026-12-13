@@ -59,6 +59,8 @@
 
 `internal/runner/workspace.go`、`identity_linux.go`、`identity_windows.go` 按目录和 `.git` 的系统标识绑定获准临时仓库，`verify.go` 用项目配置的字符串字段检查和受限 Git 命令生成基准补丁。首片只处理根级单一小型平坦 JSON；写前重读文件与版本。`internal/engine/dispatch.go` 逐动作沿用原调用登记和交付；`internal/runner/workspace_test.go` 验证负例、人工修改与同基准独立应用。
 
+`internal/engine/router.go` 只从获准事实渲染；`internal/store/outbox.go`、`migrations/004_router.sql` 将主轮次、原输入位置、协调结论、待答引用和回复意图一起提交。由原 `confirmation_intents` 派生唯一确认，结果另按工单、目的地、版本排重。`internal/engine/router_test.go` 覆盖并发恢复、游标缺口和受众。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

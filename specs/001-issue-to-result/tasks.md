@@ -62,7 +62,7 @@ T001–T011 为原实验，T012–T015 为原联验。以下从 T016 续编；�
 
 - [X] T022 [P] [US1] 在 `internal/runner/workspace.go`、`internal/runner/verify.go` 对隔离 Git 工作区按许可动作读改测、产出补丁；验：`internal/runner/workspace_test.go` 校验真实身份及预期版本、失败基线和修复后通过，拒绝越界路径、替换目录、任意命令及写前再改，保留其他修改。〔US-001；FR-003；SC-001；AC-01；依赖：T021；隔离〕
 
-- [ ] T023 [P] [US1] 在 `internal/engine/router.go`、`internal/store/outbox.go` 按轮次提交主会话输入、协调结果、工单引用、待答问题、游标和回复意图，按请求确认、按目的地及版本交付；验：`internal/engine/router_test.go` 核中断后恢复、一次具体确认、先确认后交付、受众过滤、GitHub 首行标识，拒绝 Worker 直发及内部日志。〔US-001；FR-002、FR-005；SC-001；AC-01；依赖：T020；隔离〕
+- [X] T023 [P] [US1] 在 `internal/engine/router.go`、`internal/store/outbox.go` 按轮次提交主会话输入、协调结果、工单引用、待答问题、游标和回复意图，按请求确认、按目的地及版本交付；验：`internal/engine/router_test.go` 核中断后恢复、一次具体确认、先确认后交付、受众过滤、GitHub 首行标识，拒绝 Worker 直发及内部日志。〔US-001；FR-002、FR-005；SC-001；AC-01；依赖：T020；隔离〕
 
 ### 生产 5 · US3 / US-014 只交付已验证结果
 
