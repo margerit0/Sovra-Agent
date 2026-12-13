@@ -1,0 +1,150 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"sovra/internal/protocol"
+)
+
+type DeliveryState struct {
+	Reply
+	Revision          int64
+	Failures          int
+	Next              time.Time
+	Reason, ReceiptID string
+}
+
+type Resolution struct{ State, Reason, ReceiptID string }
+
+// 返回的可核对标志不是发送许可。查远端期间不占用写锁或撤权通道。
+func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (DeliveryState, bool, error) {
+	var d DeliveryState
+	r, err := scanReply(tx.QueryRowContext(ctx, replySQL+`WHERE o.key=?`, key))
+	if err != nil {
+		return d, false, err
+	}
+	d.Reply = r
+	var due int64
+	var blocked, valid bool
+	err = tx.QueryRow(`SELECT o.revision,o.failures,o.next_ms,o.reason,o.receipt_id,
+ EXISTS(SELECT 1 FROM outbox prior WHERE prior.ticket_id=o.ticket_id AND prior.turn<o.turn
+ AND prior.source=o.source AND prior.repository=o.repository AND prior.thread=o.thread
+ AND prior.state NOT IN ('sent','permanent') AND prior.failures<3),
+ (m.status='valid' AND t.phase NOT IN ('paused','stopped') AND (o.kind='confirmation' OR EXISTS(
+ SELECT 1 FROM reports f WHERE f.turn=o.turn AND f.ticket_id=t.id AND f.instruction_rev=t.instruction_rev
+ AND ((o.kind='delivery' AND f.status='ready' AND f.patch_digest=o.version AND t.phase='closed')
+ OR (o.kind='failure' AND f.status='failed' AND t.phase='failed')))))
+ FROM outbox o JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id WHERE o.key=?`, key).Scan(&d.Revision, &d.Failures, &due, &d.Reason, &d.ReceiptID, &blocked, &valid)
+	if err != nil {
+		return d, false, err
+	}
+	if due != 0 {
+		d.Next = time.UnixMilli(due)
+	}
+	if r.State == "sent" || r.State == "permanent" {
+		return d, false, nil
+	}
+	if !valid {
+		return d, false, protocol.ErrDenied
+	}
+	if blocked || now.Before(d.Next) {
+		return d, false, nil
+	}
+	_, p, err := currentPolicy(ctx, tx)
+	if err != nil {
+		return d, false, err
+	}
+	if !p.Enabled || p.Source != r.Destination.Source || p.Repository != r.Destination.Repository || p.Requester != r.Destination.Audience || p.Scope != r.Scope || p.MaxStrength < r.Strength {
+		d.State = "held"
+		d.Reason = "source_or_audience_disabled"
+		return d, false, nil
+	}
+	return d, true, nil
+}
+
+func (s *Store) CheckDelivery(ctx context.Context, key string, now time.Time) (DeliveryState, bool, error) {
+	// 禁止在同进程尚在实际交付时观察到 sending 后抢先查询“未收”。
+	var ticket int64
+	if err := s.reader.QueryRowContext(ctx, "SELECT ticket_id FROM outbox WHERE key=?", key).Scan(&ticket); err != nil {
+		return DeliveryState{}, false, err
+	}
+	f := s.fence(ticket)
+	f.Lock()
+	defer f.Unlock()
+	var d DeliveryState
+	var query bool
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		var err error
+		d, query, err = deliveryState(ctx, tx, key, now)
+		return err
+	})
+	return d, query, err
+}
+
+func persistDelivery(tx *sql.Tx, d *DeliveryState, now time.Time, out Resolution) error {
+	d.State = out.State
+	d.Reason = out.Reason
+	d.ReceiptID = out.ReceiptID
+	d.Revision++
+	d.Next = time.Time{}
+	var due int64
+	switch out.State {
+	case "unknown":
+		delay := min(300, 5<<min(d.Failures, 6))
+		d.Failures++
+		due = now.Add(time.Duration(delay) * time.Second).UnixMilli()
+		d.Next = time.UnixMilli(due)
+	case "sent":
+		d.Failures = 0
+	case "sending", "held", "permanent":
+	default:
+		return protocol.ErrDenied
+	}
+	_, err := tx.Exec(`UPDATE outbox SET state=?,revision=?,failures=?,next_ms=?,reason=?,receipt_id=? WHERE key=?`, d.State, d.Revision, d.Failures, due, d.Reason, d.ReceiptID, d.Key)
+	return err
+}
+
+// ResolveDelivery 用版本仲裁并发查询，实际交付前再读当前授权。只有明确未收才进入
+// sending；崩溃后此状态仍需查询，不能以本机没有回执为理由直接发送。
+func (s *Store) ResolveDelivery(ctx context.Context, prior DeliveryState, now time.Time, out Resolution, send func() Resolution) (DeliveryState, error) {
+	f := s.fence(prior.TicketID)
+	f.Lock()
+	defer f.Unlock()
+	s.outlets.RLock()
+	defer s.outlets.RUnlock()
+	s.sourceGate.RLock()
+	defer s.sourceGate.RUnlock()
+	var d DeliveryState
+	var submit bool
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		var ok bool
+		var err error
+		d, ok, err = deliveryState(ctx, tx, prior.Key, now)
+		if err != nil || !ok || d.Revision != prior.Revision {
+			return err
+		}
+		if d.Reply != prior.Reply {
+			return protocol.ErrDenied
+		}
+		submit = out.State == "sending"
+		if submit && send == nil {
+			return protocol.ErrDenied
+		}
+		return persistDelivery(tx, &d, now, out)
+	})
+	if err != nil {
+		return DeliveryState{}, err
+	}
+	if !submit {
+		return d, nil
+	}
+	// 本机受控接收端必须在返回前完成接收，不能在后台另行提交或自行重试。
+	result := send()
+	err = s.write(context.WithoutCancel(ctx), func(tx *sql.Tx) error { return persistDelivery(tx, &d, now, result) })
+	if err != nil {
+		return DeliveryState{}, err
+	}
+	return d, nil
+}

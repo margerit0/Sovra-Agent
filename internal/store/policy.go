@@ -27,6 +27,8 @@ func currentPolicy(ctx context.Context, tx *sql.Tx) (int64, domain.Policy, error
 // SetPolicy 仅供 Engine 安装受信配置，不能以对话或 Router 输出调用。
 // 修订单调递增，即使恢复原配置也不能恢复旧评估的效力。
 func (s *Store) SetPolicy(ctx context.Context, expected int64, p domain.Policy) (int64, error) {
+	s.sourceGate.Lock()
+	defer s.sourceGate.Unlock()
 	if !p.Valid() {
 		return 0, errors.New("准入规则不完整")
 	}

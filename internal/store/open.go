@@ -34,6 +34,7 @@ type Store struct {
 	lifecycle      sync.RWMutex
 	closed         bool
 	outlets        sync.RWMutex
+	sourceGate     sync.RWMutex
 	fences         sync.Map // ticket_id -> *sync.Mutex
 }
 

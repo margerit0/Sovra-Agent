@@ -20,6 +20,7 @@ type Reply struct {
 	Turn, TicketID, TriggerID   int64
 	Destination                 Destination
 	Kind, Scope, Version, State string
+	Base                        string
 	Strength                    domain.Strength
 }
 
@@ -92,12 +93,12 @@ func (s *Store) Turns(ctx context.Context, after int64) ([]Turn, error) {
 	return turns, rows.Err()
 }
 
-const replySQL = `SELECT o.key,o.turn,o.ticket_id,o.trigger_id,o.source,o.repository,o.thread,o.audience,o.kind,m.scope,o.version,o.state,m.strength FROM outbox o JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id `
+const replySQL = `SELECT o.key,o.turn,o.ticket_id,o.trigger_id,o.source,o.repository,o.thread,o.audience,o.kind,m.scope,o.version,o.state,m.strength,coalesce((SELECT b.base_ref FROM workspace_bindings b WHERE b.ticket_id=t.id AND o.kind='delivery'),'') FROM outbox o JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id `
 
 func scanReply(row interface{ Scan(...any) error }) (Reply, error) {
 	var r Reply
 	d := &r.Destination
-	err := row.Scan(&r.Key, &r.Turn, &r.TicketID, &r.TriggerID, &d.Source, &d.Repository, &d.Thread, &d.Audience, &r.Kind, &r.Scope, &r.Version, &r.State, &r.Strength)
+	err := row.Scan(&r.Key, &r.Turn, &r.TicketID, &r.TriggerID, &d.Source, &d.Repository, &d.Thread, &d.Audience, &r.Kind, &r.Scope, &r.Version, &r.State, &r.Strength, &r.Base)
 	return r, err
 }
 

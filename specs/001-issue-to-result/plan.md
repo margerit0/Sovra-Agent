@@ -63,6 +63,8 @@
 
 `internal/engine/report.go` 编排固定动作并接收结构化报告，`internal/protocol/local.go` 绑定结果摘要。`internal/store/evidence.go`、`migrations/005_evidence.sql` 匹配两端原记录，先在私有工单目录同步并重读补丁，在事务外复核工作版本，再一起提交主会话、报告、结果意图和工单阶段。`tests/integration/report_test.go` 核对失败、错版、缺证、迟到与事务中断。
 
+`internal/engine/delivery.go` 只接受显式渠道，匹配回复键、原目的地和结果版本；`internal/store/delivery.go`、`migrations/006_delivery.sql` 记录接收凭据、失败、到期时间和修订。核对在事务外，交付前再读受众、来源、单据和前序；`sending` 中断也要先核对。`internal/engine/delivery_test.go` 验并发、失联、撤权和重试时序。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |
