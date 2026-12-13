@@ -98,8 +98,9 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 
 独验：原绑定 A 在手动改选前不向 B 发送，交接不重启测试；三种预算状态下未授权出口接收零次，严格预算并发和重启不超放。
 
-- [ ] T030 [P] [US2] 在 `internal/provider/grant.go`、`internal/store/grant.go` 维护显式许可、收窄、撤销及预算修订；验：`internal/provider/grant_test.go` 默认付费关闭，合法两单复用同一许可，跨角色/项目/账户及拼接权限拒绝，提醒须主动选择。〔US-016；FR-004、FR-005；SC-003；EX-10；依赖：T024；隔离〕
+- [X] T030 [P] [US2] 在 `internal/provider/grant.go`、`internal/store/grant.go` 维护显式许可、收窄、撤销及预算修订；验：`internal/provider/grant_test.go` 默认付费关闭，合法两单复用同一许可，跨角色/项目/账户及拼接权限拒绝，提醒须主动选择。〔US-016；FR-004、FR-005；SC-003；EX-10；依赖：T024；隔离〕
   - 按 [data-model.md](data-model.md)：`PaidGrant.grant_id`、`PaidGrant.profile_id`、`PaidGrant.routes`、`PaidGrant.scope`、`PaidGrant.state`、`PaidGrant.revision`、`PaidGrant.actor`、`PaidGrant.effective_at`、`BudgetPolicy.profile_id`、`BudgetPolicy.revision`、`BudgetPolicy.mode`、`BudgetPolicy.limit`、`BudgetPolicy.currency`、`BudgetPolicy.precision`、`BudgetPolicy.period`、`BudgetPolicy.timezone`、`BudgetPolicy.effective_at`、`BudgetPolicy.actor`。
+  - 2026-12-14：[显式费用许可与预算规则的双端隔离验证](quickstart.md#go-显式费用许可与预算规则修订)通过；先反例后实现，迁移 013 在原 Store 原子保存当前修订、脱敏历史和共同操作去重。两单复用、完整 tuple/范围、禁止拼接、收窄/撤销重投及重启、错主体、CAS、原子回滚、默认严格/主动仅提醒、原工作/用量与恢复库均核验，未批准接收零次。Windows/WSL 的专项、vet、全量、race 和各 124 项 Python 回归通过；原桥夹具信号改为原子发布后接入 race 各连续 20 次通过。真实费用、管理身份与 T031–T034 的预算/发送未验收，本轮仅勾选 T030。
 
 - [ ] T031 [US2] 在 `internal/provider/budget.go` 处理未设置、默认严格与仅提醒，核对整次上界或同范围硬限额；验：`tests/contract/budget_test.go` 读取 `specs/002-provider-subscription/contracts/budget-cases.json` 全 16 例，追加未知、已达阈值、备用未覆盖与重复提醒反例。〔US-016；FR-005；SC-003；EX-10；依赖：T030；隔离〕
 

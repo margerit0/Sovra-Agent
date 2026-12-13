@@ -124,6 +124,20 @@ Linux 目录要求当前 UID 和 0700，锁文件须为私有单链接普通文�
 
 帧至多 64 KiB，角色收发队列各 16，MCP 请求及响应队列各 16、工作协程 4、每连接请求 ID 总数 256；写入等待上限 2 秒，请求处理上限 5 秒，角色 stderr 最多读取并丢弃 1 MiB。超限关闭该路径，不静默丢帧后沿最近输入继续。MCP 只返回原调用状态与结果摘要，不返回工作区正文、会话目录、环境、账号或原始错误。
 
+### T030 的许可和预算修订映射
+
+许可的 `scope` 为至多 256 个完整 `(role, project, purpose)` 组合，角色仅 router/worker，项目为脱敏稳定代号或明确的 owner/repository，用途为脱敏稳定代号。不支持通配或从各列拼接范围。`routes` 为至多 256 个完整 extra_paid/metered tuple，规范排序去重；创建时须在受信端明确提供的 Profile 内。收窄沿用 grant_id/profile_id，路径和范围均为原集合的子集且至少一项严格减少，空范围须显式撤销。撤销保留原范围与历史，不恢复原工作、不删除用量或输入。
+
+迁移 **013** 在现有 Store 追加当前许可、许可历史、当前预算、预算历史及共同的管理操作记录。当前许可只持有一份 grant_id 的最新修订，历史不能作为活动许可；预算同一 profile_id 只持有最新一条规则。当前记录、操作指纹和历史在同一 write 内提交，CAS 拒绝旧修订。共同 operation_id 在许可与预算间也不得复用异义，指纹覆盖受信 actor、动作、目标、预期修订和规范化意图；相同操作重投返回当前记录，不重新执行或兑现旧修订。
+
+`ManagementIdentity` 只由已核准的 Go 接入端创建，context 私有键与不可导出的字段不能由模型 JSON 填充。变更意图不是网络 DTO，不接收自报 actor、许可状态、修订结果或生效时间；T038 另行认证人工主体并映射明确意图。`PaidGrant.actor/effective_at` 与 `BudgetPolicy.actor/effective_at` 在提交时来自该上下文和 Store 的 UTC 时钟，立即生效，不支持未来排程。读取克隆路径、范围、金额和精度，历史分页后释放读快照。普通变更、重复核对和费用检查均受 ErrRestoring 保护，历史查询不提升恢复库。
+
+BudgetPolicy 的修订 0、mode=off、金额/精度为空表示尚未设置；显式关闭保留正修订、操作者和时间。启用时 limit 为非负 int64（0 有效，null 非零），currency 为三个大写 ASCII 字母，precision 必须显式为 0–9，period 为 day/week/month，timezone 为可解析的 IANA 名称（不接受依赖宿主的 Local）。mode 留空时按 limit 是否存在取 strict/off；advisory 须保留本次受信管理意图的 advisory_chosen=true，strict/off 不继承旧提醒证据。字段不完整或矛盾拒绝整条规则，不自动填金额、币种、精度或周期。
+
+费用匹配只查看最新许可，并要求单条完整覆盖本场景全部付费路径；订阅路径不从而取得额外付费权。Store 从原 WorkRef/Binding 推导项目与路径，不接受替换工作或配置快照；用途仅由受信 Engine 明确给出。返回值记录 matched grant_id/revision，是当时的领域结论，没有模型发送许可。T031/T032 必须复用预算修订与原请求身份，规则变化不提供已用/在途归零、释放未知费用或结算能力。
+
+原操作指纹不包含后来 Profile 的可用性或元数据，重投先核对原意图后返回当前修订。新的 grant 必须校验完整明确的 Profile；narrow/revoke 仅依赖稳定目标与权威旧记录，预算仅依赖明确 profile_id，配置离线不阻止维护者收窄或撤销。费用匹配最多检查同一配置 256 条当前许可，超限拒绝整次检查，不截断候选后宣称匹配。
+
 ## 每份配置的预算（FR-005、EX-10）
 
 `Window` 按 `(profile_id, start_utc, end_utc)` 唯一，边界按规则时区计算，左闭右开。`Charge` 以请求 ID 唯一关联一个窗口，保留上界依据、预留、估算、最终金额及结算证据。金额用约定精度的非负整数，保守上界向上取整；未知为 `null`，不视作 0。金额与币种、精度必须一致。

@@ -9,7 +9,7 @@ import (
 	"sovra/internal/provider"
 )
 
-const dropClaudeSchema = "DROP TABLE provider_claude_checks; DROP TABLE provider_claude_sessions;"
+const dropClaudeSchema = dropGrantSchema + "DROP TABLE provider_claude_checks; DROP TABLE provider_claude_sessions;"
 const storeClaudeSession = "11111111-1111-4111-8111-111111111111"
 const storeClaudeInput = "22222222-2222-4222-8222-222222222222"
 
@@ -263,7 +263,7 @@ func TestClaudeMigrationFrom011PreservesCodexAndUsage(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 12 || s.origin != origin {
+	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 13 || s.origin != origin {
 		t.Fatal(version, err)
 	}
 	u, err := s.Usage(t.Context(), req.Target.RequestID)

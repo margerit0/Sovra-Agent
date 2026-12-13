@@ -227,7 +227,15 @@ func TestBridgeProcessFixture(t *testing.T) {
 			b, _ := json.Marshal(transcript)
 			_ = os.WriteFile(filepath.Join(dir, "bridge-transcript.json"), b, 0600)
 		}
-		_ = os.WriteFile(filepath.Join(dir, fmt.Sprintf("step-%d", i)), []byte(call), 0600)
+		// 标记存在必须表示完整结果已发布；直接 WriteFile 会先暴露空文件，
+		// 父进程可能把尚未写入的 call_id 误当成一次真实拒绝。
+		marker := filepath.Join(dir, fmt.Sprintf("step-%d", i))
+		if err := os.WriteFile(marker+".tmp", []byte(call), 0600); err != nil {
+			os.Exit(99)
+		}
+		if err := os.Rename(marker+".tmp", marker); err != nil {
+			os.Exit(99)
+		}
 	}
 	for {
 		time.Sleep(10 * time.Millisecond)
@@ -1469,7 +1477,7 @@ func TestBridgeFreshCodexSessionAttachesOnlyOriginalCheckpoint(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(session.Directory(), "input-accepted"), []byte("go"), 0600))
 	call := bridgeAwait(t, session.Directory(), "step-3")
 	if call == "" {
-		t.Fatal("原 thread 取得后桥仍误拒绝首次工具")
+		t.Fatalf("原 thread 取得后桥仍误拒绝首次工具：%+v", session.Bridge().Stats())
 	}
 	_, err = session.Bridge().Execute(t.Context(), call)
 	must(t, err)

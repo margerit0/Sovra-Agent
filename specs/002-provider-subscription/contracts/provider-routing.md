@@ -173,6 +173,23 @@ JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化�
 
 角色流与 MCP 的资源上限见[数据模型](../data-model.md#t029-的独立角色与受限工具桥)。输出堵塞、队列满、角色退出和桥断开不等于工具已退出；单一管道关闭不影响另一套管道的接收能力。没有自动重启或改换请求/目标的恢复入口。模型输入回显、MCP 登记、工具终态和客户端用量各自记录，不改变原 Usage 的发送、业务、来源或结算结论。
 
+### T030 的显式管理与费用匹配边界
+
+`TrustManagementIdentity` / `WithManagementIdentity` 仅供已核准的受信 Go 接入端装配，不能用模型、项目命令、同一系统账号或 JSON 自报 maintainer 建立管理身份。本阶段没有默认管理上下文；实际人工认证通道归 T038。`GrantChange`、`BudgetChange` 不接受 JSON 反序列化，未来管理入口须先认证，再将严格解析的 DTO 映射成显式领域意图。
+
+| 入口 | 输入和结果 |
+|---|---|
+| `ChangePaidGrant` | 受信 Profile、operation_id、grant/narrow/revoke、grant_id、profile_id、预期修订及完整路径/范围。grant 只创建不存在的身份；narrow 必须严格减少原集合；revoke 只改变状态并保留历史。返回当前 PaidGrant，不产生模型调用。 |
+| `SetBudgetPolicy` | 受信 Profile、operation_id、profile_id、预期修订和完整 BudgetRule。未选模式默认 strict/off；advisory 必须有本次 advisory_chosen。每次明确修订保留历史，不能沿旧模式暗中降级。 |
+| `PaidGrant` / `PaidGrantHistory`、`BudgetPolicy` / `BudgetPolicyHistory` | 只供受信内部审计的独立快照，历史有限分页；T038 负责对外读取权限。尚未设置预算返回 revision=0 的 off，而显式关闭有正修订与历史。 |
+| `CheckPaidGrant` | 原 WorkRef、角色和受信 Engine 明确给出的用途。原项目、配置及候选路径从同一 Store 的原工作/Binding 取得；停止、冻结、暂停、未知路径或缺少完整单条许可均拒绝。匹配只返回费用领域结论，不能作为离线兑现的发送能力。 |
+
+同一 operation_id 在许可与预算中共用去重空间。相同规范化意图重投返回最新记录；换主体、目标、动作、预期修订或内容返回 id_conflict，未命中原操作的旧版变更返回 stale_revision。两类变更的 UTC 生效时间由 Store 在提交时产生，立即生效，不从请求接受时间或自报时间猜测。CAS、当前记录、历史和操作键一起提交，失败不得留下有效半记录。恢复库的普通写入及重复检查仍 ErrRestoring。
+
+后来配置的客户端、账户、配置修订或可用性不进入原操作指纹，也不能在重投时重新授权。新 grant 才校验完整 Profile 与明确付费路径；narrow/revoke 从权威旧许可核对稳定 ID 和子集，只需明确的 Profile ID，预算同样不依赖其他元数据。当前配置无法使用也可撤销，换账号或扩大范围仍需新的明确授权。
+
+完整 Route tuple 与 `(role, project, purpose)` 均按整体核对，不能把两条不完整许可拼成一份；新的账号、路径或扩大范围需要新 grant_id 的明确授权。预算记录不授予费用或工单权限，撤销费用也不自动停止工单。T030 不触及原输入 unknown、工具终态、用量、Window/Charge 或 T031–T034 的实际预算与发送；管理保存和检查本身零模型/付费调用。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。

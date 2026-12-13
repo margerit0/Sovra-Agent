@@ -603,8 +603,119 @@ PY
 
 **范围**：只完成并勾选 T029，原任务正文及依赖不变。真实客户端启动器默认禁用；私有目录、合成环境、工具列表、参数或提示词都不证明原版客户端已隔离内建工具、钩子、插件、子进程及其他出口。真实客户端、模型、账号、订阅与费用未验收。T030–T039、T040、T017–T020 和其他真实门槛仍待各自委托；F01:T029 仍依赖 F02:T039、F03:T049，尚未联装。WSL 不等同于自有云，完整 US-002/US-016、AC-01/AC-02 和 MVP 尚未完成。
 
+## Go 显式费用许可与预算规则修订
+
+**T030 · 2026-12-14，Windows amd64 与 WSL2 Ubuntu-24.04 linux/amd64 的生产领域实现及隔离验证通过。** 从 main 的 d43b937 继续，仅推进 F02:T030。先写 provider、Store 和集成反例，分别实际编译失败；再实现 `internal/provider/grant.go`、`internal/store/grant.go` 与迁移 **013**。追加运行反例实际捕获配置元数据变化破坏原操作去重、收窄/撤销依赖不必要的完整可用配置，以及非法预算读取返回半份快照，失败日志均保留。
+
+最小旅程是维护者为明确配置授权完整路径及角色/项目/用途，两张范围内原工单复用一条许可；收窄或撤销后，重投和重启只取得当前修订。费用匹配从原 Record/Eval/Binding 取得项目和路径，单条许可须完整覆盖全部付费 tuple，不能拼接多条许可或范围各列。管理身份来自私有 Go 上下文，变更意图拒绝 JSON 自报身份；真实人工管理通道仍归 T038。新增许可校验完整 Profile，收窄和撤销从权威旧记录核对，配置不可用也能撤销。预算只维护规则，未选模式默认 strict，advisory 每次修订均要有本次主动选择；不计算费用上界、预留或结算。
+
+Windows 从仓库根执行，采用上节核准的 D 盘 Go **1.27.5** 与 Clang **23.1.7**。以下不依赖忽略脚本；SDK、缓存和临时目录为本机路径，其他设备替换为自己的核准项目外目录。每项核退出码，六套 Python 还核实际发现数量：
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath 'D:\Sovra Agent'
+$sovraSdk = 'D:\sovra-t026-sdk-6a6f4d9393df43cd983b11f7eae79852'
+$env:PATH = "$sovraSdk\go\bin;$sovraSdk\llvm-mingw-20261202-ucrt-x86_64\bin;" + $env:PATH
+$env:GOTOOLCHAIN = 'local'
+$env:CGO_ENABLED = '1'
+$env:CC = 'clang'
+$env:GOCACHE = 'D:\sovra-t028-d397dda8f9c14eea8d3b321134c85bf0\cache'
+$env:TEMP = 'D:\sovra-t026-817f9d1b578342edaa22564c846c0605'
+$env:TMP = $env:TEMP
+$env:GOTMPDIR = $env:TEMP
+$env:GOPROXY = 'file:///C:/Users/ml/go/pkg/mod/cache/download'
+$env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/002-provider-subscription').Path
+$env:SPECIFY_FEATURE_NO_PERSIST = '1'
+New-Item -ItemType Directory -Path '.sovra' -Force | Out-Null
+function Invoke-SovraT030 {
+    param([string]$Name, [string]$Program, [string[]]$Arguments, [int]$ExpectedTests = 0)
+    $sovraLog = ".sovra/t030-reproduce-windows-$Name.log"
+    & $Program @Arguments *> $sovraLog
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content -LiteralPath $sovraLog -Tail 60
+        throw "$Name 失败"
+    }
+    if ($ExpectedTests -gt 0) {
+        $sovraFound = [regex]::Match((Get-Content -LiteralPath $sovraLog -Raw), 'Ran (\d+) tests?')
+        if (!$sovraFound.Success -or [int]$sovraFound.Groups[1].Value -ne $ExpectedTests) {
+            throw "$Name 未发现 $ExpectedTests 项测试"
+        }
+    }
+    Write-Output "${Name}: PASS"
+}
+$sovraPattern = '^TestPaidGrant|^TestBudgetPolicy|^TestManagementIdentity|^TestGrantManagement|^TestBridge|^TestSession|^TestClaude|^TestCodex|^TestBinding|^TestUsage|^TestSelect|^TestInspect|^TestManaged|^TestObserve|^TestSelection|^TestReconcile|^TestRestore|^TestRevoke|^TestOriginalCall|^TestWorkspace|^TestAssignmentAndScope|^TestUnknownBlocksWorkspace|^TestSQLiteSettings|^TestGitHubLegacy|^TestPolicyChange|^TestReport|^TestIssueRestart'
+Invoke-SovraT030 'modules' 'go' @('mod','verify')
+Invoke-SovraT030 'special' 'go' @('test','-count=1','-v','-timeout=240s','-run',$sovraPattern,'./internal/provider','./internal/runner','./internal/store','./tests/contract','./tests/integration')
+if (-not (Select-String -LiteralPath '.sovra/t030-reproduce-windows-special.log' -Pattern '^--- PASS: TestPaidGrantIntegrationProcessCommitAndRollback' -Quiet)) { throw 'T030 进程集成反例未发现' }
+Invoke-SovraT030 'vet' 'go' @('vet','./...')
+Invoke-SovraT030 'test' 'go' @('test','-count=1','-timeout=300s','./...')
+Invoke-SovraT030 'race' 'go' @('test','-race','-count=1','-timeout=360s','-p','3','./...')
+Invoke-SovraT030 'sdd' 'python' @('-B','-X','utf8','tools/check_sdd.py')
+Invoke-SovraT030 'prerequisites' 'python' @('-B','-X','utf8','.specify/scripts/python/check_prerequisites.py','--require-spec','--require-tasks','--include-tasks','--json')
+$sovraSuites = [ordered]@{ 'tools'=8; 'spikes/issue_to_result'=13; 'spikes/provider_subscription'=31; 'spikes/task_control_recovery'=66; 'spikes/client_protocol'=4; 'spikes/sqlite_stop'=2 }
+foreach ($sovraSuite in $sovraSuites.Keys) {
+    Invoke-SovraT030 ('python-' + ($sovraSuite -replace '/', '-')) 'python' @('-B','-X','utf8','-m','unittest','discover','-s',$sovraSuite,'-v') $sovraSuites[$sovraSuite]
+}
+```
+
+WSL 在 **Bash** 中实际运行 Linux 工具链和本地临时账本；同一 Go 套件不依赖真实客户端、账号或渠道：
+
+```bash
+cd '/mnt/d/Sovra Agent'
+set -euo pipefail
+export PATH="$HOME/.cache/sovra-f01-sdk-1275/go/bin:/usr/bin:/bin"
+export GOTOOLCHAIN=local
+export GOPROXY=file:///mnt/c/Users/ml/go/pkg/mod/cache/download
+export GOCACHE=/home/ml/.cache/go-build
+export SPECIFY_FEATURE_DIRECTORY='/mnt/d/Sovra Agent/specs/002-provider-subscription'
+export SPECIFY_FEATURE_NO_PERSIST=1
+go mod verify
+sovra_pattern='^TestPaidGrant|^TestBudgetPolicy|^TestManagementIdentity|^TestGrantManagement|^TestBridge|^TestSession|^TestClaude|^TestCodex|^TestBinding|^TestUsage|^TestSelect|^TestInspect|^TestManaged|^TestObserve|^TestSelection|^TestReconcile|^TestRestore|^TestRevoke|^TestOriginalCall|^TestWorkspace|^TestAssignmentAndScope|^TestUnknownBlocksWorkspace|^TestSQLiteSettings|^TestGitHubLegacy|^TestPolicyChange|^TestReport|^TestIssueRestart'
+go test -count=1 -v -timeout=240s -run "$sovra_pattern" ./internal/provider ./internal/runner ./internal/store ./tests/contract ./tests/integration
+go vet ./...
+go test -count=1 -timeout=300s ./...
+go test -race -count=1 -timeout=360s ./...
+python3 -B -X utf8 tools/check_sdd.py
+python3 -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+mkdir -p .sovra
+for sovra_case in tools:8 spikes/issue_to_result:13 spikes/provider_subscription:31 spikes/task_control_recovery:66 spikes/client_protocol:4 spikes/sqlite_stop:2; do
+    sovra_suite="${sovra_case%:*}"
+    sovra_count="${sovra_case##*:}"
+    sovra_log=".sovra/t030-reproduce-linux-python-${sovra_suite//\//-}.log"
+    python3 -B -X utf8 -m unittest discover -s "$sovra_suite" -v > "$sovra_log" 2>&1
+    python3 -B -X utf8 - "$sovra_log" "$sovra_count" <<'PY'
+import pathlib, re, sys
+data = pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')
+found = re.search(r'Ran (\d+) tests?', data)
+assert found and int(found.group(1)) == int(sys.argv[2]), 'Python 测试发现数量不符'
+print(f'{sys.argv[1]}: PASS ({sys.argv[2]})')
+PY
+done
+```
+
+| 核验边界 | 预期与实际 |
+|---|---|
+| 默认关闭与两单复用 | 无许可、登录、bound、预算或工具权限均不授予费用；两张 Eval 接受的原工单匹配同一 grant_id/revision，独立回环接收端恰收两次。 |
+| 单条完整许可 | 跨角色、项目、用途、配置与同名换账户均零接收；完整服务/账户/计费 tuple 和完整范围组合逐条核对，不拼接多条许可。 |
+| 收窄、撤销与原操作 | 沿原身份严格减少集合；重投返回当前修订，旧修订和同键异义拒绝。原配置元数据变化不重新解释意图，失去配置可用性也可撤销；新授权仍校验完整 Profile。 |
+| 独立预算规则 | revision=0/off 与有历史的显式关闭区分；默认 strict，advisory 有本次主动选择。0 与 null、币种、精度、day/week/month 和 IANA 时区均校验；跨配置不串规则，不继承旧提醒模式。 |
+| 持久化、CAS 和进程中断 | 当前记录、操作键和历史原子提交；24 路首次去重和旧修订并发仅一项成功。grant/narrow/revoke/budget 各在提交前后中断，以 101/102 退出，重开核原操作且不重复变更。 |
+| 原工作与迟到事实 | 收窄/撤销或预算修改不停止工单，不删原 UsageRequest、possible 发送事实或核对历史；停止/冻结仍阻断费用匹配，unknown 输入不重发。 |
+| 快照与恢复库 | 返回路径、范围、金额和精度独立，修改调用方数据不污染账本；旧快照可审计原 active 记录，但普通变更、重投及费用检查均 ErrRestoring，重开不解除。 |
+| 原行为与零真实外发 | T027/T028 协议、T029 进程/MCP/工具与 F01 工作区、停止、恢复均回归；费用管理和检查零模型调用、零凭据读取/脚本执行、零全局改写。 |
+
+本机独立失败日志为 `.sovra/t030-provider-red.log`、`t030-store-red.log`、`t030-integration-red.log` 和 `t030-boundaries-red.log`。验证脚本为 `t030-verify-windows.ps1`、`t030-verify-linux.sh`；所有日志、临时账本、账号替身和进程目录仅留本机或测试临时目录，不提交。迁移只增加 013，旧 008/009/010/011 与 GitHub 007 夹具只同步删除新增表和最新版本，原反例语义保留。
+
+**实际验证**：最终 Go 修改后，Windows/WSL 的 T030 专项、原 Profile/Route、Binding、Usage、工单、停止/冻结、恢复及 T027/T028/T029 协议/工具回归全部通过；`go vet ./...`、全量普通和 race 均通过，Windows race 使用 `-p 3`。全库实际发现 **272 个 Go 顶层测试**（provider 102、store 50、runner 13、集成 93，其余 14），本轮新增 **29 个**（provider 11、store 12、集成 6，含无账号进程夹具入口）。Windows Python **3.13.5** 与 WSL Python **3.12.3** 每端实际通过 **124 项**（8 + 13 + 31 + 66 + 4 + 2），逐套核发现数量与退出码。两端重新核对 SQLite **3.54.1**、WAL、FULL、外键、500 ms 锁等待和只读连接。SDD、明确 F02 的前置、只读 requirements **16/16**、gofmt、复现代码语法与差异核验通过，没有实现前后扩展钩子。
+
+首次 Windows race 在原 `TestBridgeFreshCodexSessionAttachesOnlyOriginalCheckpoint` 报未取得 call_id，未报告数据竞争，保留在 `t030-first-windows-race.log`；单独重跑原例 10 次未复现。检查原夹具发现 WriteFile 创建后、内容写入前的可见空文件窗口，隔离屏障复现见 `t030-marker-repro.log`。仅将原步骤标记改为写完临时文件后原子改名，并补错误诊断；修正后该接入 race 在两端**各连续 20 次通过**，再完整重跑两端全部套件。最终汇总为 `t030-{windows,linux}-verification.log`，对应专项/vet/test/race 与六套 Python 日志均为本轮新结果。没有改变生产客户端协议、重做 T029 或删除其原反例。
+
+Windows `TestObserveFileGuards/symlink` 仍因创建权限 **1314** 跳过，WSL 同例实际通过；没有提权。历史 WSL SQLite 初始化竞态本轮未复现，根因仍未确认。首次文档代码提取用 Windows 默认 CRLF 导致 Bash 语法检查失败，提取时显式写 LF 后通过，失败保留在 `t030-first-quickstart-syntax.log`。文档同步后再核对两端 SDD、前置、只读清单及钩子；11 个 Go 文件与最终运行前保存的指纹一致。
+
+**范围**：T030 只提供费用领域与持久化接口及隔离验证。独立回环接收端只测费用匹配与零越权，不证明严格预算或真实扣费；T031/T032 的费用上界、硬限额、Window/Charge、预留结算和 T033/T034 的 prepare/send 尚未实施。真实原版启动器保持禁用，真实管理身份、客户端、订阅、账号、费用、完整 US-016/EX-10 及联装/MVP 未验收，WSL 不等于自有云。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T030–T039 的费用许可、并发预算、模型出口、改选和恢复尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，真实原版启动器默认禁用；本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T031–T039 的预算判定/预留、模型出口、改选和恢复尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订；真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

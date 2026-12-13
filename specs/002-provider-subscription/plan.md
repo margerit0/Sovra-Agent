@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)和 T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)、T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)和 T030 的[显式费用许可与预算规则](quickstart.md#go-显式费用许可与预算规则修订)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
 
 ## Technical Context
 
@@ -102,6 +102,14 @@
 `internal/runner/bridge.go` 固定 MCP 2025-11-25 的初始化、空客户端能力、tools/list、tools/call、ping 和取消通知子集；服务端只声明 tools，不接受实验任务、采样、任意 Shell、钩子、插件或其他出口。操作键跨 MCP 请求号去重，MCP ID 不代替原业务键。取消只结束相应协议等待，断桥和角色退出不为原工具生成退出事实，不自动重启。
 
 `internal/store/session.go` 在既有 Store 的短 write 中核对原 UsageRequest、Binding、客户端检查点、已确认输入和有效尝试，不增加迁移或第二份权威账本。桥给原 Worker 的调用上下文附受信会话及存活约束，`worker.go` 的 withCall 在原计划、登记和最终交付事务内复核；`usage.go` 复用现有出口锁对冻结与最终有界交付排序。这两处公共小幅调整只服务 T029，F01 普通入口及 T027/T028 的 unknown 和恢复规则保持；网络、流和工具执行留在事务外。`tests/integration/bridge_test.go` 先写反例，统计真实临时工作区、原调用与独立测试进程的结果；`internal/runner/bridge_test.go` 核协议、容量与初始化竞争。双端专项、全量、vet、race 和每端 124 项 Python 回归通过，本阶段只勾选 T029。
+
+**T030 的最小旅程与接口设计（2026-12-14 已完成）**：维护者通过受信 Go 管理上下文为明确的 Profile 授予费用许可，两张范围内工单复用；随后收窄或撤销，重投与重开账本只能取得当前修订。管理身份是不可由 JSON 构造的 Go 能力，本阶段不建设 T038 的人工认证通道。许可范围保存完整的 `(role, project, purpose)` 组合，路径仍为完整 Route tuple；单条许可须覆盖整个使用场景的付费路径，不能拼接多条许可或范围各列。
+
+`internal/provider/grant.go` 负责显式管理意图、合法范围、严格收窄、当前修订匹配与预算规则的规范化；`grant_test.go` 先写无许可、越权、拼接、旧修订、自报身份及默认严格/主动仅提醒反例。`internal/store/grant.go` 在既有短 write 内重读操作号和当前记录，以预期修订 CAS 原子保存当前修订、脱敏历史及操作指纹；迁移 `013_grant.sql` 追加许可、预算和共同的管理操作去重记录，不另建配置或费用账本。`internal/store/grant_test.go` 验证并发、回滚、迁移和独立快照，`tests/integration/grant_test.go` 沿用原 Record/Eval/Binding，统计独立受控接收端并验证进程中断、停止/冻结和恢复库拒写。
+
+管理接口接收受信端明确提供的 Profile 与完整变更意图，校验稳定 ID、原路径和预期修订；它不发现或认证客户端配置。`CheckPaidGrant` 从原工作和 Binding 取得项目、角色、配置及最后提交的完整候选路径，用途由受信 Engine 明确提供，返回费用匹配的领域快照，没有执行能力。预算未设置与显式关闭以修订 0/正修订区分；设置金额而未选模式取 strict，advisory 每次规则修订均需本次主动选择证据。金额和精度显式可空，启用时币种、精度、day/week/month 周期和 IANA 时区必填；两类变更均立即提交，UTC 生效时间由 Store 记录，不增加未来生效调度。规则变化不重置用量或在途请求，不实现 T031–T034 的上界、预留、结算、prepare 或 send。
+
+旧迁移夹具仅同步新增表与最新版本。Windows race 的原 T029 接入用例暴露测试信号发布的空文件窗口，`tests/integration/bridge_test.go` 仅将原步骤标记改为写完后原子改名并补诊断，以避免把未写完的 call_id 判成真实拒绝；生产协议和工具接口没有改动。该小幅公共测试调整必须重新通过双端完整回归，不重做 T029 的交付或勾选。
 
 ### 规划与既有实验
 
