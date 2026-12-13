@@ -57,6 +57,8 @@
 
 `internal/engine/worker.go`、`dispatch.go` 用 `internal/protocol/local.go` 的执行尝试与原操作串接本机 `internal/runner/receipt.go`。`internal/store/worker.go`、`migrations/003_worker.sql` 在单写者下分表保存意图和本机事实；回执不授权。最终有界交付和已核准的撤权按单串行，工具在写事务外执行。中断在途操作转未知，旧执行权失效，主动接续由 F03 负责。`tests/contract/local_test.go` 验证重投、并发、撤权和冲突保护。
 
+`internal/runner/workspace.go`、`identity_linux.go`、`identity_windows.go` 按目录和 `.git` 的系统标识绑定获准临时仓库，`verify.go` 用项目配置的字符串字段检查和受限 Git 命令生成基准补丁。首片只处理根级单一小型平坦 JSON；写前重读文件与版本。`internal/engine/dispatch.go` 逐动作沿用原调用登记和交付；`internal/runner/workspace_test.go` 验证负例、人工修改与同基准独立应用。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

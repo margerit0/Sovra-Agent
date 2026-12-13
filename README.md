@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：五项技术决策已采纳，F01–F04 已拆分生产任务，F01 已在隔离环境验证 Go 接单、派工与本机操作登记，尚未交付补丁。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
+**当前进度：五项技术决策已采纳，F01–F04 已拆分生产任务，F01 已在隔离环境验证 Go 接单、派工与隔离 Git 补丁生成，尚未对外交付。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
 
 当前 Go 路径支持接单后单独派工。`go test -count=1 -v ./tests/contract` 验证原操作去重、撤权和未知结果保护。`go test -count=1 -v ./tests/integration` 可复现重投、越权、规则切换与提交前后退出。
 
@@ -12,7 +12,7 @@
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · [F01:T022 隔离 Git 修改与验证](specs/001-issue-to-result/tasks.md#go-生产任务) |
+| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · [F01:T023 Router 与待发回复](specs/001-issue-to-result/tasks.md#go-生产任务) |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -37,7 +37,7 @@
 │   ├── domain/                         # 来源事件、业务键与确定性准入
 │   ├── engine/                         # 评估、派工与本机交付编排
 │   ├── protocol/                       # 全本地操作、执行尝试和登记回执
-│   ├── runner/                         # 本机工具端原调用登记
+│   ├── runner/                         # 本机原调用登记、隔离 Git 修改、验证与补丁
 │   ├── store/                          # 受保护的本机 SQLite 账本、迁移与互斥
 │   └── source/github/                  # 已核实的 Issue 元数据转换
 ├── tests/contract/                     # 本地操作、重投与撤权契约

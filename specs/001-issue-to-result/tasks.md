@@ -60,7 +60,7 @@ T001–T011 为原实验，T012–T015 为原联验。以下从 T016 续编；�
 
 - [X] T021 [US1] 在 `internal/engine/worker.go`、`internal/engine/dispatch.go`、`internal/protocol/local.go`、`internal/runner/receipt.go` 为获准工单派独立 Worker，绑定唯一工作区和有效尝试，按工单/操作键先存意图，设备登记原调用再回执；验：`tests/contract/local_test.go` 换消息号不重启、异文拒绝、登记非执行，领取及最后交付前撤权均拦截，未知锁住冲突写入。〔US-001；FR-002、FR-003；SC-001；AC-01；依赖：T020；隔离〕
 
-- [ ] T022 [P] [US1] 在 `internal/runner/workspace.go`、`internal/runner/verify.go` 对隔离 Git 工作区按许可动作读改测、产出补丁；验：`internal/runner/workspace_test.go` 校验真实身份及预期版本、失败基线和修复后通过，拒绝越界路径、替换目录、任意命令及写前再改，保留其他修改。〔US-001；FR-003；SC-001；AC-01；依赖：T021；隔离〕
+- [X] T022 [P] [US1] 在 `internal/runner/workspace.go`、`internal/runner/verify.go` 对隔离 Git 工作区按许可动作读改测、产出补丁；验：`internal/runner/workspace_test.go` 校验真实身份及预期版本、失败基线和修复后通过，拒绝越界路径、替换目录、任意命令及写前再改，保留其他修改。〔US-001；FR-003；SC-001；AC-01；依赖：T021；隔离〕
 
 - [ ] T023 [P] [US1] 在 `internal/engine/router.go`、`internal/store/outbox.go` 按轮次提交主会话输入、协调结果、工单引用、待答问题、游标和回复意图，按请求确认、按目的地及版本交付；验：`internal/engine/router_test.go` 核中断后恢复、一次具体确认、先确认后交付、受众过滤、GitHub 首行标识，拒绝 Worker 直发及内部日志。〔US-001；FR-002、FR-005；SC-001；AC-01；依赖：T020；隔离〕
 
