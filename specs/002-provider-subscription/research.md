@@ -94,3 +94,15 @@
 ResultMessage 的 uuid 是结果号；user_message_uuid/user_message_uuids 可关联原输入，但可能缺失、仅有部分或在中途合并多个输入，不能按“最近发的请求”分摊。输入回显仍须核对原 UUID、原会话和内容指纹；没有充分正向证据时保留 unknown。累计金额和 token 声明按客户端快照保存，缺失为 null；恢复可能包含以前开销，不重复相加、相减或结算到单请求。会话重置会改变会话并清零累计值，本轮将其阻断，不以清零释放原输入、冻结或费用。
 
 本轮不读取会话目录或账户，不实现历史发现。若默认协议没有返回足够的原输入或当前会话证据，只能等待受信流补充，不能发探测输入或重放整轮。客户端声明、bound、Trusted 和可恢复都不提供模型发送或消费许可；真实进程、工具隔离及最终出口仍待 T029、T034、T040 等任务。
+
+## T029 MCP 与进程装配取舍 · 2026-12-14
+
+固定依据 MCP 官方仓库提交 **f440e1ea5997b8d47a736435652f99ccb7b5eeed** 的 2025-11-25 规范：[生命周期](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/f440e1ea5997b8d47a736435652f99ccb7b5eeed/docs/specification/2025-11-25/basic/lifecycle.mdx)、[stdio 传输](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/f440e1ea5997b8d47a736435652f99ccb7b5eeed/docs/specification/2025-11-25/basic/transports.mdx)、[取消](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/f440e1ea5997b8d47a736435652f99ccb7b5eeed/docs/specification/2025-11-25/basic/utilities/cancellation.mdx)、[工具](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/f440e1ea5997b8d47a736435652f99ccb7b5eeed/docs/specification/2025-11-25/server/tools.mdx)及[类型声明](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/f440e1ea5997b8d47a736435652f99ccb7b5eeed/schema/2025-11-25/schema.ts)。只读公开资料，采用固定子集；不把它称为设备当前版本或最新兼容性证明。
+
+实现独立核对初始化顺序、能力、请求/通知、JSON 类型不同的 ID、逐行 UTF-8 和取消关联。服务器只声明 tools，客户端只允许空能力，不依赖采样、任务、插件、资源、HTTP 或实验 dynamicTools。规范允许工具通过不同交互方式暴露；本桥只登记原意图并返回 call_id，实际执行由受信 Runner 另交付，复用 F01 原账本与有效尝试。MCP 取消仅结束协议等待，不用它证明原工具退出。
+
+采用受信 Go ProcessLauncher 能力与两套独立、有界 stdio，不从配置或模型选择任意程序和环境。测试启动实际无账号二进制，使用临时私有目录、合成环境和临时 Git 工作区；真实原版启动器没有默认实现，缺证据保持 ErrSessionDisabled。私有目录、工具列表、参数或提示词都不证明原版客户端能够禁用内建工具、钩子、插件、子进程及其他出口。没有通过更换 SDK、PTY、客户端改造或直接 API 消除这一真实准入缺口。
+
+会话约束复用原 UsageRequest、Binding、Codex/Claude 检查点和 Assignment。首次 Codex thread 仅从该原请求的精确检查点接入，无目标参数、不搜索最近会话；首次连接后来产生检查点不会被恢复标志误拒绝。工具仍须有原输入正向接收证据，unknown 不重发。没有新增迁移或第二份会话账本；停止、冻结、旧尝试和恢复库继续由原 Store 检查。
+
+本轮反例实际捕获初始化响应写入返回竞争、首次连接的检查点限制、返回切片污染缓存、活动角色共用会话、畸形取消误关连接、非法 Wait 阻塞和目录替换后登记等问题。接收、发送与工具交付分开；桥断开前后以原 dispatching 接收点区分尚未执行与迟到事实，不自动重启原工具。现有出口锁对冻结与有界交付排序，长期工具管理、费用许可、最终模型出口和联装分别仍归后续任务。

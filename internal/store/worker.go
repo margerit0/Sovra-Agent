@@ -99,6 +99,18 @@ func (s *Store) withCall(ctx context.Context, c protocol.Call, fn func(*sql.Tx, 
 		if err := currentWorker(tx, c.Assignment); err != nil {
 			return err
 		}
+		if session, ok := ctx.Value(roleSessionContext{}).(roleSessionValue); ok {
+			role := session.role
+			if session.live != nil && session.live.Err() != nil {
+				return ErrRoleSession
+			}
+			if role.Request.Target.Role != "worker" || role.Assignment != c.Assignment {
+				return ErrRoleSession
+			}
+			if err := s.checkRoleSession(ctx, tx, role, true, false); err != nil {
+				return err
+			}
+		}
 		if !c.Allows(c.Operation) {
 			return protocol.ErrDenied
 		}

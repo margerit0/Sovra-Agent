@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)和 T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)，均通过双端隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)和 T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
 
 ## Technical Context
 
@@ -94,6 +94,14 @@
 原输入复用 T026 的 UsageRequest，由独立的 Claude UUID 与原工作、角色、会话及内容指纹关联；unknown 先保存，回显仅补协议接收事实。结果、工具声明和客户端用量快照分别保存；没有正向原输入证据时不重发。初始化与当前会话核对每条连接重做，恢复失败或缺少当前会话证据阻断新输入，不猜最近会话、不换 SDK。
 
 `internal/store/claude.go` 与迁移 `012_claude.sql` 在同一 Store 保存有界 Claude 检查点与追加历史，复用原 WorkRef、Binding、UsageRequest、停止和用量冻结。普通写入均经 write；历史不提升恢复库。解析、内容指纹与外部 Send/Receive 不占写事务。权限请求按原 request_id、tool_use_id、会话及内容指纹核对，只支持明确否定，未知关联不能答复；客户端取消不证明工具退出。`claude_test.go`、Store 包内与 `tests/integration/claude_test.go` 先反例后实现，并验证持久未知、CAS、原子回滚、双向背压、停止/冻结和旧快照。既有迁移夹具仅同步新表及最新版本，不重做 T027 或扩展其他任务。
+
+**T029 的最小旅程与接口设计（2026-12-14 已完成）**：原 Worker 在自己的角色进程中提出一项获准工作区操作，设备内 MCP stdio 桥从受信装配取得原工作、角色、设备、配置/绑定修订、Assignment/尝试及 thread/session，不接受消息自报目标。桥复用 Worker.Plan → Claim → runner.Record，先返回原 call_id 和登记状态；受信 Runner 另行通过原 Workspace.Run → Worker.Execute 交付有界动作。客户端流、桥请求、工具终态和用量分别记录，长动作与阻塞输出不占桥接收循环。
+
+`internal/runner/session.go` 管理显式注入的进程能力、每角色私有会话目录、独立且有界的双向 JSONL 与 MCP 管道。`session_windows.go`、`session_linux.go` 负责私有目录、固定身份和工作/角色及原客户端会话两类独占锁；最多 16 个活动或待启动角色，非法 Wait 确认退出前保留占用。首次 Codex thread 通过无目标参数的 AttachOriginal 从精确原检查点接入，不重建原输入。启动能力只来自受信 Go 装配，消息与生产配置没有可执行程序、任意环境或测试模式入口。当前没有经 T040 核准的原版客户端启动器，缺少能力保持禁用；测试在 *_test.go 中显式启动无账号测试二进制，不据此证明原版客户端的系统沙箱。
+
+`internal/runner/bridge.go` 固定 MCP 2025-11-25 的初始化、空客户端能力、tools/list、tools/call、ping 和取消通知子集；服务端只声明 tools，不接受实验任务、采样、任意 Shell、钩子、插件或其他出口。操作键跨 MCP 请求号去重，MCP ID 不代替原业务键。取消只结束相应协议等待，断桥和角色退出不为原工具生成退出事实，不自动重启。
+
+`internal/store/session.go` 在既有 Store 的短 write 中核对原 UsageRequest、Binding、客户端检查点、已确认输入和有效尝试，不增加迁移或第二份权威账本。桥给原 Worker 的调用上下文附受信会话及存活约束，`worker.go` 的 withCall 在原计划、登记和最终交付事务内复核；`usage.go` 复用现有出口锁对冻结与最终有界交付排序。这两处公共小幅调整只服务 T029，F01 普通入口及 T027/T028 的 unknown 和恢复规则保持；网络、流和工具执行留在事务外。`tests/integration/bridge_test.go` 先写反例，统计真实临时工作区、原调用与独立测试进程的结果；`internal/runner/bridge_test.go` 核协议、容量与初始化竞争。双端专项、全量、vet、race 和每端 124 项 Python 回归通过，本阶段只勾选 T029。
 
 ### 规划与既有实验
 

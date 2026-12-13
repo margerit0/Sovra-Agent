@@ -161,6 +161,10 @@ func (s *Store) ReconcileUsage(ctx context.Context, id string, evidence *provide
 		data, digest, e = string(encoded), hex.EncodeToString(sum[:]), &normal
 	}
 	var result provider.Usage
+	// 与 DispatchLocal 的最终有界交付排序；冻结不能越过已核权的本机接收点。
+	// 规范化在锁外，锁内仅短 write；桥流、进程等待及长任务不使用此入口。
+	s.outlets.Lock()
+	defer s.outlets.Unlock()
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		r, err := loadUsageRequest(ctx, tx, id)
 		if err != nil {

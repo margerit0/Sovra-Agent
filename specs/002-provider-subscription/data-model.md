@@ -102,6 +102,28 @@
 
 流帧上限 64 KiB，正文至多 32 KiB 且编码后仍受整帧限制，各类记录至多 256 项，检查点至多 1 MiB。正文指纹、JSON 解析及外部 Send/Receive 在写事务外；检查点与对外事件不带原对话、命令、私人目录或原始客户端错误。真实进程、工具桥、费用许可和最终发送分别由后续任务实现。
 
+### T029 的独立角色与受限工具桥
+
+本阶段服务 US-002、US-016（FR-001、FR-003、FR-004），复用已有 `UsageRequest`、Binding、Codex/Claude 检查点和 F01 的 Assignment、Operation、Call、Receipt。没有新表或迁移，仍为 **001–012**；进程和桥的内存状态不是另一份工作、会话或费用账本。
+
+| 记录或能力 | 原关联与边界 |
+|---|---|
+| `store.RoleSession` | 原 UsageRequest、固定客户端版本、原 thread/session、明确恢复方式和 Worker 的原 Assignment；Router 的 Assignment 必须为空。克隆配置集合，启动与工具动作均从同一 Store 重读原请求、工作、绑定、冻结和有效尝试。 |
+| `runner.SessionIdentity` | 由受信装配从 RoleSession 得到工作、角色、设备、客户端、配置及绑定修订、原会话和尝试；客户端消息、clientInfo 和环境字段都不能更换身份。 |
+| `runner.SessionRoot` / `SessionSupervisor` | 受信部署登记非项目的本地私有根目录。角色目录包含独立 home、tmp、config、appdata；根与子目录固定文件身份。工作/角色锁及设备/客户端/原会话锁保持独占，最多 16 个活动或待启动角色。 |
+| `runner.SessionStream` / `Bridge` | 客户端 JSONL 与 MCP 分属两套 stdio，接收与发送解耦。MCP 只登记或查询原操作；同连接请求 ID 与跨连接业务操作键分别核对，工具结果缓存与返回切片独立。 |
+| `ProcessExit` / `BridgeStats` | 所属进程退出与有界协议计数，用于本机诊断；不更新工具终态、Ticket、Assignment、模型输入接收或 Usage 的独立维度。 |
+
+Linux 目录要求当前 UID 和 0700，锁文件须为私有单链接普通文件；Windows 使用当前用户拥有的受保护 DACL，并拒绝重解析点和多硬链接。启动前及使用角色流、登记和交付工具时复核原目录身份。非法启动结果不等待无界的 Wait；确认所属进程退出前保留锁和容量。真实原版启动器没有默认实现，缺少隔离及准入证据返回 `ErrSessionDisabled`。这些目录与管道约束不证明原版客户端的系统沙箱。
+
+首次 Claude 会话已有明确 ID；首次 Codex 进程可以尚无 thread ID，此时工具保持阻断。受信端在原 Codex 检查点取得 thread 后调用无目标参数的 `Session.AttachOriginal`，只按该原请求的精确键读取，并取得会话独占；不搜索最近线程、移动目录、清空输入或建立替代会话。恢复方式只限制启动，首次连接后来产生检查点不因此失去工具关联；每项新工具仍须有该原请求在原会话的 accepted 输入证据。
+
+`sovra_operation` 通过 Worker.Plan → Claim → runner.Record 返回原 call_id 和 `recorded`，不执行操作。受信 Runner 另调 Bridge.Execute，经原 Workspace.Run → Worker.Execute 完成最后核权和有界交付；模型没有 Execute、Shell、目录、验证结论或新增授权入口。`WithRoleSessionLifetime` 在原 withCall 的短 write 中核对会话约束和存活条件，停止、冻结、旧尝试及断桥后尚未交付的操作不能兑现。原 F01 普通入口保持原语义。
+
+工具进入 `dispatching` 后，断桥、MCP 取消和角色退出不生成工具终态；原执行端使用独立上下文补记该调用的 completed 或 unknown。unknown、已完成调用和客户端 unknown 输入均不重跑。用量核对复用现有出口锁，与最终有界本机交付排序；流处理、等待、工具执行和指纹计算不占账本写事务。恢复库连重复核对仍返回 `ErrRestoring`，重开账本的旧 Assignment 不自动成为活动 Worker。
+
+帧至多 64 KiB，角色收发队列各 16，MCP 请求及响应队列各 16、工作协程 4、每连接请求 ID 总数 256；写入等待上限 2 秒，请求处理上限 5 秒，角色 stderr 最多读取并丢弃 1 MiB。超限关闭该路径，不静默丢帧后沿最近输入继续。MCP 只返回原调用状态与结果摘要，不返回工作区正文、会话目录、环境、账号或原始错误。
+
 ## 每份配置的预算（FR-005、EX-10）
 
 `Window` 按 `(profile_id, start_utc, end_utc)` 唯一，边界按规则时区计算，左闭右开。`Charge` 以请求 ID 唯一关联一个窗口，保留上界依据、预留、估算、最终金额及结算证据。金额用约定精度的非负整数，保守上界向上取整；未知为 `null`，不视作 0。金额与币种、精度必须一致。

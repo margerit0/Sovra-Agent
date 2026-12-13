@@ -143,6 +143,36 @@ JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化�
 
 本阶段用合成双向流、测试进程和临时真实 Store 验证。真实客户端、独立进程/会话目录、受限 MCP 桥、最终发送、费用与联装仍由 T029、T030–T034、T039、T040 等后续任务完成；本契约不核销 AC-01/AC-02 或真实订阅验收。
 
+### T029 的角色进程与 MCP stdio 边界
+
+此入口服务 US-002、US-016（FR-001、FR-003、FR-004；SC-001、SC-003；AC-01、AC-02、EX-09）。`NewSessionSupervisor` 只接收受信 Go 装配能力；生产没有命令选择、测试模式、客户端发现或默认启动器，缺少原版隔离证据保持禁用。测试只在 *_test.go 显式启动无账号二进制，不能据此放行原版客户端、内建工具、钩子、插件或其他出口。
+
+固定支持 **MCP 2025-11-25 stdio 子集**，公开依据见[调研](../research.md#t029-mcp-与进程装配取舍--2026-12-14)。消息为有界 UTF-8 JSON-RPC 2.0，逐行分帧；客户端协议与 MCP 是两套独立管道。身份来自所属角色与原 Store 关联，消息不能提供 work、角色、设备、binding、session、目录或授权。
+
+| 消息或入口 | 支持行为 |
+|---|---|
+| `initialize` → `notifications/initialized` | 客户端能力必须为空，服务器只声明 tools。只有明确请求固定版本、完整写出响应且收到 initialized 后才进入工具阶段；处理客户端已读响应而 Write 尚未返回的竞争，不放行未完成握手的工具。 |
+| `ping` | 可在初始化期间请求，空结果；独立接收不等待工具执行。其他未协商方法返回固定错误，未知通知阻断连接。 |
+| `tools/list` | Worker 只得到 sovra_operation 与 sovra_result，Router 工具清单为空；不支持分页、实验任务、采样、资源、插件或权限扩展。工具清单不授予操作许可。 |
+| `tools/call: sovra_operation` | 只接受 operation_id、read/edit/verify/patch、原版本 expected 和 edit 的有界 value。原 Assignment 与工作区来自装配；按原操作键 Plan、Claim、Record，返回原 call_id 和登记状态。 |
+| `tools/call: sovra_result` | 只接受本桥所属的 call_id，查询状态及已取得的工具摘要；不能跨桥或跨工作查询，不重启工具来补结果。 |
+| `notifications/cancelled` | 按同方向原请求 ID 的 JSON 类型取消仍在处理的协议等待，不返回响应；未知、已完成、初始化及畸形取消忽略。取消不终止原工具、模型轮次或整张工单。 |
+| 受信 `Session.AttachOriginal` / `Bridge.Execute` | 前者无目标参数，只从精确原 Codex 检查点取得首次 thread；后者通过 F01 原工作区及 Worker 最后交付。两者均不是 MCP 方法。 |
+
+请求 ID 接受非空有界字符串或规范整数，字符串与整数不合并，null、小数、同连接重用和异义均拒绝；换 MCP ID 不改变原业务操作键。重复原操作仍返回原 call_id，同键不同动作、版本或参数持久记冲突。畸形 JSON、重复键、大小写别名、超限帧、未知字段和篡改目标不能产生新操作；接口只返回固定错误或关闭路径，不回显原值。
+
+下面是隔离样例文件的一项登记请求；expected 是原文件摘要，没有 Shell、路径或验证结论：
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sovra_operation","arguments":{"operation_id":"edit-original","action":"edit","expected":"d6f1319c9620f4dc2551012701a3b0ecc909a64f7de915ef8022292de3fdcc72","value":"Sign in"}}}
+```
+
+成功响应的 content 与 structuredContent 包含相同的 `{call_id, state:"recorded"}`，isError 为 false；**登记不是执行、完成或消费许可**。受信 Runner 明确交付后才能补工具事实，MCP 查询只返回版本、验证结论和数据摘要。返回结果的切片不能修改缓存；缓存缺失不触发重跑。
+
+启动、原输入、工具计划、登记和最终交付分别核对当前工作、绑定、原冻结及有效尝试。缺 accepted 原输入不能登记工具；未知输入、会话重置、错版本、原配置不可保持、目录替换和旧快照均阻断。断桥发生在最终交付前时零新增动作；已经 dispatching 的原工具可补迟到事实，未知不能自动重启。用量冻结与有界本机交付经原出口锁排序，不把长等待放进短 write。
+
+角色流与 MCP 的资源上限见[数据模型](../data-model.md#t029-的独立角色与受限工具桥)。输出堵塞、队列满、角色退出和桥断开不等于工具已退出；单一管道关闭不影响另一套管道的接收能力。没有自动重启或改换请求/目标的恢复入口。模型输入回显、MCP 登记、工具终态和客户端用量各自记录，不改变原 Usage 的发送、业务、来源或结算结论。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。
