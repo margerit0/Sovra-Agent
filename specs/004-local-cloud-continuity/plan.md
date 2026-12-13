@@ -6,11 +6,11 @@
 
 交付目标是电脑合盖后仍能追问和委托，回来后只在绑定的本机工作区验证未提交改动。在云端模式，可信休眠或主动离线通知立即触发接续评估；意外断线默认等待 30 秒，可配置。等待不阻塞撤权。设备上线后先核对旧调用和工作区，保留有效云端会话，用户可手动切回。全本地休眠不转云。
 
-**范围**：五项行为已确认。F01–F04 共用的[五项技术决策](../../docs/tech-stack.md)已采纳。下一步拆分生产任务、检查覆盖，不初始化空工程，不改变 [F01](../001-issue-to-result/plan.md)、[F02](../002-provider-subscription/plan.md)、[F03](../003-task-control-recovery/plan.md) 已有实验的证据等级。
+**范围**：五项行为已确认。F01–F04 共用的[五项技术决策](../../docs/tech-stack.md)已采纳。按故事增量实现，不初始化空工程，不改变 [F01](../001-issue-to-result/plan.md)、[F02](../002-provider-subscription/plan.md)、[F03](../003-task-control-recovery/plan.md) 已有实验的证据等级。
 
 ## Technical Context
 
-| 维度 | 推荐基线与约束 |
+| 维度 | 已采纳基线与待验证条件 |
 |---|---|
 | 语言与项目类型 | [ADR 001 已采纳](../../docs/adr/001-backend-runtime.md)：Engine 与 Runner 共用一个 Go 模块，基线为 Go 1.27.x。Windows 个人电脑和 Linux 自有云主机为首个目标组合。两种部署共用领域逻辑。 |
 | 主要依赖 | Go 标准库进程、TLS、HTTP、SQL 与测试；候选 `modernc.org/sqlite`、`github.com/coder/websocket`。[ADR 004](../../docs/adr/004-agent-integration.md) 选用 Codex app-server 和 Claude Code 双向 stream-json，设备内受限工具桥优先验证 MCP stdio。Git 和原版客户端由用户在获准设备单独安装。 |
@@ -64,7 +64,7 @@
 2. 对照单条 4 MiB 消息与多条独立的 64 KiB 消息。仅在确实观测到写入未完成时，检查分开连接后能否先完成停止往返，再恢复正文读取。
 3. 按 [Runner 契约](contracts/runner.md)检查连接换代、正文许可与原操作的关系。SC-005 至 SC-007 仍需在实际传输与执行端验证受限读取、原操作和撤权顺序。
 
-### 生产代码（待评审，尚未创建）
+### 生产代码（按 ADR 规划，尚未创建）
 
 ```text
 cmd/sovra/                 # 统一入口，选择 local / engine / runner / ctl
@@ -82,3 +82,11 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 ```
 
 单元测试与 Go 包同目录。领域逻辑与外部适配器分离，防止客户端或连接状态决定授权。只在实际交付故事时创建所需目录，不建空项目骨架，不引用实验包。客户端声明检查归属 [F02](../002-provider-subscription/plan.md#project-structure)，直接入口的身份与回执试验归属 [F03](../003-task-control-recovery/plan.md#project-structure)，均不能代替云端许可或跨机实测。
+
+### F04 接续顺序与验收归属 · 2026-12-13 复核
+
+1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。
+2. **US-019**：`internal/runner/` 将工具路由到原设备，沿用 F01 工作区身份和 F03 写前复核。`internal/protocol/` 独立传输正文，`internal/store/` 管理云端证据期限。`internal/control/` 复用 F03 的人工入口，增加配对、位置选择、断线等待、手动切回和证据管理。设备认证不是人工或费用授权。
+3. **US-020**：`internal/engine/` 先同步控制再按原操作核对，`internal/source/github/` 仅扩展单独获准的 PR 查询与发布核对，不复制 F01 的交付队列。`tests/contract/` 复用 12 组时序并比较本地与远程语义；包内 `*_test.go` 检查消息和状态，`tests/integration/` 注入断线及背压，另验 Windows / Linux、双机真实工作区、清理和 PR。真实双向认证及无害出口撤权验证先于跨机写入，AC-02 至 AC-05 各按[验证指南](quickstart.md)取证。
+
+**衔接**：F01 持有单模块、权威库与本机操作基础，F02、F03、F04 分别追加自己的迁移和适配文件，不并行修改同一入口或迁移号。协议、存储和进程测试可先用本机替身；双机生产组合复用同一授权、尝试和预算，不能用独立测试夹具绕开任一项。候选库、消息大小及期限快照按契约做验证，不把候选实现变成新的产品承诺。
