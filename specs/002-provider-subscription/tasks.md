@@ -70,7 +70,7 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 
 角色与工作键贯穿接单和执行；绑定不等于发送许可。
 
-- [ ] T024 在 `internal/provider/select.go`、`internal/store/binding.go` 按任务、角色、外部、原生顺序绑定并沿用原工作键；验：`internal/provider/select_test.go` 核 Router 默认优先 Codex、显式不可用不降级、转单重启不重新继承、池扩容不得扩大许可。〔US-002、US-016；FR-001、FR-004；SC-002、SC-003；EX-08、EX-09；依赖：T023、F01:T020；隔离〕
+- [X] T024 在 `internal/provider/select.go`、`internal/store/binding.go` 按任务、角色、外部、原生顺序绑定并沿用原工作键；验：`internal/provider/select_test.go` 核 Router 默认优先 Codex、显式不可用不降级、转单重启不重新继承、池扩容不得扩大许可。〔US-002、US-016；FR-001、FR-004；SC-002、SC-003；EX-08、EX-09；依赖：T023、F01:T020；隔离〕
   - 按 [data-model.md](data-model.md)：`Binding.work_id`、`Binding.role`、`Binding.revision`、`Binding.profile_id`、`Binding.routes`、`Binding.layer`、`Binding.runner_id`、`Binding.state`。
 
 ### 生产 3 · US1 / US-002 知道两角色实际发给谁

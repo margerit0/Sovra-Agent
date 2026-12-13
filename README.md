@@ -4,7 +4,7 @@
 
 **当前进度：F01:T016–T028 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护和 GitHub 本机假服务收发。真实验收尚未开始。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
 
-F02:T023 已通过两端[只读配置检查的隔离验证](specs/002-provider-subscription/quickstart.md#go-只读配置检查)。`go test -count=1 -v ./internal/provider` 可复现预期与观测分离、未知来源、同名异设备和脱敏诊断。该层只校验受信设备提供的元数据，始终标为未调用；具体配置读取、真实身份查询和模型会话仍待后续任务接入。
+F02:T023–T024 已通过两端[只读配置检查](specs/002-provider-subscription/quickstart.md#go-只读配置检查)和[初始绑定的隔离验证](specs/002-provider-subscription/quickstart.md#go-初始配置绑定)。任务指定、角色指定、外部继承和原生引用按顺序选择；指定不可用时保留并暂停。绑定真实保存到同一账本，事件转工单、重投和重启沿用原工作键与路径范围。`go test -count=1 -v -run 'TestSelect|TestBinding' ./internal/provider ./internal/store ./tests/integration` 可复现。选择与观测均不授予发送许可；具体配置采集、真实身份查询和模型会话仍待后续任务接入。
 
 `go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。这条重启用例的来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。
 
@@ -16,7 +16,7 @@ F02:T023 已通过两端[只读配置检查的隔离验证](specs/002-provider-s
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · [F02:T024](specs/002-provider-subscription/tasks.md#go-生产任务) 固定任务/角色选择；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
+| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · [F02:T025](specs/002-provider-subscription/tasks.md#go-生产任务) 接入获准配置的设备观测；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -41,7 +41,7 @@ F02:T023 已通过两端[只读配置检查的隔离验证](specs/002-provider-s
 │   ├── domain/                         # 来源事件、业务键与确定性准入
 │   ├── engine/                         # 评估、派工、Router 主会话与回复编排
 │   ├── protocol/                       # 全本地操作、执行尝试和登记回执
-│   ├── provider/                       # 被动配置观测校验和脱敏诊断，尚不调用客户端
+│   ├── provider/                       # 被动观测、角色初始选择和固定配置复核，尚不调用客户端
 │   ├── runner/                         # 本机原调用登记、隔离 Git 修改、验证与补丁
 │   ├── store/                          # 受保护的本机 SQLite 账本、快照和恢复保护
 │   └── source/github/                  # Issue 与评论只读补收、身份核对和授权投递

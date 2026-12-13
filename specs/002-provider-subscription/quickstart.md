@@ -120,8 +120,60 @@ python -B -X utf8 -m unittest discover -s spikes/client_protocol
 
 **范围**：这是对受信设备已归一化数据的生产校验和脱敏投影，不是扫描本机客户端、CC Switch 或 Magpie 配置的实现，也不以证据引用存在代替实际出口验证。账户等代号必须先由设备接入端脱敏；该函数不接收或自动清理原始客户端日志。不新增数据库迁移、绑定、费用许可或 CLI；后续分别按 T024、T025、T030、T038 实施。T040、T017–T020 的真实准入和用量证据尚未运行，完整 US-002、SC-002、EX-08 仍未验收。
 
+## Go 初始配置绑定
+
+**T024 · 2026-12-13，Windows amd64 与 WSL2 Ubuntu 24.04 linux/amd64 隔离验证通过。** 先写 `internal/provider/select_test.go`，首次执行因缺少 SelectionInput、Binding 和 Select 而失败，再实现选择与真实账本持久化。迁移由 008 增至 009，不新增模块依赖，不启动客户端或读取私人配置。
+
+`internal/provider/select.go` 负责单角色初始选择及原配置复核，`internal/store/binding.go` 负责沿原 Trigger/Ticket 关系原子提交固定快照与核对历史。没有创建第二套账本、配置服务或模拟默认接入端。用量仍为 `not_called`；`bound` 只说明本次元数据完整。
+
+在新的 PowerShell 会话中先按 [F01 工具链说明](../001-issue-to-result/quickstart.md#go-隔离验证)加载已核对的 Go 1.27.5 和 clang，再设置本次进程的项目外缓存与临时目录。Windows 本轮复用 `D:\sovra-t028-d397dda8f9c14eea8d3b321134c85bf0\cache`，构建及测试临时文件置于新建的 `D:\sovra-t024-4b8fb57b10694c55984998e2eab8503a0`。未改动全局工具链，未删除用户文件或全局缓存。复现时使用自己的项目外临时目录。
+
+```powershell
+go test -count=1 -v -run 'TestSelect|TestBinding|TestGitHubLegacy' ./internal/provider ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 -p 3 ./...
+python -B -X utf8 tools/check_sdd.py
+python -B -X utf8 -m unittest discover -s tools
+python -B -X utf8 -m unittest discover -s spikes/issue_to_result
+python -B -X utf8 -m unittest discover -s spikes/provider_subscription
+python -B -X utf8 -m unittest discover -s spikes/task_control_recovery
+python -B -X utf8 -m unittest discover -s spikes/client_protocol
+python -B -X utf8 -m unittest discover -s spikes/sqlite_stop
+```
+
+WSL 在仓库根启动真正的 Linux 工具链，账本由测试创建在 Linux 本地临时目录，模块通过已有缓存读取，保留模块校验：
+
+```powershell
+wsl -d Ubuntu-24.04 --exec bash -c 'set -e
+export PATH=$HOME/.cache/sovra-f01-sdk-1275/go/bin:/usr/bin:/bin
+export GOTOOLCHAIN=local GOPROXY=file:///mnt/c/Users/ml/go/pkg/mod/cache/download
+go version
+go test -count=1 -v -run "TestSelect|TestBinding|TestGitHubLegacy" ./internal/provider ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...'
+```
+
+| 检查 | 预期与本轮实际 |
+|---|---|
+| 优先级与角色隔离 | 任务 C、角色 B、外部 A、原生引用逐层选择；上一层非 nil 时即使不可用也不下探。Router 无偏好用 Codex，Worker 明确客户端，四种角色组合不串用。缺少稳定原生引用不虚构默认账户。 |
+| 未核实与不回退 | 缺观测、身份不符、证据不足、无法隔离、凭据冲突或 JSON 自报信任均保留原选择并暂停；非法对象返回固定错误。设备内引用和不合法元数据不入核对记录，预期不填补实际未知字段。 |
+| 外部 A 改 B | 接单前固定 A，外部改 B 后 Eval 内及通过 Ticket 仍取回 A；后续新工作选 B。让 Trigger/Ticket 数值不同，三次重投与重开库均保持原工作键和一次接受，未绑定的另一角色可独立首次选择。 |
+| 池范围与修订 | 固定完整服务/账户/计费 tuple，原池内子集轮换不改绑定。拆列拼接、同名修订变化、增加账户或付费备用都暂停；重启后仍使用落账时的原集合。首次未知范围不由最新设置自动填充。 |
+| 并发、原子性与历史 | 24 路同时用 A/B 首次选择，只有一份有效快照；后到者复核胜出的原选择。相邻相同核对不增记，`paused → bound → paused` 有历史。核对记录写失败或上下文已取消时，不留下半份绑定。 |
+| 进程恢复 | 子进程分别在核对行写入后、事务提交前以 51 退出，以及提交后以 52 退出。前者完整回滚，后者重开沿用 A，外部 B 不能覆盖；两者接单后均只有原工作的一张 Ticket/Mandate。非零子进程退出是故障注入，外层测试通过。 |
+| 迁移与旧快照 | 008 事件和 origin 原样升级到 009，迁移冲突完整回滚。007 的 GitHub 旧队列夹具同步还原旧表结构，仍证明旧 pending 不是明确未发。含绑定的 SQLite 快照可读历史；恢复后首次及重复绑定均返回 `ErrRestoring`，重开也不解除。 |
+| 工单授权 | 已永久停止的工单复核返回 `paused/work_denied`，没有新增 Ticket、Mandate 或 Assignment，不改变原授权。配置核对不创建 Outbox 或发送请求。 |
+
+**验证记录**：两端均通过专项、`go vet ./...`、全量普通及 race 测试。共 **88 个 Go 顶层测试**，其中 provider 16 个、集成 36 个；本轮新增 17 个（provider 7、store 6、集成 4）。Windows race 使用 `-p 3`，WSL 使用默认并行度。Windows 实际重跑并通过 **124 项 Python 回归**（8 + 13 + 31 + 66 + 4 + 2），不是沿用历史数字。SDD、F02 前置、gofmt 与差异检查通过，规格质量清单仍为 16/16。
+
+**保留风险**：F01 的 [WSL SQLite 初始化竞态观察](../001-issue-to-result/quickstart.md#go-github-隔离验证)本轮未复现，根因仍未确认。没有关闭 race 或删除历史记录。恢复库仍缺完整费用、清理区间事实，没有提升为活动 Engine 的入口。
+
+**未覆盖项**：输入是无账号的显式配置和受信观测样例，不能证明用户设备的认证、隔离或真实出口有效。这里只读历史及核对元数据，没有模型发送路径；不是对两种真实客户端的零越权外发验收。换机保持原键和原设备绑定并暂停，跨设备身份证明及会话接续仍待后续任务；实际配置采集 T025、费用许可 T030、发送 T033–T034、手动改选 T035、管理入口 T038、联装 T039 和全部真实门槛未完成。本轮只勾选 T024，不构成完整 US-002/US-016、SC-002/SC-003、EX-08/EX-09 或 MVP 验收。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T024–T039：从三层选择到并发预算、受控进程和恢复，尚未实施；预检检查实际出口零调用。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T025–T039：从设备配置观测到并发预算、受控进程和恢复，尚未实施；预检检查实际出口零调用。下一入口优先 T025。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

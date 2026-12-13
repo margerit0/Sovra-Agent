@@ -52,6 +52,19 @@
 - `status: observed` 只表示这份输入的观测完整、身份匹配且路径未超出预期，`unverified` 表示存在缺口；两者的 `usage` 都是 `not_called`。没有观测则 `observed: null`。缺证、认证冲突、未知路径或隔离依据不足时不保留肯定的 `constrained` 声明。该字段也不是发送权、实际出口验证或后续持续有效的证明。
 - 不合法或错对象的输入返回不含原值的固定错误，不返回半份结果。有效结果复制路径切片及可空标志，之后修改输入或显示结果不会改写另一方。包内无文件发现、进程、网络或写配置入口。
 
+### T024 的 Go 初始绑定边界
+
+`provider.Select` 是受信 Engine 使用的纯选择函数；`store.Bind(ctx, WorkRef, SelectionInput, observation)` 是真实的并发落账入口。它在现有短写事务内查询原工作及绑定，不接收模型自报的已有绑定。`store.Work` 只解析稳定工作键，`store.Binding` 只读最后一次核对事实，二者不提供发送能力。
+
+- `SelectionInput` 指定设备和单个角色。首次客户端须先确定，Router 留空时取 Codex，Worker 明确提供。`Task`、`RoleDefault`、`External`、`Native` 是预期 Profile 的可空引用，严格取第一个非 nil 项。nil 必须表示确知未指定，不能把解析失败或观测缺失改为 nil。原生也须提供稳定引用；全部缺少或指定对象结构无效时返回固定错误，不虚构登录或回落到后面的可用配置。
+- 已知 ID/修订但观测缺失时，照常保存选中项及 `paused`。不受信、错设备/客户端/ID/修订、非法观测产生固定诊断，不保存或回显原始输入。结果保留预期与实际的区别，`Trusted` 不能由 JSON 自报，设备内引用不入账。
+- 工作键由账本 origin 和原 Trigger ID 确定；通过 Ticket 查询时沿 Eval 的原关系解析。重复、并发请求和重启只复核已有快照，忽略新偏好和最新 Profile。首次选择不创建 Ticket/Mandate；初版和核对结果原子提交，相邻重复核对不追加历史。
+- 选择层为 `task`、`role`、`external`、`native`。配置修订与绑定修订分别保存。原池内完整 tuple 的子集可以通过元数据复核；新增账户、计费类别、服务或备用路径不能扩大原快照。首次未知的集合也不能由后续“同名最新配置”自动填充。缺失范围应保持暂停，后续明确改选走 T035。
+- 换设备返回 `runner_changed`，原设备及工作键保持不变，不自行匹配同名配置。原观测恢复时可以重新核对原绑定；已撤权的工单仍 `paused/work_denied`，不会重新接单。此处不实现跨机身份证明或会话恢复。
+- `bound`、`observed`、`constrained` 及 `not_called` 均不是模型发送许可。`Binding` 读取的状态属于历史事实；后续准备和每次实际交付必须按各自任务复核。普通 `Bind` 始终调用 `write`，旧快照恢复库返回 `ErrRestoring`，即使只是重投已有绑定也不能绕过。
+
+生产表和恢复验证见[数据模型](../data-model.md#t024-的-go-持久化映射)及[Go 初始配置绑定](../quickstart.md#go-初始配置绑定)。T025 配置采集、T030 费用许可、T033–T034 最终发送、T035 手动改选及 T038 管理身份不由本接口代替。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。
