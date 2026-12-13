@@ -33,6 +33,8 @@ type Store struct {
 	lock           *os.File
 	lifecycle      sync.RWMutex
 	closed         bool
+	outlets        sync.RWMutex
+	fences         sync.Map // ticket_id -> *sync.Mutex
 }
 
 func Open(ctx context.Context, loc Location) (*Store, error) {
@@ -63,6 +65,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 		if err := migrate(tx); err != nil {
 			return err
 		}
+		if err := interruptWorkers(tx); err != nil {
+			return err
+		}
 		return invalidateRunning(tx, "engine_restarted")
 	}); err != nil {
 		return nil, fmt.Errorf("迁移账本: %w", err)
@@ -75,6 +80,8 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 }
 
 func (s *Store) Close() error {
+	s.outlets.Lock()
+	defer s.outlets.Unlock()
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
 	if s.closed {

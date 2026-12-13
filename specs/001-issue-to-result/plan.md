@@ -53,7 +53,9 @@
 
 `internal/domain/gate.go` 按本规格的显式准入表分流，既不直接接单也不调用 Router。`gate_test.go` 验证身份、范围、强度、原归属和重放，包括正文不能改变决定。
 
-`internal/engine/eval.go` 在事务外调用只给建议的 Router；`internal/store/policy.go`、`accept.go`、`migrations/002_eval.sql` 保存版本、原输入引用、主会话位置与评估尝试。切版或重启让旧尝试失效，原事件回到待评估。提交前从账本重读当前规则、原范围及归属；`tests/integration/accept_test.go` 用进程中断和独立查询验证决定、授权、工单、确认意图全有或全无。下一步 T021 从 `queued` 工单和原 Mandate 开始重新核权，T023 以 `confirmation_intents.trigger_id` 为请求键接续主会话和外发队列。
+`internal/engine/eval.go` 在事务外调用只给建议的 Router；`internal/store/policy.go`、`accept.go`、`migrations/002_eval.sql` 保存版本、原输入引用、主会话位置与评估尝试。切版或重启让旧尝试失效，原事件回到待评估。提交前从账本重读当前规则、原范围及归属；`tests/integration/accept_test.go` 用进程中断和独立查询验证决定、授权、工单、确认意图全有或全无。T021 从 `queued` 工单和原 Mandate 开始重新核权，T023 以 `confirmation_intents.trigger_id` 为请求键接续主会话和外发队列。
+
+`internal/engine/worker.go`、`dispatch.go` 用 `internal/protocol/local.go` 的执行尝试与原操作串接本机 `internal/runner/receipt.go`。`internal/store/worker.go`、`migrations/003_worker.sql` 在单写者下分表保存意图和本机事实；回执不授权。最终有界交付和已核准的撤权按单串行，工具在写事务外执行。中断在途操作转未知，旧执行权失效，主动接续由 F03 负责。`tests/contract/local_test.go` 验证重投、并发、撤权和冲突保护。
 
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
