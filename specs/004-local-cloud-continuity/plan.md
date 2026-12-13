@@ -50,7 +50,7 @@
 ### Documentation
 
 - `docs/tech-stack.md`、`docs/system-architecture.md`、`docs/adr/`：共享选型、进程职责和五份可独立替换的决策记录。
-- `specs/004-local-cloud-continuity/`：[规格](spec.md)、[清单](checklists/requirements.md)、本计划、[研究](research.md)、[数据模型](data-model.md)、[Runner 契约](contracts/runner.md)、[时序样例](contracts/handoff-cases.json)及[验证指南](quickstart.md)。`tasks.md` 留给后续任务阶段。
+- `specs/004-local-cloud-continuity/`：[规格](spec.md)、[清单](checklists/requirements.md)、本计划、[研究](research.md)、[数据模型](data-model.md)、[Runner 契约](contracts/runner.md)、[时序样例](contracts/handoff-cases.json)及[验证指南](quickstart.md)。[生产任务](tasks.md)按三条旅程区分隔离验证与真实联验。
 
 ### ADR 002 单项试验
 

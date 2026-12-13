@@ -72,7 +72,7 @@ specs/002-provider-subscription/
 ├── spec.md                       # 两条 P0 故事和五项澄清
 ├── checklists/requirements.md    # 规格质量检查
 ├── plan.md                       # 当前计划与设计门槛
-├── tasks.md                      # 离线实现进度与真实联验门槛
+├── tasks.md                      # 离线记录、生产任务与真实联验门槛
 ├── research.md                   # 上游资料、决策与局限
 ├── data-model.md                 # 绑定、授权、调用与预算状态
 ├── contracts/

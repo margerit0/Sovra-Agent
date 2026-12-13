@@ -80,7 +80,7 @@ specs/003-task-control-recovery/
 ├── spec.md                       # 6 条故事、5 项澄清及 41 个场景
 ├── checklists/requirements.md    # 规格质量检查
 ├── plan.md                       # 技术计划、交付边界与追踪关系
-├── tasks.md                      # T001–T024 离线；T025–T028 真实联验；T029–T030 接口选型
+├── tasks.md                      # T001–T024 离线；T025–T028 真实联验；T029–T030 接口选型；T031 起为生产任务
 ├── research.md                   # 上游能力与设计试验
 ├── data-model.md                 # 状态、授权、调用与恢复约束
 ├── contracts/

@@ -52,3 +52,88 @@
 ## 依赖、并行与交付顺序
 
 T001 → T002 → US1 → US2 → T015 → T016。US1 的 T003 与 T004、US2 的 T008 与 T009 可分别并行；同一文件的实现串行。先交付 US1 的只读核对与模拟调用，再启用 US2 的费用模拟；两者都完成才构成最小离线旅程。T017–T020 分开记证据，未通过不解除 MVP 门槛。真实写入另依赖 F03 撤权验证。
+
+## Go 生产任务
+
+T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在不启动客户端时完成配置核对；任何真实身份查询、模型轮次和付费分别授权。
+
+全部为 P0，路径相对仓库根。`隔离` 只用临时数据、无账号替身和受控端点；`授权` 必须逐项获准，先核使用条件，再按允许范围验证，证据记入[验证指南](quickstart.md)。依赖只列直接前置，同功能省略前缀；`[P]` 表示前置齐备后可与不同文件的任务并行。每项先写所列反例，再实现并运行相关包或旅程测试。全局故事和本功能 FR、SC 见行尾，场景只覆盖本功能部分。
+
+### 生产 1 · 不发任务的配置检查
+
+先准备无账户样例与诊断视图；复用 F01 模块，不创建独立服务。
+
+- [ ] T023 [P] 在 `internal/provider/inspect.go` 建只读设备观测和脱敏视图；验：`internal/provider/inspect_test.go` 以原生、CC Switch、Magpie、转发未知及同名异设备样例，确认不执行钩子、不刷新身份、不发送任务、不写全局、不返回凭据。〔US-002；FR-002、FR-003；SC-002；EX-08；依赖：F01:T016；隔离〕
+  - 按 [data-model.md](data-model.md)：`Profile.profile_id`、`Profile.revision`、`Profile.client`、`Profile.manager`、`Profile.forwarded`、`Profile.routes`、`Observation.runner_id`、`Observation.profile_id`、`Observation.client_version`、`Observation.auth_class`、`Observation.possible_routes`、`Observation.constrained`、`Observation.evidence_ref`、`Observation.observed_at`。
+
+### 生产 2 · 从事件到工单保持原选择
+
+角色与工作键贯穿接单和执行；绑定不等于发送许可。
+
+- [ ] T024 在 `internal/provider/select.go`、`internal/store/binding.go` 按任务、角色、外部、原生顺序绑定并沿用原工作键；验：`internal/provider/select_test.go` 核 Router 默认优先 Codex、显式不可用不降级、转单重启不重新继承、池扩容不得扩大许可。〔US-002、US-016；FR-001、FR-004；SC-002、SC-003；EX-08、EX-09；依赖：T023、F01:T020；隔离〕
+  - 按 [data-model.md](data-model.md)：`Binding.work_id`、`Binding.role`、`Binding.revision`、`Binding.profile_id`、`Binding.routes`、`Binding.layer`、`Binding.runner_id`、`Binding.state`。
+
+### 生产 3 · US1 / US-002 知道两角色实际发给谁
+
+独验：原生四组合和两款管理工具分别对照；并行甲乙与后续任务不串配置，预检模型请求为零，不能凭客户端名核实订阅。
+
+- [ ] T025 [P] [US1] 在 `internal/provider/managed.go`、`internal/runner/observe.go` 分离本机获准的管理配置引用与有效上游、账户和计费组合；验：`tests/integration/selection_test.go` 分两设备、四搭配、外部 A/角色 B/任务 C 并行核对，未知不猜、不读私库或改全局。〔US-002；FR-001、FR-002、FR-003；SC-001、SC-002；AC-01、AC-02、EX-08；依赖：T024；隔离〕
+
+- [ ] T026 [P] [US1] 在 `internal/store/usage.go`、`internal/provider/reconcile.go` 按原请求追加脱敏用量与差异，分别表示业务完成、来源核实和金额结算；验：`internal/provider/reconcile_test.go` 覆盖延迟、缺失、矛盾、重复及池级证据，不重发、不误报，矛盾冻结路径。〔US-002、US-016；FR-007；SC-001、SC-005；AC-01、AC-02、EX-08、EX-09；依赖：T024；隔离〕
+  - 按 [data-model.md](data-model.md)：`UsageEvidence.source`、`UsageEvidence.evidence_id`、`UsageEvidence.request_id`、`UsageEvidence.actual_route`、`UsageEvidence.amount`、`UsageEvidence.state`、`UsageEvidence.time`、`UsageEvidence.ref`。
+
+- [ ] T027 [P] [US1] 在 `internal/provider/codex.go` 接入原版 app-server 初始化、显式线程恢复、轮次与审批事件；验：`internal/provider/codex_test.go` 用合成双向流核当前轮次改令、结束交错、送达不明与不兼容版本，拒绝错线程和实验能力依赖，不整轮重跑。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025；隔离〕
+
+- [ ] T028 [P] [US1] 在 `internal/provider/claude.go` 接入原版双向 stream-json、指定会话恢复和权限事件；验：`internal/provider/claude_test.go` 合成回显、断流、错会话、认证冲突和累计用量，回显不推进已读，不按最近会话猜测、不自动换 SDK。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025；隔离〕
+
+- [ ] T029 [US1] 在 `internal/runner/session.go`、`internal/runner/bridge.go` 每角色独立进程与会话目录，首选受限 MCP stdio 桥转交受信绑定的操作意图；验：`tests/integration/bridge_test.go` 用无账号测试进程覆盖中文空格路径、双向背压、断桥、篡改目标、Router 写入、内建工具/钩子/插件绕行，未批准操作零次。〔US-002、US-016；FR-001、FR-003、FR-004；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T027、T028、F01:T021；隔离〕
+
+### 生产 4 · US2 / US-016 切换不丢工作，撤销后不再付费
+
+独验：原绑定 A 在手动改选前不向 B 发送，交接不重启测试；三种预算状态下未授权出口接收零次，严格预算并发和重启不超放。
+
+- [ ] T030 [P] [US2] 在 `internal/provider/grant.go`、`internal/store/grant.go` 维护显式许可、收窄、撤销及预算修订；验：`internal/provider/grant_test.go` 默认付费关闭，合法两单复用同一许可，跨角色/项目/账户及拼接权限拒绝，提醒须主动选择。〔US-016；FR-004、FR-005；SC-003；EX-10；依赖：T024；隔离〕
+  - 按 [data-model.md](data-model.md)：`PaidGrant.grant_id`、`PaidGrant.profile_id`、`PaidGrant.routes`、`PaidGrant.scope`、`PaidGrant.state`、`PaidGrant.revision`、`PaidGrant.actor`、`PaidGrant.effective_at`、`BudgetPolicy.profile_id`、`BudgetPolicy.revision`、`BudgetPolicy.mode`、`BudgetPolicy.limit`、`BudgetPolicy.currency`、`BudgetPolicy.precision`、`BudgetPolicy.period`、`BudgetPolicy.timezone`、`BudgetPolicy.effective_at`、`BudgetPolicy.actor`。
+
+- [ ] T031 [US2] 在 `internal/provider/budget.go` 处理未设置、默认严格与仅提醒，核对整次上界或同范围硬限额；验：`tests/contract/budget_test.go` 读取 `specs/002-provider-subscription/contracts/budget-cases.json` 全 16 例，追加未知、已达阈值、备用未覆盖与重复提醒反例。〔US-016；FR-005；SC-003；EX-10；依赖：T030；隔离〕
+
+- [ ] T032 [US2] 在 `internal/store/charge.go` 按配置及周期原子预留，迟到结算回原窗口；验：`internal/store/charge_test.go` 余额 300 双抢 200 只过一笔，跨时区/币种/精度/周期、模式切换和重启不重复释放，实付超界保留并冻结。〔US-016；FR-005、FR-007；SC-003、SC-005；EX-10、EX-09；依赖：T026、T031；隔离〕
+  - 按 [data-model.md](data-model.md)：`Window.profile_id`、`Window.start_utc`、`Window.end_utc`、`Charge.request_id`、`Charge.window`、`Charge.upper`、`Charge.hold`、`Charge.estimate`、`Charge.actual`、`Charge.evidence_ref`。
+
+- [ ] T033 [US2] 在 `internal/engine/prepare.go`、`internal/store/dispatch.go` 区分接单前 Policy 与接单后 Mandate，查重、核路径和预留同事务，不在事务内调用模型；验：`internal/engine/prepare_test.go` 原键异文隔离，失联时保留原事件或工单，订阅失效不启用 API，准备阶段发送零次。〔US-016；FR-004、FR-005、FR-006；SC-003、SC-004；EX-09、EX-10、AC-06；依赖：T032；隔离〕
+  - 按 [data-model.md](data-model.md)：`Dispatch.request_id`、`Dispatch.work_id`、`Dispatch.role`、`Dispatch.operation_id`、`Dispatch.attempt`、`Dispatch.binding_revision`、`Dispatch.runner_id`、`Dispatch.policy_versions`、`Dispatch.fingerprint`、`Dispatch.state`、`Dispatch.result_ref`、`Dispatch.time`。
+
+- [ ] T034 [US2] 在 `internal/runner/model_exit.go`、`internal/engine/send.go` 持久化发送意图并在每次真实交接处复核内容、授权、代次、路由集合及额度；验：`tests/integration/model_exit_test.go` 对内部重试、备用、额外额度、停止和撤销插入屏障，不能排序或无法约束则禁用；崩溃未知不释放，可证未发才重新准备。〔US-016；FR-004、FR-005、FR-007；SC-003、SC-005；EX-09、EX-10；依赖：T029、T033；隔离〕
+
+- [ ] T035 [US2] 在 `internal/engine/switch.go` 冻结原出口，核在途后按修订切指定角色；验：`tests/integration/switch_test.go` 甲留 A、乙继承 B，合法池内轮换，无法隔离或切换失败则暂停，未改选角色、全局配置和旧用量不变。〔US-016；FR-003、FR-004、FR-006；SC-003、SC-004；EX-09；依赖：T034；隔离〕
+
+- [ ] T036 [US2] 在 `internal/engine/handoff.go` 生成目标限定的结构化交接，按引用重新核权；验：`internal/engine/handoff_test.go` 对照目标、指令、进展、待办和原测试 ID，不附整段历史，撤权后原文与派生摘要均不可读，缺证只阻断依赖步骤。〔US-016；FR-004、FR-006；SC-004；EX-09；依赖：T035；隔离〕
+  - 按 [data-model.md](data-model.md)：`Handoff.work_id`、`Handoff.revisions`、`Handoff.progress`、`Handoff.tools`、`Handoff.scope`、`Handoff.refs`。
+
+- [ ] T037 [US2] 在 `internal/engine/provider_recovery.go` 按原操作、输入游标和绑定复核后接续；验：`tests/integration/provider_recovery_test.go` 无可用 Router 三投恢复仅一单，Worker 不可用只答已知事实，停止不复活、旧调用只补账。〔US-016；FR-004、FR-006；SC-004；AC-06、EX-09；依赖：T036、F03:T043；隔离〕
+
+### 生产 5 · 维护者检查与两角色联装
+
+只注册维护动作，不另建 CLI、凭据存储或管理通道。
+
+- [ ] T038 在 `internal/control/provider.go` 提供只读核对、配置指定/切换、费用许可及预算管理；验：`internal/control/provider_test.go` 错主体、旧修订、同键异义、仅有工单权限都不能变更或读取敏感明细。〔US-002、US-016；FR-001、FR-002、FR-003、FR-004、FR-005、FR-007；SC-002、SC-003、SC-005；EX-08、EX-09、EX-10；依赖：T036、F03:T038；隔离〕
+
+- [ ] T039 在 `internal/runner/roles.go` 将两款适配器接入评估、派工、输入、恢复和用量核对；验：`tests/integration/roles_test.go` 以隔离进程播放双向事件，确认接收与处理分离、非预期接收方零次、单次工具不受换会话影响，未核实出口一律禁用。〔US-002、US-016；FR-001、FR-003、FR-004、FR-005、FR-006、FR-007；SC-001、SC-003、SC-004、SC-005；AC-01、AC-02、AC-06、EX-09、EX-10；依赖：T037、T038、F03:T035；隔离〕
+
+- [ ] T040 在 `specs/002-provider-subscription/quickstart.md` 逐机记录原版客户端版本及使用条件、隔离标记、真实只读身份和出口可控性；验：先无账号再经许可检查，模型零调用、配置无改写，无法核实则阻断对应设备/角色。只放行已核准的设备和角色，本地验证不等云端；此项不核销 T017。〔US-002、US-016；FR-001、FR-002、FR-003、FR-004、FR-005；SC-001、SC-002、SC-003；AC-01、AC-02、EX-08、EX-09；依赖：T039、F03:T026；授权〕
+
+### 原联验的依赖与取证（不另建任务）
+
+按 `specs/002-provider-subscription/quickstart.md` 留脱敏证据；先按 T040 逐机放行，T017 为联合验收汇总，不能倒作本地开发或 F03 改令的前置。
+
+- **T017** 同一批运行按本机、云端各四组核对共 16 份角色记录，缺一保持未通过。〔US-002；FR-001、FR-002、FR-003、FR-007；SC-001；AC-01、AC-02；依赖：F01:T013、F04:T022；授权〕
+
+- **T018** 两工具分别对照实际出口和全局不变，转发订阅单列，证据冲突冻结。〔US-002；FR-001、FR-002、FR-003、FR-007；SC-002、SC-005；EX-08；依赖：T040；授权〕
+
+- **T019** 复用双机断线记录，核外部 A/B、改选与调用总数，认证恢复后只形成一个有效决定。〔US-016；FR-004、FR-005、FR-006、FR-007；SC-003、SC-004、SC-005；AC-06、EX-09；依赖：F03:T025、F04:T023；授权〕
+
+- **T020** 另批费用和上限后核对实际账单与撤销顺序；不足则保留未通过，不故意耗尽额度。〔US-016；FR-005、FR-007；SC-003、SC-005；EX-10；依赖：T040；授权〕
+
+### 执行顺序与并行
+
+T023 → T024 → US1 的设备与会话路径、US2 的费用许可路径 → T034 最终出口 → T035–T039 集成。T025 与 T026、T027 与 T028 可分别并行；T030–T031 可与 T025–T029 并行。先交付无调用核对，真实身份及用量分开验。

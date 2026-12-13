@@ -8,11 +8,11 @@
 
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/004-local-cloud-continuity').Path
-python -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --json
+python -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 python -B -X utf8 tools/check_sdd.py
 ```
 
-预期：当前目录为 F04，可发现研究、数据模型、契约与本指南；全局 4 份规格，追踪结果 `OK`。下面只验证样例结构、重复输入与已写预期，不执行真实调度：
+预期：当前目录为 F04，可发现研究、数据模型、契约、任务与本指南；全局 4 份规格，追踪结果 `OK`。下面只验证样例结构、重复输入与已写预期，不执行真实调度：
 
 ```powershell
 @'
@@ -146,3 +146,9 @@ pwsh -NoProfile -File spikes/runner_transport/test_backpressure.ps1
 证据记录至少区分：设备代号、角色、连接代次、首次失联时间、原因、期限、工单、尝试和推进代次、原操作、当前指令、工作区版本、控制与实际接收顺序、结果及缺口。仅保留脱敏引用，不提交个人账号、原始日志或会话目录。
 
 **当前记录 · 2026-12-12**：规格检查、样例静态检查、单机 SQLite 顺序、回滚、锁竞争和进程中断试验、WebSocket 本机回环试验已运行。Go 驱动、双机部署、真实网络、官方客户端、第三方管理器、订阅用量和实际写入均未据此验收。
+
+## Go 生产验证入口（计划，尚未运行）
+
+[生产任务](tasks.md#go-生产任务) T001–T020：先在本机用临时信任、独立收件端和受控回环连接验证消息及故障顺序。T021–T024 分别记录真实平台、双机角色、重连清理和 PR，PR 另行授权。
+
+有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

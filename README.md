@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：五项技术决策已采纳，F01–F03 可离线演练，F04 已完成需求澄清和技术规划。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
+**当前进度：五项技术决策已采纳，F01–F04 已拆分生产任务，尚未初始化 Go 工程。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
 
 F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。已检查本机两款客户端的接口声明，尚未接入真实模型会话、GitHub、CC Switch 或 Magpie，不是可部署的 Agent。
 
@@ -10,6 +10,7 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 
 | 你想了解什么 | 入口 |
 |---|---|
+| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · [F01:T016 首条生产路径](specs/001-issue-to-result/tasks.md#go-生产任务) |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -18,7 +19,7 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 | 如何复现、哪些证据还缺 | [离线演练与限制](specs/001-issue-to-result/quickstart.md) |
 | 如何核对 CC Switch 或 Magpie 管理的订阅和供应商 | [F02 规格](specs/002-provider-subscription/spec.md) · [计划](specs/002-provider-subscription/plan.md) · [调研](specs/002-provider-subscription/research.md) · [任务](specs/002-provider-subscription/tasks.md) · [验证指南](specs/002-provider-subscription/quickstart.md) |
 | 如何暂停、改令、停止整单或在重启后接续 | [F03 规格](specs/003-task-control-recovery/spec.md) · [计划](specs/003-task-control-recovery/plan.md) · [调研](specs/003-task-control-recovery/research.md) · [任务](specs/003-task-control-recovery/tasks.md) · [验证指南](specs/003-task-control-recovery/quickstart.md) |
-| 合盖后哪些工作能继续、怎样保住本机未提交的改动 | [F04 规格](specs/004-local-cloud-continuity/spec.md) · [计划](specs/004-local-cloud-continuity/plan.md) · [研究](specs/004-local-cloud-continuity/research.md) · [验证指南](specs/004-local-cloud-continuity/quickstart.md) |
+| 合盖后哪些工作能继续、怎样保住本机未提交的改动 | [F04 规格](specs/004-local-cloud-continuity/spec.md) · [计划](specs/004-local-cloud-continuity/plan.md) · [研究](specs/004-local-cloud-continuity/research.md) · [任务](specs/004-local-cloud-continuity/tasks.md) · [验证指南](specs/004-local-cloud-continuity/quickstart.md) |
 
 ## 项目结构
 
@@ -31,6 +32,7 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 ├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围
+│   ├── mvp-delivery.md                 # 生产任务依赖、首批入口和验收归属
 │   ├── tech-stack.md                   # MVP 选型状态和改选条件
 │   ├── system-architecture.md          # 两种部署与执行边界
 │   └── adr/                            # 五项技术决策的理由与替代方案
@@ -43,7 +45,7 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 │   ├── 002-provider-subscription/      # F02：选择并核对订阅与供应商
 │   │   ├── spec.md                     # 客户端、实际服务方与计费边界
 │   │   ├── plan.md                     # 接入边界与验收路径
-│   │   ├── tasks.md                    # 离线任务与另行授权的真实联验
+│   │   ├── tasks.md                    # 实验记录、生产任务与真实联验
 │   │   ├── research.md                 # 客户端、管理工具与限额调研
 │   │   ├── data-model.md               # 绑定、授权、调用与预算状态
 │   │   ├── contracts/                  # 操作契约与预算样例
@@ -52,7 +54,7 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 │   ├── 003-task-control-recovery/      # F03：干预和恢复正在执行的工作
 │   │   ├── spec.md                     # 并发、改令、叫停、重启与规则变化
 │   │   ├── plan.md                     # 设计与验收路径
-│   │   ├── tasks.md                    # 六条故事的离线任务与真实联验
+│   │   ├── tasks.md                    # 六条故事的实验、生产任务与真实联验
 │   │   ├── research.md                 # 客户端、退出证据及恢复试验
 │   │   ├── data-model.md               # 工单状态、执行权与在途事实
 │   │   ├── contracts/                  # 控制契约与合成事件序列
@@ -60,7 +62,8 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 │   │   └── checklists/requirements.md  # 规格质量检查，非实测结果
 │   └── 004-local-cloud-continuity/     # F04：离开本机仍可继续工作
 │       ├── spec.md                     # 双部署、会话接续、工作区与重连
-│       ├── plan.md                     # 生产实现提案、目录与验收路径
+│       ├── plan.md                     # 生产归属、目录与验收路径
+│       ├── tasks.md                    # 接续、工作区、重连及真实联验
 │       ├── research.md                 # 官方依据、风险和条件提交试验
 │       ├── data-model.md               # 连接、失联、尝试和原操作
 │       ├── contracts/                  # Runner 契约与接续时序样例
@@ -80,7 +83,7 @@ F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取�
 └── .agents/skills/                     # 仓库内的 Spec Kit 技能
 ```
 
-[生产目录提案](specs/004-local-cloud-continuity/plan.md#project-structure)尚未创建。`spikes/` 中是彼此独立的实验，不是待拼装的生产模块。各实验的归属见对应计划的 `Project Structure`。
+[生产目录规划](specs/004-local-cloud-continuity/plan.md#project-structure)尚未创建。`spikes/` 中是彼此独立的实验，不是待拼装的生产模块。各实验的归属见对应计划的 `Project Structure`。
 
 ## 本地验证
 
@@ -100,7 +103,7 @@ python -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 
 ## SDD 工作流
 
-项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 用于仓库工具和离线实验，生产后端采用 [Go](docs/adr/001-backend-runtime.md)。下一步拆分 F01–F04 生产任务、检查覆盖，再按最小用户旅程落地。
+项目内已初始化 Spec Kit 1.5.0，使用 Codex 集成和 Python 脚本。`.specify/` 与 `.agents/skills/` 的上游脚手架保留 [Spec Kit 许可](.specify/LICENSE)。Python 用于仓库工具和离线实验，生产后端采用 [Go](docs/adr/001-backend-runtime.md)。下一步只从 F01 的受控 Issue 开始，先验证[补丁取回与进程重启](specs/001-issue-to-result/quickstart.md#go-首条旅程计划尚未运行)。
 
 先在故事地图确定用户结果和优先级，再为对应 Feature 编写规格、澄清、计划、任务、一致性检查与验收。`F01` 对应 `specs/001-issue-to-result/`，全局故事编号跨功能保持不变。新检出时可明确选择工作目录，避免依赖未入库的本机指针：
 
@@ -124,11 +127,11 @@ Windows 可另用 PowerShell 7.2+ 运行 [ADR 005 直接控制入口试验](spec
 pwsh -NoProfile -File spikes/task_control_recovery/test_local_pipe.ps1
 ```
 
-F04 已有计划，尚未生成生产任务清单。以下命令检查规划产物并复现 [ADR 002](docs/adr/002-storage.md) 的 SQLite 锁竞争与进程中断试验。[验证指南](specs/004-local-cloud-continuity/quickstart.md)另有 12 组时序样例的静态校验和 SQLite 顺序试验，不用真实账号。
+F04 已有[生产任务清单](specs/004-local-cloud-continuity/tasks.md)，未执行双机验收。以下命令检查规划产物并复现 [ADR 002](docs/adr/002-storage.md) 的 SQLite 锁竞争与进程中断试验。[验证指南](specs/004-local-cloud-continuity/quickstart.md)另有 12 组时序样例的静态校验和 SQLite 顺序试验，不用真实账号。
 
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/004-local-cloud-continuity').Path
-python .specify/scripts/python/check_prerequisites.py --require-spec --json
+python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
 python -B -X utf8 spikes/sqlite_stop/test_stop.py -v
 ```
 

@@ -110,4 +110,4 @@
 
 首个切片建议从 GitHub Issue 开始，在隔离仓库交付可取回的补丁和验证摘要，不自动推送或开 PR。若要改为默认创建 PR，须在真实联调前明确仓库、目标分支、发布授权和重复创建防护。未选择前保留只交付补丁的路径。
 
-[F01–F04 生产选型](tech-stack.md)已确定后端统一使用 Go，两种部署都采用 SQLite + WAL。跨机控制消息走 WSS，正文按需走独立 HTTPS 连接。客户端选用 Codex app-server 和 Claude Code 双向 stream-json；两端各四种订阅组合仍须分别验收。[控制入口](adr/005-frontend.md)先交付原对话和 Engine 所在主机的 CLI，不能代替 V1 面板。下一步按用户旅程拆分生产任务、检查覆盖。
+[F01–F04 生产选型](tech-stack.md)已确定后端统一使用 Go，两种部署都采用 SQLite + WAL。跨机控制消息走 WSS，正文按需走独立 HTTPS 连接。客户端选用 Codex app-server 和 Claude Code 双向 stream-json；两端各四种订阅组合仍须分别验收。[控制入口](adr/005-frontend.md)先交付原对话和 Engine 所在主机的 CLI，不能代替 V1 面板。开发次序见[生产任务与验收索引](mvp-delivery.md)。
