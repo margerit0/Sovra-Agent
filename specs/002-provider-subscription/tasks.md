@@ -63,7 +63,7 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 
 先准备无账户样例与诊断视图；复用 F01 模块，不创建独立服务。
 
-- [ ] T023 [P] 在 `internal/provider/inspect.go` 建只读设备观测和脱敏视图；验：`internal/provider/inspect_test.go` 以原生、CC Switch、Magpie、转发未知及同名异设备样例，确认不执行钩子、不刷新身份、不发送任务、不写全局、不返回凭据。〔US-002；FR-002、FR-003；SC-002；EX-08；依赖：F01:T016；隔离〕
+- [X] T023 [P] 在 `internal/provider/inspect.go` 建只读设备观测和脱敏视图；验：`internal/provider/inspect_test.go` 以原生、CC Switch、Magpie、转发未知及同名异设备样例，确认不执行钩子、不刷新身份、不发送任务、不写全局、不返回凭据。〔US-002；FR-002、FR-003；SC-002；EX-08；依赖：F01:T016；隔离〕
   - 按 [data-model.md](data-model.md)：`Profile.profile_id`、`Profile.revision`、`Profile.client`、`Profile.manager`、`Profile.forwarded`、`Profile.routes`、`Observation.runner_id`、`Observation.profile_id`、`Observation.client_version`、`Observation.auth_class`、`Observation.possible_routes`、`Observation.constrained`、`Observation.evidence_ref`、`Observation.observed_at`。
 
 ### 生产 2 · 从事件到工单保持原选择

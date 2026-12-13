@@ -2,7 +2,7 @@
 
 2026-12-13 拆分基线 · [故事与发布范围](user-story-map.md) · [五份 ADR](tech-stack.md) · [生产架构](system-architecture.md)
 
-**[F01:T016–T028 隔离验证记录](../specs/001-issue-to-result/quickstart.md#go-隔离验证) · [F01:T029](../specs/001-issue-to-result/tasks.md#go-生产任务) 仍缺 F02:T039 和 F03:T049，未联装。** 下一阶段可从 [F02:T023](../specs/002-provider-subscription/tasks.md#go-生产任务) 的只读观测或 [F03:T031](../specs/003-task-control-recovery/tasks.md#go-生产任务) 的执行代次开始。本页只说明依赖和验收归属，进度只在各功能 `tasks.md` 勾选。编号以功能为命名空间，FR、SC 同理。隔离任务包含生产实现及其测试，不是新建模拟系统；授权任务即使无费用也不能默认执行。
+**[F01:T016–T028 隔离验证记录](../specs/001-issue-to-result/quickstart.md#go-隔离验证) · [F02:T023 被动配置检查](../specs/002-provider-subscription/quickstart.md#go-只读配置检查) · [F01:T029](../specs/001-issue-to-result/tasks.md#go-生产任务) 仍缺 F02:T039 和 F03:T049，未联装。** 下一阶段可从 [F02:T024](../specs/002-provider-subscription/tasks.md#go-生产任务) 的任务/角色初始绑定或 [F03:T031](../specs/003-task-control-recovery/tasks.md#go-生产任务) 的执行代次开始。本页只说明依赖和验收归属，进度只在各功能 `tasks.md` 勾选。编号以功能为命名空间，FR、SC 同理。隔离任务包含生产实现及其测试，不是新建模拟系统；授权任务即使无费用也不能默认执行。
 
 | 清单 | 既有实验、规划及接口检查（已勾选） | Go 实施与隔离验证（总数） | 真实门槛（待授权） |
 |---|---:|---|---|
