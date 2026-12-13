@@ -61,6 +61,8 @@
 
 `internal/engine/router.go` 只从获准事实渲染；`internal/store/outbox.go`、`migrations/004_router.sql` 将主轮次、原输入位置、协调结论、待答引用和回复意图一起提交。由原 `confirmation_intents` 派生唯一确认，结果另按工单、目的地、版本排重。`internal/engine/router_test.go` 覆盖并发恢复、游标缺口和受众。
 
+`internal/engine/report.go` 编排固定动作并接收结构化报告，`internal/protocol/local.go` 绑定结果摘要。`internal/store/evidence.go`、`migrations/005_evidence.sql` 匹配两端原记录，先在私有工单目录同步并重读补丁，在事务外复核工作版本，再一起提交主会话、报告、结果意图和工单阶段。`tests/integration/report_test.go` 核对失败、错版、缺证、迟到与事务中断。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

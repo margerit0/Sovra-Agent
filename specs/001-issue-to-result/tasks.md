@@ -68,7 +68,7 @@ T001–T011 为原实验，T012–T015 为原联验。以下从 T016 续编；�
 
 独验：未运行、明确失败、旧版本、无权及证据错配均不产生成功消息。
 
-- [ ] T024 [US3] 在 `internal/engine/report.go`、`internal/store/evidence.go` 匹配结构化报告、授权/尝试、指令、基准、差异和验证目标；先校验正文，再原子提交结果引用和待发回复；验：`tests/integration/report_test.go` 注入孤立/缺失正文、自由文本、迟到与失败，区分等待、可重试、终局说明和真实通过。〔US-014、US-001；FR-003、FR-004、FR-005；SC-003、SC-001；EX-02、AC-01；依赖：T022、T023；隔离〕
+- [X] T024 [US3] 在 `internal/engine/report.go`、`internal/store/evidence.go` 匹配结构化报告、授权/尝试、指令、基准、差异和验证目标；先校验正文，再原子提交结果引用和待发回复；验：`tests/integration/report_test.go` 注入孤立/缺失正文、自由文本、迟到与失败，区分等待、可重试、终局说明和真实通过。〔US-014、US-001；FR-003、FR-004、FR-005；SC-003、SC-001；EX-02、AC-01；依赖：T022、T023；隔离〕
 
 ### 生产 6 · US4 / US-015 重启找回同一结果
 

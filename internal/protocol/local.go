@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"unicode/utf8"
 
 	"sovra/internal/domain"
@@ -71,4 +72,16 @@ func (a Assignment) Allows(op Operation) bool {
 func (c Call) Fingerprint() [32]byte {
 	b, _ := json.Marshal([]any{1, c.TicketID, c.Workspace, c.Instruction, c.Operation})
 	return sha256.Sum256(b)
+}
+
+// Fact 是执行端结果的可复核摘要。指纹核对请求，Ref 独立核对返回值。
+type Fact struct {
+	Call                         Call
+	Version, Verdict, DataDigest string
+}
+
+func Digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+func (f Fact) Ref() string {
+	b, _ := json.Marshal([]any{1, f.Call.CallID, f.Version, f.Verdict, f.DataDigest})
+	return Digest(b)
 }

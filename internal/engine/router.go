@@ -42,6 +42,9 @@ func (r Router) Preview(ctx context.Context, key string, d store.Destination) (s
 		}
 		return prefix + fmt.Sprintf("将修正 `%s` 的配置并验证，交付补丁，不推送。", m.Scope), nil
 	case "delivery":
+		if _, err := r.Ledger.Patch(ctx, key, d); err != nil {
+			return "", err
+		}
 		return prefix + fmt.Sprintf("已修改 `%s`，目标检查由失败变为通过。补丁 SHA-256：%s。", m.Scope, m.Version), nil
 	case "failure":
 		return prefix + fmt.Sprintf("`%s` 的目标检查未通过，无法继续，未交付补丁。", m.Scope), nil

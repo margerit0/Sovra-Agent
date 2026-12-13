@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/json"
+
 	"io"
 	"os"
 	"path/filepath"
@@ -137,9 +137,22 @@ type Result struct {
 	Data    []byte
 }
 
-func (r Result) Ref() string {
-	b, _ := json.Marshal([]any{1, r.Call.CallID, r.Version, r.Verdict, Digest(r.Data)})
-	return Digest(b)
+func (r Result) Fact() protocol.Fact {
+	return protocol.Fact{Call: r.Call, Version: r.Version, Verdict: r.Verdict, DataDigest: Digest(r.Data)}
+}
+
+// CheckVersion 只核对版本，不重跑验证或导出内容。
+func (w *Workspace) CheckVersion(ctx context.Context, version string) error {
+	root, err := os.OpenRoot(w.dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	data, _, _, err := w.snapshot(ctx, root)
+	if err != nil || Digest(data) != version {
+		return ErrChanged
+	}
+	return nil
 }
 
 type LocalExecutor interface {
@@ -211,7 +224,7 @@ func (w *Workspace) Run(ctx context.Context, worker LocalExecutor, r protocol.Re
 		default:
 			return "", protocol.ErrDenied
 		}
-		return result.Ref(), nil
+		return result.Fact().Ref(), nil
 	})
 	if err != nil {
 		return Result{}, err

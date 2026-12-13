@@ -3,8 +3,7 @@ package runner
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
+
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"sovra/internal/protocol"
 )
 
 var ErrChanged = errors.New("工作区、基准或预期内容不匹配")
@@ -22,7 +23,7 @@ var filename = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,100}\.json$`)
 
 const maxFile = 64 << 10
 
-func Digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+func Digest(b []byte) string { return protocol.Digest(b) }
 
 // Check 由可信项目配置指定，不能由编辑建议、验证声明或自由命令指定。
 type Check struct{ Key, Want string }
