@@ -245,6 +245,9 @@ func (s *Store) DispatchLocal(ctx context.Context, r protocol.Receipt, effect fu
 
 // AwaitingAssignment 用于恢复分流，不能代替 Assign 中的写事务复核。
 func (s *Store) AwaitingAssignment(ctx context.Context, ticket int64) (bool, error) {
+	if s.snapshotID != "" {
+		return false, ErrRestoring
+	}
 	var pending bool
 	err := s.reader.QueryRowContext(ctx, `SELECT t.phase='queued' AND m.status='valid' FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=?`, ticket).Scan(&pending)
 	return pending, err

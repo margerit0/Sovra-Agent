@@ -82,7 +82,7 @@ T001–T011 为原实验，T012–T015 为原联验。以下从 T016 续编；�
 
 T026 是首个可交付的生产代码切片，不是 AC-01；后续仍只使用替身，拒绝未经授权的真实出口。
 
-- [ ] T027 [P] 在 `internal/store/backup.go` 建一致快照，默认排除详细正文；恢复先禁止派工与外发，逐项核对备份后撤权、账费、清理及外部结果；验：`tests/integration/restore_test.go` 注入旧副本、缺证、检查点与写争用，未核实不放行，记录队列、锁等待、WAL 大小和检查点进度。〔US-015；FR-006、FR-007；SC-004；EX-03；依赖：T026；隔离〕
+- [X] T027 [P] 在 `internal/store/backup.go` 建一致快照，默认排除详细正文；恢复先禁止派工与外发，逐项核对备份后撤权、账费、清理及外部结果；验：`tests/integration/restore_test.go` 注入旧副本、缺证、检查点与写争用，未核实不放行，记录队列、锁等待、WAL 大小和检查点进度。〔US-015；FR-006、FR-007；SC-004；EX-03；依赖：T026；隔离〕
 
 - [ ] T028 [P] 在 `internal/source/github/poll.go`、`internal/source/github/comment.go` 接入 Issue 与评论只读补收、授权发送与原回复查询，通知只唤醒；验：`tests/integration/github_test.go` 用本机假服务测分页、断点、权限撤回、延迟可见、目标不匹配和丢回执，空查询非未送达，不推送或开 PR。〔US-013、US-015、US-001；FR-001、FR-002、FR-005、FR-006、FR-007；SC-002、SC-004、SC-001；EX-01、EX-03、AC-01；依赖：T026；隔离〕
 

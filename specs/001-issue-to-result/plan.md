@@ -67,6 +67,8 @@
 
 `internal/engine/issue.go` 用 `IssueFlow.Prepare` 串联受控事件、原请求确认、独立 Worker 建议、修复和报告；`Flush` 只从已保存的回复核对渠道，不要求原工作区或模型可用。`tests/integration/issue_restart_test.go` 在子进程运行同一生产路径，父进程通过管道充当不去重的独立收件端，并对修复前创建的同基准临时副本独立验补丁。两个中断点都只覆盖结果已提交后的恢复，不扩展到中途任务自动接续。
 
+`internal/store/backup.go` 经独立读连接和 SQLite 在线备份接口建立一致副本，在私有临时库内核完整性、外键、角色并封存，之后才发布单文件。`migrations/007_restore.sql` 记录账本来源、快照身份和隔离核对项；`open.go` 在暴露账本前恢复身份，在共用写入口拦住业务操作，`worker.go` 和 `outbox.go` 另封住只读派工判断和预览。`restore.go` 对照同源原账本补记撤权、回执和原调用，独立记录费用与清理凭据。`tests/integration/restore_test.go` 另测 WAL 长读、写争用、旧备份和缺证，不改 T026 的普通重启语义。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

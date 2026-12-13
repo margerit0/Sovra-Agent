@@ -120,6 +120,9 @@ func (s *Store) Replies(ctx context.Context, ticket int64) ([]Reply, error) {
 	return v, rows.Err()
 }
 func (s *Store) VisibleReply(ctx context.Context, key string, d Destination) (Reply, error) {
+	if s.snapshotID != "" {
+		return Reply{}, ErrRestoring
+	}
 	r, err := scanReply(s.reader.QueryRowContext(ctx, replySQL+`WHERE o.key=? AND m.status='valid' AND t.phase NOT IN ('paused','stopped')`, key))
 	if errors.Is(err, sql.ErrNoRows) || err == nil && r.Destination != d {
 		return Reply{}, protocol.ErrDenied

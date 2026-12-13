@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"modernc.org/sqlite"
 
@@ -29,13 +31,15 @@ var ErrActive = errors.New("已有活动 Engine")
 var migrations embed.FS
 
 type Store struct {
-	writer, reader *sql.DB
-	lock           *os.File
-	lifecycle      sync.RWMutex
-	closed         bool
-	outlets        sync.RWMutex
-	sourceGate     sync.RWMutex
-	fences         sync.Map // ticket_id -> *sync.Mutex
+	writer, reader        *sql.DB
+	lock                  *os.File
+	lifecycle             sync.RWMutex
+	closed                bool
+	outlets               sync.RWMutex
+	sourceGate            sync.RWMutex
+	fences                sync.Map // ticket_id -> *sync.Mutex
+	origin, snapshotID    string   // Open 后不变；非空 snapshotID 的库永远不是活动写者
+	beginWait, busyWrites atomic.Int64
 }
 
 func Open(ctx context.Context, loc Location) (*Store, error) {
@@ -51,6 +55,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 		}
 	}()
 	path := filepath.Join(loc.Dir, ledger)
+	if err = checkLedgerDir(loc.Dir); err != nil {
+		return nil, err
+	}
 	// 先以私有权限创建主库，避免 SQLite 的默认模式被日志文件继承。
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
@@ -62,9 +69,16 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 	if s.writer, err = openPool(ctx, path, false); err != nil {
 		return nil, err
 	}
-	if err = s.write(ctx, func(tx *sql.Tx) error {
+	if err = s.transact(ctx, func(tx *sql.Tx) error {
 		if err := migrate(tx); err != nil {
 			return err
+		}
+		var role string
+		if err := tx.QueryRow("SELECT origin,role,snapshot_id FROM ledger_identity WHERE singleton=1").Scan(&s.origin, &role, &s.snapshotID); err != nil {
+			return err
+		}
+		if role != "active" && role != "restored" {
+			return ErrRestoring
 		}
 		if err := interruptWorkers(tx); err != nil {
 			return err
@@ -230,13 +244,32 @@ func migrate(tx *sql.Tx) error {
 }
 
 func (s *Store) write(ctx context.Context, fn func(*sql.Tx) error) error {
+	if s.snapshotID != "" {
+		return ErrRestoring
+	}
+	return s.transact(ctx, fn)
+}
+
+// transact 只供启库、隔离核对以及经过恢复保护的 write 使用。
+func (s *Store) transact(ctx context.Context, fn func(*sql.Tx) error) error {
 	s.lifecycle.RLock()
 	defer s.lifecycle.RUnlock()
 	if s.closed {
 		return errors.New("账本已关闭")
 	}
-	tx, err := s.writer.BeginTx(ctx, nil)
+	conn, err := s.writer.Conn(ctx)
 	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	start := time.Now()
+	tx, err := conn.BeginTx(ctx, nil)
+	s.beginWait.Add(int64(time.Since(start)))
+	if err != nil {
+		var e *sqlite.Error
+		if errors.As(err, &e) && e.Code()&255 == 5 {
+			s.busyWrites.Add(1)
+		}
 		return err
 	}
 	defer tx.Rollback()
