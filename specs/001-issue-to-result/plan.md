@@ -49,6 +49,8 @@
 
 `internal/store/open.go` 用 `database/sql` 和固定版本的 `modernc.org/sqlite`；迁移按 `migrations/NNN_*.sql` 顺序嵌入，在持有独占 Engine 锁后原子升级。`location.go` 校验部署路径，`location_windows.go`、`location_linux.go` 分别实现系统权限和进程锁。`open_test.go` 在独立临时目录实测第二进程、故障回滚及历史快照。
 
+`internal/store/trigger.go` 按来源、仓库、稳定事件 ID 查重，指纹只判冲突。每个来源和仓库的接入端依次提交从 1 开始的连续补收位置，不将稀疏的平台事件 ID 当游标。`trigger_test.go` 覆盖并发重投、游标写入失败及进程中断。
+
 | 用户可见结果 | 生产代码归属与提交边界 | 独立检查 |
 |---|---|---|
 | 拒绝或只接一单 | 根 `go.mod`、`go.sum` 和 `cmd/sovra/` 随首条旅程建立。`internal/source/github/` 负责来源身份、补收及实际渠道；`internal/domain/` 定义业务键与授权，`internal/engine/` 负责 Gate、串行 Eval、Router 主记录和 Outbox。接受决定、Ticket、Mandate、确认意图同事务；**不是**实验里的接单即派工。 | 包内 `*_test.go` 验证重复、越权与 Policy 失效；`tests/integration/` 用重复输入及进程中断核对实际收件数。 |

@@ -44,6 +44,7 @@ python -B -X utf8 -m unittest discover -s spikes/issue_to_result
 - **T016**：两端 `go test -count=1 ./internal/source/github` 符合预期：完整保留可信来源、发送者、对话和单文件范围，正文冒充管理员无效，未核身份和字段缺失等反例拒收。不证明真实 GitHub 鉴权。
 - **T017**：`go test -count=1 -v ./internal/store`。两端 `modernc.org/sqlite v1.64.0` 实测内嵌 **3.54.1**，高于 [WAL-reset 修复线 3.51.3](https://sqlite.org/wal.html#the_wal_reset_bug)。一个写连接、同时两个独立只读连接均报告 `wal / synchronous=2 / foreign_keys=1 / busy_timeout=500`（毫秒）；读连接 `query_only=1`。配置不符拒绝，旧快照不挡提交，第二写者有限等待，第二 Engine 子进程被拒，失败迁移回滚。此为 Go 驱动实测，不以 Python 试验代替。
   - 使用可信父目录下新建的专用目录：Windows 固定盘、私有 ACL；Linux 本地 ext 系、XFS 或 Btrfs、目录 0700。拒绝链接、项目标记、网络路径、已知同步根和显式排除目录。非标准项目及自定义同步根须由部署者列入 `Location.ExcludedRoots`，不能自动发现任意同步软件。未实测云主机、物理断电、磁盘满、旧备份恢复。
+- **T018**：`go test -count=1 -v ./internal/store -run "TestConcurrent|TestConflict|TestCursor|TestTrigger"`。三路并发同键仅一条原记录，异 Issue 同文独立；改正文、身份、范围或对话只记录冲突摘要与原因，原事件不变。游标写失败时事件也回滚；提交后子进程不关闭账本直接退出，两次重开仍能查到位置 1 和同一待评估事实。
 
 ## Go 首条旅程（计划，尚未运行）
 
