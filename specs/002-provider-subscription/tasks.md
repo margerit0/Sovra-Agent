@@ -84,7 +84,8 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
   - 2026-12-13：[原请求与真实账本的双端隔离验证](quickstart.md#go-原请求用量核对)通过；迁移 010，证据持久去重、变体与冻结原子追加，停止与恢复库边界保持。发送和费用事实仅在测试显式合成；没有客户端、预算或实际发送入口，不核销真实验收。
   - 按 [data-model.md](data-model.md)：`UsageEvidence.source`、`UsageEvidence.evidence_id`、`UsageEvidence.request_id`、`UsageEvidence.actual_route`、`UsageEvidence.amount`、`UsageEvidence.state`、`UsageEvidence.time`、`UsageEvidence.ref`。
 
-- [ ] T027 [P] [US1] 在 `internal/provider/codex.go` 接入原版 app-server 初始化、显式线程恢复、轮次与审批事件；验：`internal/provider/codex_test.go` 用合成双向流核当前轮次改令、结束交错、送达不明与不兼容版本，拒绝错线程和实验能力依赖，不整轮重跑。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025；隔离〕
+- [X] T027 [P] [US1] 在 `internal/provider/codex.go` 接入原版 app-server 初始化、显式线程恢复、轮次与审批事件；验：`internal/provider/codex_test.go` 用合成双向流核当前轮次改令、结束交错、送达不明与不兼容版本，拒绝错线程和实验能力依赖，不整轮重跑。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025、T026；隔离〕
+  - 2026-12-13：[Codex 双向协议与真实账本的双端隔离验证](quickstart.md#go-codex-app-server-协议)通过；先写反例，复用 T026 原请求并追加迁移 011 的协议检查点。输入未知不重发，恢复缺当前轮次证据继续核对，审批不自动批准，停止、原冻结及恢复库仍阻断。支持已核对的 0.177.1 默认文本协议，不代表设备当前安装兼容或真实模型验收；本轮仅勾选 T027。
 
 - [ ] T028 [P] [US1] 在 `internal/provider/claude.go` 接入原版双向 stream-json、指定会话恢复和权限事件；验：`internal/provider/claude_test.go` 合成回显、断流、错会话、认证冲突和累计用量，回显不推进已读，不按最近会话猜测、不自动换 SDK。〔US-002；FR-001、FR-003；SC-001；AC-01、AC-02；依赖：T025；隔离〕
 

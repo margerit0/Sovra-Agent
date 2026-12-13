@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)和 T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)，均通过双端隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)和 T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)，均通过双端隔离验证；两条完整故事仍只有离线实验，不开放真实调用。**
 
 ## Technical Context
 
@@ -80,6 +80,14 @@
 **T026 的最小请求与用量归属**：`internal/provider/reconcile.go` 复用 Profile、Route 与 Binding，分别核对发送事实、业务完成、来源及金额；`internal/store/usage.go` 在同一 Store 登记原工作/角色/业务操作的唯一请求身份，按当时的设备和绑定修订追加脱敏凭据、变体及核对历史。必要表由 `internal/store/migrations/010_usage.sql` 追加；普通写入仍经 write，历史读取不解除恢复阻断。请求初态 not_called，测试替身只在测试注入，不装配真实发送源。
 
 冻结限定原工作/角色/绑定修订，与差异同事务提交；`internal/store/binding.go` 只扩展该约束，后续观测恢复不能自动解冻。`internal/provider/reconcile_test.go` 先写延迟、缺失、重复、完整 tuple、池级、不同维度及矛盾反例；`internal/store/usage_test.go` 验证身份、持久去重、原子性和 009 升级；`tests/integration/usage_test.go` 复用真实 Record/Eval/Binding，验证转单、重投、重启、停止、旧快照及零发送。已有旧版迁移夹具只同步移除新增表，不重做原任务。不提前实现客户端、费用许可、预算、prepare/send 或控制入口。
+
+**T027 的协议适配归属（本轮实施范围）**：`internal/provider/codex.go` 只适配显式注入的原版 app-server 双向消息流，不启动进程或发现客户端。支持范围固定到已核对的 `rust-v0.177.1` 默认协议；接入端必须另行核对实际安装版本，不从 initialize 的 userAgent、原线程 cliVersion 或在线文档推定设备兼容。按 initialize → initialized 顺序，首次 thread/start 与明确 threadId 的 thread/resume 分开；恢复失败和新线程创建回执丢失都不另建线程重放。
+
+原工作、角色、配置和请求复用 T024–T026。`internal/store/codex.go` 与迁移 `011_codex.sql` 在同一账本保存有界协议检查点及追加历史；新输入的原 UsageTarget、内容指纹、线程、expectedTurnId、协议请求号和 unknown 回执先经 write 落账，再交给注入流。正文与外部流处理不占事务，检查点不保存对话、命令、目录或客户端原始响应。重开后重新初始化并明确恢复原线程；仅匹配原输入 clientUserMessageId 的回执或历史能确认接收，缺少历史不能证明未送达。
+
+输入接收、轮次终态、审批和累计 token 统计各自记录，不写 Ticket、Assignment 或 Usage 的发送、业务、来源和金额结论。审批保留双向请求的原 ID、线程、轮次、item 与规范化指纹；本层仅允许显式拒绝或取消，不提供批准和扩大权限入口。中断整轮不取消原工具或整单。协议未知与差异阻断本会话的新输入，原角色的用量冻结不能由恢复解除。所有普通检查点写入仍经 write；停止只允许原事实补记，恢复库仍 ErrRestoring。
+
+`codex_test.go` 先运行反例，再以合成双向流验证初始化、明确恢复、当前轮改令、结束交错、断流、历史核对、审批、错对象、版本不兼容及默认能力限制；`internal/store/codex_test.go` 和 `tests/integration/codex_test.go` 验证原工作关联、持久未知、并发条件更新、短事务、停止、冻结和旧快照。既有旧版迁移夹具只同步还原新增表和最新版本，不重做原任务。T028、T029、费用许可与最终发送均不在本轮实施范围。
 
 ### 规划与既有实验
 

@@ -13,7 +13,7 @@ import (
 	"sovra/internal/provider"
 )
 
-const dropUsageSchema = "DROP TABLE provider_usage_freezes; DROP TABLE provider_usage_checks; DROP TABLE provider_usage_evidence; DROP TABLE provider_usage_evidence_keys; DROP TABLE provider_usage_requests;"
+const dropUsageSchema = dropCodexSchema + "DROP TABLE provider_usage_freezes; DROP TABLE provider_usage_checks; DROP TABLE provider_usage_evidence; DROP TABLE provider_usage_evidence_keys; DROP TABLE provider_usage_requests;"
 
 func usageFixture(t *testing.T) (*Store, Location, WorkRef, provider.SelectionInput, provider.Observation, provider.UsageRequest) {
 	t.Helper()
@@ -296,7 +296,7 @@ func TestUsageMigrationFrom009KeepsBindingAndOrigin(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 10 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 11 || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	got, err := s.Bind(t.Context(), ref, in, &obs)

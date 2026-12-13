@@ -63,6 +63,26 @@
 
 原请求关联不包含会话、工具桥、费用许可、预算预留或最终出口。冻结只是现有绑定入口的持久约束，不能冒充后续最终发送保护；历史查询也不授予执行权。
 
+### T027 的 Codex 协议检查点
+
+`CodexKey` 固定原 work_id、角色、绑定修订、设备、配置 ID/修订；客户端固定为 Codex。`CodexOptions.Request` 和每条输入都使用同一账本登记的原 UsageRequest，不从客户端消息创建工作、绑定或调用身份。`CodexInputReceipt.Attempt` 只是该输入的协议提交序号，不是 Assignment 或执行权代次。
+
+| 记录 | 保存的事实 | 不代表什么 |
+|---|---|---|
+| `CodexCheckpoint` | 条件更新修订、原线程、创建/恢复请求及状态、已知轮次、原输入、审批、中断和 token 快照 | 可恢复的历史不能兑现当前执行或费用许可；每条新连接重新握手并核对当前轮次 |
+| `CodexInputReceipt` | 完整 UsageTarget、threadId、expectedTurnId、实际 turnId、已核对的 itemId、原 JSON-RPC ID、协议序号及 unknown/accepted/rejected | accepted 只确认客户端接收，不表示已处理新要求、模型已发送、业务完成或用量已核实 |
+| `CodexTurn` / `CodexInterrupt` | 原轮次 ID、inProgress/completed/interrupted/failed，以及中断请求 unknown/acknowledged | 旧轮结束不能关闭新轮；中断回执不是工具退出或整单撤权 |
+| `CodexApproval` | 原 JSON-RPC ID 类型、方法、线程、轮次、itemId、规范化内容指纹及 pending/declined/cancelled | 后两者是本地否定决定的登记，不证明服务端已处理；没有自动批准、会话授权或策略修订 |
+| `CodexTokens` | 每个已知轮次最近收到的 total、last 和可空上下文窗口 | 累计值不重复相加；缺字段不填零，不产生 Usage 的发送、来源、业务或金额结论 |
+
+迁移 **011** 增加 `provider_codex_sessions` 和 `provider_codex_checks`，前者按原工作/角色/绑定修订唯一，后者按检查点修订追加并引用原 UsageRequest。配置仍由不可覆盖的 Binding 提供，不复制 Profile 或建立第二套账本。首次检查点、后续条件更新和历史在同一 write 事务提交；失败不留半份记录。所有普通写入，包括重复输入、初始化和迟到事件，仍受 ErrRestoring 保护。历史分页为 1–100 条，返回前释放快照。
+
+每类检查点记录上限为 256，超过时拒绝继续，不通过删除旧输入或更换原请求号解除限制。流消息上限 64 KiB，文本至多 32 KiB 且编码后仍受完整消息上限约束。正文、命令、私人目录、原始错误和完整客户端响应均不入检查点；正文指纹、协议解析和外部流都在写事务外。
+
+创建新线程的 pending 先落账，回执丢失时不能再建一个线程。恢复始终指定原 threadId；初始化状态不持久恢复。恢复结果缺少当前活动轮次或原轮终态时只能继续读取历史，不能使用旧 ActiveTurnID 改令。原输入只有匹配 clientUserMessageId/clientId、原内容指纹及线程/轮次的正向证据才确认接收；不同 itemId 重用同一 clientId 属于差异。缺历史和轮次结束都不确认未送达。
+
+协议差异持久阻断本检查点的新输入，不自动解除。用量冻结仍由 T026 的原工作/角色/绑定修订约束，协议恢复不能清除它。当前工作或原绑定不可用时初始化、恢复、输入与否定审批响应均被阻断；停止后的原回执可以补记事实，不能更新 Ticket、Mandate、Assignment、工具调用或用量结论。最终发送、费用许可和工具授权仍由后续任务实现。
+
 ## 每份配置的预算（FR-005、EX-10）
 
 `Window` 按 `(profile_id, start_utc, end_utc)` 唯一，边界按规则时区计算，左闭右开。`Charge` 以请求 ID 唯一关联一个窗口，保留上界依据、预留、估算、最终金额及结算证据。金额用约定精度的非负整数，保守上界向上取整；未知为 `null`，不视作 0。金额与币种、精度必须一致。

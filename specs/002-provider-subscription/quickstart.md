@@ -287,8 +287,86 @@ done'
 
 **范围**：只勾选 T026。已实现的规则、迁移、事务、去重和冻结使用真实 Store，发送及费用凭据只在测试合成；这不是用户真实订阅或账单的核实成功。冻结是现有绑定入口的持久约束，不能冒充尚未实现的最终出口保护。没有开始 T027/T028 客户端协议、T029 会话/工具桥、T030 费用许可、预算、prepare/send、改选或控制入口；完整 US-002/US-016、AC-01/AC-02、MVP 和全部真实验收仍未通过。
 
+## Go Codex app-server 协议
+
+**T027 · 2026-12-13，Windows amd64 与 WSL2 Ubuntu-24.04 linux/amd64 的生产协议适配及隔离验证通过。** 从 main 的 32f313c 继续，仅推进 T027。先写 `internal/provider/codex_test.go` 并实际运行，因 Codex、检查点及相关类型缺失而失败；存储反例也先因 LoadCodex/SaveCodex 缺失失败。追加反例实际捕获缺失 token 被填零、审批 ID 编码拆分、同一输入的两个历史 item、迟到响应改关联、未加载线程被放行、旧活动轮次被复用、接收事实提交失败后继续发送、恢复交错丢审批、旧响应绕过初始化，以及响应后的正常 thread/started 被拒绝。修正后再实际运行两端验证。
+
+`internal/provider/codex.go` 消费显式 CodexStream，不发现或启动客户端。原版 **0.177.1 默认文本协议**的公开声明固定到官方标签提交，见[调研](research.md#t027-默认协议支持范围--2026-12-13)。这是支持范围，不是本机安装版本的保证；没有运行真实客户端、查询账号、读取私人配置或执行凭据脚本。Initialize 的 userAgent 与原线程 cliVersion 不替代安装版本核对，experimentalApi 始终 false。
+
+`internal/store/codex.go` 复用原 WorkRef/Binding/UsageRequest，在迁移 **011** 的同一账本保存有界检查点与追加历史。原输入 unknown 和完整原关联先提交再交给流，正文、解析及外部 Send/Receive 不占写事务。保存失败不沿旧活动轮继续发送；冻结、停止及 ErrRestoring 仍生效。检查点不保存正文、命令、私人目录或原始客户端响应。输入接收、轮次终态、审批和 token 数不会更新 Ticket、Assignment、工具终态或 Usage 的独立维度。
+
+Windows 使用本轮重新确认的 D 盘 SDK，Go **1.27.5**、Clang **23.1.7**；没有新增依赖，modernc.org/sqlite 仍为 **v1.64.0**。两端均实测 SQLite **3.54.1**、WAL、FULL、外键、500 ms 锁等待及只读连接。下列缓存与临时目录是本机复用路径，其他机器使用各自已核准的项目外目录，SDK 不放在 TEMP 中。
+
+```powershell
+$sovraSdk = 'D:\sovra-t026-sdk-6a6f4d9393df43cd983b11f7eae79852'
+$env:PATH = "$sovraSdk\go\bin;$sovraSdk\llvm-mingw-20261202-ucrt-x86_64\bin;" + $env:PATH
+$env:GOTOOLCHAIN = 'local'
+$env:CGO_ENABLED = '1'
+$env:CC = 'clang'
+$env:GOCACHE = 'D:\sovra-t028-d397dda8f9c14eea8d3b321134c85bf0\cache'
+$env:TEMP = 'D:\sovra-t026-817f9d1b578342edaa22564c846c0605'
+$env:TMP = $env:TEMP
+$env:GOTMPDIR = $env:TEMP
+$env:GOPROXY = 'file:///C:/Users/ml/go/pkg/mod/cache/download'
+go test -count=1 -v -run '^TestCodex|^TestInspect|^TestSelect|^TestManaged|^TestObserve|^TestSelection|^TestBinding|^TestReconcile|^TestUsage|^TestSQLiteSettings|^TestGitHubLegacy|^TestRestore|^TestIssueRestart|^TestPolicyChange' ./internal/provider ./internal/runner ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 -p 3 ./...
+python -B -X utf8 tools/check_sdd.py
+$env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/002-provider-subscription').Path
+$env:SPECIFY_FEATURE_NO_PERSIST = '1'
+python -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+foreach ($sovraSuite in @('tools','spikes/issue_to_result','spikes/provider_subscription','spikes/task_control_recovery','spikes/client_protocol','spikes/sqlite_stop')) {
+    python -B -X utf8 -m unittest discover -s $sovraSuite -v
+    if ($LASTEXITCODE -ne 0) { throw '回归失败' }
+}
+```
+
+WSL 进入仓库根后在 **Bash** 中执行，使用 Linux 本地临时账本及 Linux 工具链，不用交叉编译替代实际运行。保留模块校验，从既有本地模块缓存读取。以下不依赖忽略脚本：
+
+```bash
+cd '/mnt/d/Sovra Agent'
+set -euo pipefail
+export PATH=$HOME/.cache/sovra-f01-sdk-1275/go/bin:/usr/bin:/bin
+export GOTOOLCHAIN=local
+export GOPROXY=file:///mnt/c/Users/ml/go/pkg/mod/cache/download
+export GOCACHE=/home/ml/.cache/go-build
+go test -count=1 -v -run '^TestCodex|^TestInspect|^TestSelect|^TestManaged|^TestObserve|^TestSelection|^TestBinding|^TestReconcile|^TestUsage|^TestSQLiteSettings|^TestGitHubLegacy|^TestRestore|^TestIssueRestart|^TestPolicyChange' ./internal/provider ./internal/runner ./internal/store ./tests/integration
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+python3 -B -X utf8 tools/check_sdd.py
+export SPECIFY_FEATURE_DIRECTORY='/mnt/d/Sovra Agent/specs/002-provider-subscription'
+export SPECIFY_FEATURE_NO_PERSIST=1
+python3 -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+python3 -B -X utf8 -m unittest discover -s tools -v
+python3 -B -X utf8 -m unittest discover -s spikes/issue_to_result -v
+python3 -B -X utf8 -m unittest discover -s spikes/provider_subscription -v
+python3 -B -X utf8 -m unittest discover -s spikes/task_control_recovery -v
+python3 -B -X utf8 -m unittest discover -s spikes/client_protocol -v
+python3 -B -X utf8 -m unittest discover -s spikes/sqlite_stop -v
+```
+
+| 验证边界 | 预期与实际 |
+|---|---|
+| 初始化与原线程 | initialize/initialized 顺序正确，旧响应不能绕过新连接握手。明确恢复原 threadId；失败不猜最近会话或创建替代线程。thread/started 在响应前后均保留原关联。 |
+| 当前轮改令与结束交错 | expectedTurnId 必须匹配原活动轮。完成先于改令回执时输入继续 unknown，不向下一轮重发；迟到匹配回执只确认接收，不复活旧轮。旧轮结束不关闭新轮。 |
+| 未知与历史核对 | 写成功、写失败、断流、服务端不明确错误、重启及轮次结束都不能自行确认未送达。thread/read 只核原 clientId、指纹、线程和轮次；缺项不重发，两个不同 itemId 重用原 clientId 拒绝。 |
+| 恢复所需证据 | 缺少当前轮次或原轮终态时不兑现历史 ActiveTurnID；允许继续读原历史。只有明确拒绝且原轮已结束后，调用端才能显式把同一输入提交到原线程下一轮；原业务操作和请求不变。 |
+| 审批与中断 | 整数与字符串 ID 不合并，等价字符串编码规范化；审批重投不自动批准，异义持久阻断。恢复期间可记录原审批，完成恢复前不能答复。显式拒绝/取消不授予权限；turn/interrupt 回执和 interrupted 均不证明原工具退出或停止整单。 |
+| token 与用量 | total、last 保留快照，重复不相加，缺字段不填零。输入 accepted、轮次 completed 和统计事件均未改变 Usage 的 not_called、业务 unknown、来源和金额；没有真实订阅或账单核实。 |
+| 原工作、持久化与并发 | 原事件三投、Trigger/Ticket 数值不同、外部 A→B 和重开账本保留原工作与 A。24 路重复提交同一输入仅一次写流。CAS 拒绝旧检查点，记录及历史写失败原子回滚；迁移 010→011 保留原绑定、origin 和用量。 |
+| 停止、冻结与旧快照 | 停止/冻结后迟到回执只补协议事实，初始化、恢复及重复输入仍拒绝。旧快照可读历史，普通写入连重复和事件都 ErrRestoring，重开不解除。外部写流阻塞和旧历史读者不占停止写事务。 |
+| 进程中断与零真实外发 | 测试子进程在意图提交后、合成接收前以 71 退出，以及合成接收后、回执前以 72 退出；两端重开均保留 unknown，不重发。子进程是测试二进制，非原版客户端，没有模型、真实工具或渠道外发。 |
+
+**实际验证**：Windows 与 WSL 的专项、vet、全量普通及 race 全部通过；Windows race 使用 `-p 3`。项目共 **170 个 Go 顶层测试**，本轮新增 **40**（provider 30、store 5、集成 5）；现有 provider 62、store 32、runner 9、集成 53。Windows Python 3.13.5 与 WSL Python 3.12.3 **各自通过 124 项回归**（8 + 13 + 31 + 66 + 4 + 2），不是复用旧日志。SDD、明确选择 F02 的前置、只读 requirements 16/16、gofmt 与差异检查通过，无实现前后扩展钩子配置。
+
+**失败记录与限制**：WSL 首次 Python 调用的命令包装未发现测试，以 5 退出；保留失败日志，改为 Bash 脚本中直接执行六套命令并实际补跑通过，不把 0 项算作回归。Windows `TestObserveFileGuards/symlink` 仍因权限 1314 明确跳过，WSL 同例通过；没有提升权限。历史 WSL SQLite 初始化竞态本轮未复现，根因仍未确认，没有关闭检测或删除旧记录。
+
+**范围**：本轮只完成并勾选 T027；原请求依赖明确补入 T026，没有重排或重做已完成任务。全部双向流和模型相关事实均在测试显式合成，生产没有默认真实客户端或最终发送装配。T028、T029、费用许可、预算、最终出口、改选、控制入口及联装均未开始；T040、T017–T020 和所有真实门槛仍待单独授权。WSL 不是自有云真实验收，不能据此宣布完整 US-002/US-016、AC-01/AC-02 或 MVP 完成。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T027–T039 的客户端协议、并发预算、受控进程和恢复尚未实施；T026 止于原请求事实与用量核对，不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T028–T039 的 Claude 协议、并发预算、受控进程和恢复尚未实施；T027 止于显式双向流的 Codex 协议与原账本检查点，不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

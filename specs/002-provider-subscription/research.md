@@ -72,3 +72,13 @@
 
 - [Codex app-server](https://developers.openai.com/codex/app-server/) 将面向本地或开源应用的认证与托管服务区分开。按当前轮次关联改令，不能从线程可恢复推断云端登录适用，亦不能仅凭限额变化认定某次调用使用了指定套餐。
 - [Claude Code 非交互模式](https://code.claude.com/docs/en/headless)提示 `--bare` 将来可能成为 `-p` 默认值。按实际版本同时验证订阅来源与隔离，不根据是否手写该参数推断。按[认证顺序](https://code.claude.com/docs/en/authentication)核对非交互环境，按[官方使用边界](https://code.claude.com/docs/en/legal-and-compliance)区分本人在原版客户端登录与代用户处理身份；不能以改造客户端、托管登录或替用 API 补齐证据。
+
+## T027 默认协议支持范围 · 2026-12-13
+
+仅只读取得 OpenAI 官方仓库的 `rust-v0.177.1` 标签（提交 `68bee04c62461278e97c4b88a9b04770aaa8539b`），未运行客户端或查询账号。依据为[默认 ClientRequest schema](https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/app-server-protocol/schema/json/ClientRequest.json)、[初始化类型](https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/app-server-protocol/src/protocol/v1.rs)、[轮次类型](https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/app-server-protocol/src/protocol/v2/turn.rs)、[线程类型](https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/app-server-protocol/src/protocol/v2/thread.rs)和[输入、审批类型](https://github.com/openai/codex/blob/68bee04c62461278e97c4b88a9b04770aaa8539b/codex-rs/app-server-protocol/src/protocol/v2/item.rs)。这些是公开声明的核对，不保证本机当前安装版本，亦不核销 T040。
+
+默认 schema 必需 thread/resume.threadId，turn/start.threadId/input，turn/steer.threadId/input/expectedTurnId，turn/interrupt.threadId/turnId；turn/start 与 turn/steer 均包含非实验字段 clientUserMessageId。UserMessage 的 clientId 可关联这个原输入代号，不必按正文相似度猜测送达。默认 thread/start 不包含 dynamicTools；resume 的 history/path、分页与额外实验能力不作为本轮依赖。
+
+适配器只接受明确提供且与支持基线一致的客户端版本。InitializeResponse 没有独立协议版本字段；userAgent、codexHome 和创建原线程时的 cliVersion 都不作为当前安装兼容性的证明。未知版本或缺少本轮需要的字段保持不兼容，不换 SDK、启动 codex exec 或启用 experimentalApi。使用唯一 clientUserMessageId 与原内容指纹核对正向接收证据；历史缺项、轮次结束及 token 数都不能证明输入未送达或已处理。
+
+为跨重启保留未知输入，本轮在既有 Store 追加有界检查点，不建立第二套配置、工作身份或费用账本。审批只记录关联和指纹；显式 decline/cancel 不授予工具权限，accept、会话级许可及策略修订仍由后续受控工具路径处理。本阶段不提供真实进程、MCP 桥或最终模型出口。

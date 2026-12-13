@@ -95,6 +95,29 @@
 
 这是原请求事实的接收接口，不是 prepare/send 或真实客户端协议。本轮仅在测试显式注入合成发送与费用事实，不能据此声称真实请求、订阅或账单已经验证。现有 F01 工具调用不转成模型发送记录，当前费用、尝试、最终出口仍由各自后续任务核对。
 
+### T027 的 Codex app-server 适配边界
+
+`provider.NewCodex(ctx, CodexOptions)` 接收原 UsageRequest、明确核对的客户端版本、显式 CodexStream 和同一 Store 的 CodexJournal。支持已核对的 **0.177.1 默认协议文本输入子集**，不从在线资料或 initialize.userAgent 判断安装版本；其他版本保持不兼容。没有默认流、进程启动、客户端发现、账户查询、凭据脚本、SDK 或 codex exec 回退。
+
+| 入口或事件 | 关联和结果 |
+|---|---|
+| `Initialize` | 发送 initialize 后等待对应响应，再发送无 ID 的 initialized；当前通知写入完成前不发线程请求。重开连接重新握手，旧线程响应不能绕过初始化。experimentalApi 始终 false。 |
+| `OpenThread` | 只有无历史的新工作可用空 ID 调用 thread/start；恢复明确发送原 threadId。创建 pending 先保存，未知不再创建。恢复失败不猜最近会话；thread/started 可在响应前后到达，但只保留原线程。 |
+| `DeliverInput` | 每个原业务操作已有独立 UsageRequest；正文须匹配原内容指纹。有当前轮时必需匹配 expectedTurnId，发送 turn/steer；确认无活动轮时才发 turn/start。两者都带原 request_id 作为 clientUserMessageId。 |
+| 输入响应和历史 | 写入流仍 unknown；原关联的 turn/start、turn/steer 响应或带同一 clientId、指纹和原轮次的 UserMessage 才标 accepted。轮次结束、空历史、相同正文或别的 clientId 都不确认送达。 |
+| `ReconcileInput` | 只向原线程发送 thread/read(includeTurns=true)，不发模型输入。恢复缺少当前轮次证据时允许继续查询，保持新输入阻断。匹配原输入的两个不同 itemId、错线程或错轮次拒绝并保留差异。 |
+| 明确拒绝与再次提交 | 原请求验证错误 -32600/-32602 可记录 rejected；其他服务端错误和写失败保持 unknown。只在明确拒绝且原轮已结束后，由调用端显式把同一原输入提交到原线程下一轮；不自动重发或整轮重跑。 |
+| 审批请求 | 保留原整数/字符串 ID、方法、线程、已知轮次、itemId 和内容指纹，不自动响应。恢复交错时可以记录原审批，恢复完成前不能答复。重复同义不新增，异义持久阻断。 |
+| `ReplyApproval` | 仅接受显式 decline/cancel；权限请求返回空 permissions 与 turn 范围。拒绝 accept、acceptForSession 和策略修订，不承担 T029 工具授权。否定决定的登记或响应写入都不证明工具已退出。 |
+| `Interrupt` 与轮次事件 | 明确原 threadId/turnId，回执单独记录。只有原轮次终态关闭该轮；已结束轮的迟到 started 不恢复，旧轮的 completed 不关闭当前新轮。没有 cancel_tool 或停止整单副作用。 |
+| token 统计与其他通知 | total、last 原样快照，缺字段拒绝，不累加或结算。未使用的通知不形成业务事实，也不回显原文；动态工具和凭据刷新请求不作为支持能力。 |
+
+JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化转义但不与同值整数合并。消息拒绝重复键、大小写别名、错关联、非法 ID、多份 JSON、非法状态与超限输入。错误和事件不带原文、命令、目录、邮箱、凭据或原始客户端响应。
+
+原输入和控制意图经 SaveCodex → write 提交后才交给流，外部 Send 与 Receive 分开，阻塞写者不占状态锁或写事务。收到的事实保存失败时阻断该连接后续输入，不能沿旧摘要继续。Store 对原请求、当前工作、固定配置和持久冻结重新核对；历史 bound、Trusted、not_called 或客户端可恢复均不是发送和消费许可。协议核对不更新 Usage 的独立维度。
+
+本轮只用测试注入的双向流和临时账本验这些规则。真实进程、会话目录隔离、受限 MCP 桥、模型最终出口、费用与角色联装分别归 T029、T030–T034、T039、T040 等后续任务；不据此开放真实客户端或核销 AC-01/AC-02。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。
