@@ -17,6 +17,8 @@
 
 ## Constitution Check
 
+后续按[宪法 1.2.0](../../.specify/memory/constitution.md)和[生产索引](../../docs/mvp-delivery.md#隔离开发批次)组批。改令批次串起输入、调度、后台调用和定向验证。撤权、恢复及最终出口按各自的故障点单独留证。每项保留原依赖和验收要求，批末共用[双端全量回归](../../docs/mvp-delivery.md#分层验证)。
+
 按[宪法 1.0.0](../../.specify/memory/constitution.md)做调研前及设计后复核。两轮均通过**设计门槛**，无例外。真实执行权、订阅与进程退出仍是验收条件。
 
 | 原则 | 调研前约束 | 设计后核对 |

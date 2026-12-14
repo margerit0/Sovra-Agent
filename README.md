@@ -36,7 +36,8 @@ F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T036 已完成，下一项 [F03:T031 工单执行代次](specs/003-task-control-recovery/tasks.md#go-生产任务)；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
+| 如何换窗口继续开发 | 每批开发结束后，查看“新窗口提示词”或本机 `.sovra/next-prompt.txt` 首行的[模型建议](AGENTS.md#新窗口模型推荐)，手动选好模型后复制全文。交接文件仅保留在当前工作区，见[开发交接约定](AGENTS.md#开发任务收尾与新窗口交接) |
+| 下一步从哪里开发、哪些任务要先授权 | 从[隔离开发批次](docs/mvp-delivery.md#隔离开发批次)按各功能清单找首个未完成批次。每批通常 2–4 项，逐项验证反例和相关行为，批末统一回归与交接。[真实验收](docs/mvp-delivery.md#放行与阻断)逐项授权 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -69,7 +70,7 @@ F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/
 ├── tests/integration/                  # 受控输入、真实账本与进程恢复
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围
-│   ├── mvp-delivery.md                 # 生产任务依赖、首批入口和验收归属
+│   ├── mvp-delivery.md                 # 隔离开发批次、分层验证和验收归属
 │   ├── tech-stack.md                   # MVP 选型状态和改选条件
 │   ├── system-architecture.md          # 两种部署与执行边界
 │   └── adr/                            # 五项技术决策的理由与替代方案
@@ -125,7 +126,7 @@ F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/
 
 ## 本地验证
 
-Go 隔离测试在仓库根目录执行 `go vet ./...`、`go test -count=1 ./...`，具备竞态检测环境时再执行 `go test -race -count=1 ./...`。环境和证据见 [F01 快速验证](specs/001-issue-to-result/quickstart.md#go-隔离验证)。
+隔离开发按[分层验证](docs/mvp-delivery.md#分层验证)执行。开发中在 Windows 和 WSL 运行本项定向测试，批末在两端对同一版本执行 `go vet ./...`、`go test -count=1 ./...` 和 `go test -race -count=1 ./...`。单项委托也按一批验收。环境和证据见 [F01 快速验证](specs/001-issue-to-result/quickstart.md#go-隔离验证)。
 
 以下离线实验使用 Python 3.11+ 和 Git，无需登录、模型额度或额外 Python 包。
 

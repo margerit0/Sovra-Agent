@@ -29,6 +29,8 @@ Windows，Python 3.13.5，Git 2.50.1.windows.1。13 项离线测试通过；故�
 
 ## Go 隔离验证
 
+后续本机装配按[分层验证](../../docs/mvp-delivery.md#分层验证)执行。逐项核对反例、接收次数与状态顺序，批末共用双端全量记录。以下保留各阶段复现步骤和当时的验证范围。
+
 2026-12-13，在 Windows amd64 与同机 WSL2 Ubuntu 24.04 linux/amd64 分别运行。两端均用 [官方 Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5)，安装前对照下载清单核验 SHA-256。`go.mod` 的 go 行指定最低修订，复现时用该版本执行并设置 `GOTOOLCHAIN=local`，先核版本，不把自动切换当作锁定。需将上述 Go 的 `bin` 加到当前终端 PATH；示例不改系统环境。竞态检测启用 CGO，Windows 用 LLVM-MinGW 20261202 的 clang，Linux 用 GCC 13.3。无需账户。
 
 ```powershell
