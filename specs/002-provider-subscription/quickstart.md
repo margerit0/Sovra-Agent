@@ -806,8 +806,43 @@ Windows 的 `TestObserveFileGuards/symlink` 因创建权限错误 1314 明确跳
 
 **范围**。只核验预算判定和批次内提醒去重。当前期间引用与金额证明由受信测试端提供。预留值尚未入账，未执行并发扣款、真实渠道提醒或实际模型发送。WSL 只提供 Linux 隔离验证。真实身份、订阅、费用、原版客户端隔离、完整 US-016/EX-10、联装和 MVP 均未验收。
 
+## Go 原子预留与跨期结算
+
+**F02:T032 · 2026-12-14 · US-016 / FR-005、FR-007 / SC-003、SC-005 / EX-10、EX-09**。开发基线 `3b251a0`。迁移 014 追加在 001–013 后。使用临时 Store、合成时间和无账号测试进程。保持原始 16 例不变。
+
+| 反例 | 账本断言 |
+|---|---|
+| 两个不同工作、设备和角色在屏障后各申请 200 | 余额 300 只提交一笔，重开后赢家新增 0，另一笔仍暂停。另测同键并发 12 次和实付重投。 |
+| 提交前后进程直接退出、冻结写入失败、旧库及恢复库 | 重开后窗口和占用全无或全有。超界实付、证据与冻结原子回滚。013 未明调用不归零，恢复库拒绝预留与补账。 |
+| 换日、换周、换月、夏令时、规则及计量单位变更 | 原窗口按规则时区左闭右开。重叠期间不重复发放余额，错币种、精度或溢出不作可用金额。 |
+| 关闭、提醒、严格及硬限额切换 | 旧实付计入，不能把未知金额当零。硬限额须覆盖本地已知数，外部额外计数不会因切换消失。 |
+| 停止、撤销、断线、估算或迟到账单 | 可能已发和未结算保留占用。独立未发证明仅释放一次。已发与实付齐备后结算原窗口，超界保留全额并冻结原路径。 |
+
+### 复现 T032
+
+在 Windows 和 WSL 分别使用[复现 T031](#复现-t031)的环境和完整命令。将两端回归正则开头的 `^Test(Budget|` 改为 `^Test(Charge|Budget|`，在各自 `go mod verify` 后增加以下专项和格式检查。临时目录每次独立创建，Linux 端使用本地文件系统。保留 T031 专项、跨包回归、vet、全量普通和 race、六套 Python、SDD 及前置检查。
+
+```powershell
+$sovraChargeFiles = @('internal/store/charge.go','internal/store/charge_test.go','internal/store/grant.go','internal/store/usage.go','internal/provider/reconcile.go','internal/store/grant_test.go','internal/store/binding_test.go','internal/store/usage_test.go','internal/store/codex_test.go','internal/store/claude_test.go','tests/integration/github_test.go')
+$sovraChargeFormat = @(gofmt -l @sovraChargeFiles)
+if ($LASTEXITCODE -ne 0 -or $sovraChargeFormat.Count) { throw 'gofmt 未通过' }
+Invoke-SovraBudgetCheck go @('test','-count=1','-v','-timeout=90s','-run','^TestCharge','./internal/store')
+```
+
+```bash
+charge_format=$(gofmt -l internal/store/{charge,grant,usage}.go internal/store/{charge,grant,binding,usage,codex,claude}_test.go internal/provider/reconcile.go tests/integration/github_test.go)
+test -z "$charge_format"
+go test -count=1 -v -timeout=90s -run '^TestCharge' ./internal/store
+```
+
+测试先暴露缺失接口，再证明无结算时迟到实付未入账、未发占用无法释放、超界未冻结。追加负数快照和圣保罗跳过午夜的失败用例，修正后复测。日志见本机 `.sovra/t032-contract-red.log`、`t032-settlement-red.log`、`t032-edges-red.log` 和 `t032-run-{windows,linux}-*.log`。
+
+**双端结果**。Windows 与 WSL Ubuntu-24.04 均用 Go 1.27.5、SQLite 3.54.1。模块、格式、vet 和 SDD 通过。每端 T032 专项 19 个顶层及 6 个子测试、T031 专项 11 个顶层及 93 个子测试全部通过，跨包回归 262 个顶层，全量普通和 race 各 302 个顶层通过。两端另以 `-race -count=10` 复跑双抢与同键并发均通过。Windows 仅 `TestObserveFileGuards/symlink` 因权限 1314 跳过，WSL 同例通过。历史 WSL SQLite 初始化竞态本次未复现，原因仍未确定。两端 Python 六套分别通过 8、13、31、66、4、2 项，各 124 项。完整命令及退出码见本机 `.sovra/t032-run-{windows,linux}-verification.log`。
+
+仅验证单个活动 Engine 和临时 SQLite。未发送模型输入、未使用真实费用或真实渠道，未验证硬件掉电、跨机一致性、客户端隔离、生产硬限额、完整 US-016、联装、自有云或 MVP。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T032–T039 的预留结算、模型出口、改选和恢复尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T033–T039 的模型准备与出口、改选和恢复尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

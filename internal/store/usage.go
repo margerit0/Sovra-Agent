@@ -210,6 +210,9 @@ func (s *Store) ReconcileUsage(ctx context.Context, id string, evidence *provide
 		if err != nil {
 			return err
 		}
+		if err = reconcileCharge(ctx, tx, &result, *e); err != nil {
+			return err
+		}
 		var variant int64
 		err = tx.QueryRowContext(ctx, "INSERT INTO provider_usage_evidence(source,evidence_id,request_id,digest,evidence) VALUES(?,?,?,?,?) RETURNING id",
 			e.Source, e.ID, id, digest, data).Scan(&variant)

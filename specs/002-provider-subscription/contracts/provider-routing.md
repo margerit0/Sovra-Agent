@@ -199,6 +199,14 @@ JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化�
 - 仅提醒用已结算额和含本次的全期预测分别与上限比较，不累加二者。历史覆盖不全时不能把局部预测当作全期预测，仍保留已知已结算额的达标事实。达到或预计达到阈值给出 advisory_threshold，无法估算给出 advisory_unknown，两者同时成立给出 advisory_both。金额未知仍为 prepared，负数、错维度或错对象属于无效输入，返回错误且不给有效判定。提醒带已核实与预测金额、可能超支说明，仅供有权维护者查看。
 - `BudgetNotices.Take` 只提取本批次首次出现的提醒，不发送消息。prepared 表示预算这一项满足条件，reserved 是待原子写入的新增值。最终出口仍须复核授权、原调用、期间、余额及证明有效性。
 
+### T032 原请求费用核对
+
+`BudgetWindow(policy, at)` 返回 UTC 左闭右开窗口。受信端将 `Window.ID()` 与原目标、规则修订和完整费用证明一起传入 `Store.ReserveCharge(ctx, ref, purpose, facts)`。只接受有对应付费路径的原请求。Store 在取得写锁后重算窗口、检查原工作和当前完整许可，按配置汇总其他请求。传入的已用和在途不能覆盖账本，更高的快照提示历史缺口。仅提醒和未设预算不取得严格预留。
+
+- `prepared` 只表示预算核对通过。相同请求、规则、期间及占用重投返回新增值 0。身份不符、已存在调用事实或同一期间同一修订变更占用时拒绝复用。严格预算暂停返回 T031 的原因和核对建议。事务失败不返回有效决定，恢复库仍拒写。
+- `ReconcileUsage` 继续接收独立用量与发送凭据。`delivery=sent` 的时间是原调用时间，账单到达时间不改变窗口。`not_sent` 须有独立证据，初始 `not_called`、停止、撤销、断线和重启均不触发退款。池级证据及估算不结算。差异码 `charge_overrun`、`charge_unit`、`charge_period` 分别表示超界、单位不符和越期交付。原差异冻结与费用变化原子提交。
+- 后续准备必须复用同一写事务内的 `reserveCharge`。单独读取预留、历史或许可均不能授权实际发送。T032 不提供准备、发送、自动重试或解冻入口。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。

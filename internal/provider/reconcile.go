@@ -460,6 +460,25 @@ func (u *Usage) finish() {
 	}
 }
 
+// ChargeMismatch 由原账本在核对已发请求时调用。差异不改写实际金额或来源。
+// 同类差异沿用首份出处，后续变体仍走原 UsageHistory。
+func (u *Usage) ChargeMismatch(code string, previous UsageProof) error {
+	proof := u.AmountProof
+	switch code {
+	case "charge_period":
+		proof = u.DeliveryProof
+	case "charge_unit", "charge_overrun":
+		if u.Amount == nil {
+			return ErrUsage
+		}
+	default:
+		return ErrUsage
+	}
+	u.mismatch(code, proof, previous)
+	u.finish()
+	return u.Validate()
+}
+
 // Validate 校验账本摘要的结构；历史状态依然不提供当前执行权。
 func (u Usage) Validate() error {
 	if u.Request.Validate() != nil || !slices.Contains([]string{"not_called", "possible", "sent", "not_sent"}, u.Delivery) ||
@@ -484,7 +503,7 @@ func (u Usage) Validate() error {
 		return ErrUsage
 	}
 	for _, d := range u.Differences {
-		if !slices.Contains([]string{"route_unapproved", "route_conflict", "pool_unapproved", "pool_conflict", "amount_conflict", "delivery_conflict", "business_conflict", "evidence_id_conflict"}, d.Code) ||
+		if !slices.Contains([]string{"route_unapproved", "route_conflict", "pool_unapproved", "pool_conflict", "amount_conflict", "delivery_conflict", "business_conflict", "evidence_id_conflict", "charge_overrun", "charge_unit", "charge_period"}, d.Code) ||
 			!validProof(d.Evidence) || d.Previous != (UsageProof{}) && !validProof(d.Previous) {
 			return ErrUsage
 		}

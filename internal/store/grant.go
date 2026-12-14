@@ -340,79 +340,88 @@ func (s *Store) BudgetPolicyHistory(ctx context.Context, profileID string, after
 func (s *Store) CheckPaidGrant(ctx context.Context, ref WorkRef, role, purpose string) (provider.GrantMatch, error) {
 	var result provider.GrantMatch
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		if role != "router" && role != "worker" {
-			return provider.ErrGrantDenied
-		}
-		work, denied, err := s.work(ctx, tx, ref)
-		if err != nil {
-			return err
-		}
-		if denied {
-			return provider.ErrGrantDenied
-		}
-		selected, _, err := loadBinding(ctx, tx, work.ID, role)
-		if errors.Is(err, sql.ErrNoRows) {
-			return provider.ErrGrantDenied
-		}
-		if err != nil {
-			return err
-		}
-		b, check := selected.Binding, selected.Inspection
-		frozen, err := usageFrozen(ctx, tx, work.ID, role, b.Revision)
-		if err != nil {
-			return err
-		}
-		if frozen || b.State != "bound" || check.Status != "observed" || check.Observed == nil || !reflect.DeepEqual(check.Expected, b.Profile) {
-			return provider.ErrGrantDenied
-		}
-		view := check.Observed
-		target := provider.InspectTarget{RunnerID: b.RunnerID, Role: role, Client: b.Profile.Client,
-			ProfileID: b.Profile.ID, ProfileRevision: b.Profile.Revision}
-		o := provider.Observation{Trusted: true, RunnerID: view.RunnerID, ProfileID: view.ProfileID, ProfileRevision: view.ProfileRevision,
-			Client: view.Client, ClientVersion: view.ClientVersion, Manager: view.Manager, Forwarded: view.Forwarded,
-			AuthClass: view.AuthClass, PossibleRoutes: view.PossibleRoutes, Constrained: view.Constrained,
-			EvidenceRef: view.EvidenceRef, ObservedAt: view.ObservedAt}
-		verified, err := provider.Inspect(target, b.Profile, &o)
-		if err != nil || verified.Status != "observed" || check.Target != target {
-			return provider.ErrGrantDenied
-		}
-		event, err := loadEvent(ctx, tx, work.TriggerID)
-		if err != nil {
-			return err
-		}
-		rows, err := tx.QueryContext(ctx, "SELECT grant_id,profile_id,state,revision,record FROM provider_paid_grants WHERE profile_id=? AND state='active' ORDER BY grant_id LIMIT 257", b.Profile.ID)
-		if err != nil {
-			return err
-		}
-		var grants []provider.PaidGrant
-		for rows.Next() {
-			if len(grants) == 256 {
-				rows.Close()
-				return provider.ErrGrantDenied
-			}
-			var id, profileID, state, data string
-			var revision int64
-			if err = rows.Scan(&id, &profileID, &state, &revision, &data); err != nil {
-				rows.Close()
-				return err
-			}
-			g, err := decodePaidGrant(id, profileID, state, revision, data)
-			if err != nil {
-				rows.Close()
-				return err
-			}
-			grants = append(grants, g)
-		}
-		err = errors.Join(rows.Err(), rows.Close())
-		if err != nil {
-			return err
-		}
-		result, err = provider.MatchPaidGrant(provider.PaidUse{ProfileID: b.Profile.ID,
-			Scope: provider.GrantScope{Role: role, Project: event.Key.Repository, Purpose: purpose}, Routes: view.PossibleRoutes}, grants, time.Now().UTC())
+		var err error
+		result, err = s.checkPaidGrant(ctx, tx, ref, role, purpose, nil)
 		return err
 	})
 	if err != nil {
 		return provider.GrantMatch{}, err
 	}
 	return result, nil
+}
+
+// 同一写事务复核原工作和完整许可。费用预留还要求原绑定与该工作一致。
+func (s *Store) checkPaidGrant(ctx context.Context, tx *sql.Tx, ref WorkRef, role, purpose string, original *provider.UsageTarget) (provider.GrantMatch, error) {
+	if role != "router" && role != "worker" {
+		return provider.GrantMatch{}, provider.ErrGrantDenied
+	}
+	work, denied, err := s.work(ctx, tx, ref)
+	if err != nil {
+		return provider.GrantMatch{}, err
+	}
+	if denied {
+		return provider.GrantMatch{}, provider.ErrGrantDenied
+	}
+	selected, _, err := loadBinding(ctx, tx, work.ID, role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return provider.GrantMatch{}, provider.ErrGrantDenied
+	}
+	if err != nil {
+		return provider.GrantMatch{}, err
+	}
+	b, check := selected.Binding, selected.Inspection
+	if original != nil && (work.ID != original.WorkID || b.Revision != original.BindingRevision || b.Profile.ID != original.ProfileID) {
+		return provider.GrantMatch{}, provider.ErrUsageIdentity
+	}
+	frozen, err := usageFrozen(ctx, tx, work.ID, role, b.Revision)
+	if err != nil {
+		return provider.GrantMatch{}, err
+	}
+	if frozen || b.State != "bound" || check.Status != "observed" || check.Observed == nil || !reflect.DeepEqual(check.Expected, b.Profile) {
+		return provider.GrantMatch{}, provider.ErrGrantDenied
+	}
+	view := check.Observed
+	target := provider.InspectTarget{RunnerID: b.RunnerID, Role: role, Client: b.Profile.Client,
+		ProfileID: b.Profile.ID, ProfileRevision: b.Profile.Revision}
+	o := provider.Observation{Trusted: true, RunnerID: view.RunnerID, ProfileID: view.ProfileID, ProfileRevision: view.ProfileRevision,
+		Client: view.Client, ClientVersion: view.ClientVersion, Manager: view.Manager, Forwarded: view.Forwarded,
+		AuthClass: view.AuthClass, PossibleRoutes: view.PossibleRoutes, Constrained: view.Constrained,
+		EvidenceRef: view.EvidenceRef, ObservedAt: view.ObservedAt}
+	verified, err := provider.Inspect(target, b.Profile, &o)
+	if err != nil || verified.Status != "observed" || check.Target != target {
+		return provider.GrantMatch{}, provider.ErrGrantDenied
+	}
+	event, err := loadEvent(ctx, tx, work.TriggerID)
+	if err != nil {
+		return provider.GrantMatch{}, err
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT grant_id,profile_id,state,revision,record FROM provider_paid_grants WHERE profile_id=? AND state='active' ORDER BY grant_id LIMIT 257", b.Profile.ID)
+	if err != nil {
+		return provider.GrantMatch{}, err
+	}
+	var grants []provider.PaidGrant
+	for rows.Next() {
+		if len(grants) == 256 {
+			rows.Close()
+			return provider.GrantMatch{}, provider.ErrGrantDenied
+		}
+		var id, profileID, state, data string
+		var revision int64
+		if err = rows.Scan(&id, &profileID, &state, &revision, &data); err != nil {
+			rows.Close()
+			return provider.GrantMatch{}, err
+		}
+		g, err := decodePaidGrant(id, profileID, state, revision, data)
+		if err != nil {
+			rows.Close()
+			return provider.GrantMatch{}, err
+		}
+		grants = append(grants, g)
+	}
+	err = errors.Join(rows.Err(), rows.Close())
+	if err != nil {
+		return provider.GrantMatch{}, err
+	}
+	return provider.MatchPaidGrant(provider.PaidUse{ProfileID: b.Profile.ID,
+		Scope: provider.GrantScope{Role: role, Project: event.Key.Repository, Purpose: purpose}, Routes: view.PossibleRoutes}, grants, time.Now().UTC())
 }

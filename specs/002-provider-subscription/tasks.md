@@ -105,8 +105,9 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 - [X] T031 [US2] 在 `internal/provider/budget.go` 处理未设置、默认严格与仅提醒，核对整次上界或同范围硬限额；验：`tests/contract/budget_test.go` 读取 `specs/002-provider-subscription/contracts/budget-cases.json` 全 16 例，追加未知、已达阈值、备用未覆盖与重复提醒反例。〔US-016；FR-005；SC-003；EX-10；依赖：T030；隔离〕
   - 2026-12-14：[预算判定与硬限额双端隔离验证](quickstart.md#go-预算判定与硬限额)通过。直接读取原 16 例，追加未知、整数边界、漏备用、错范围限额、规则切换、并发重投提醒及零越权接收反例。Windows 和 WSL 均通过专项、vet、全量普通、race 及各 124 项 Python 回归。仅计算建议预留值，未落账或发送，真实费用和完整 EX-10 仍待验收。本轮仅勾选 T031。
 
-- [ ] T032 [US2] 在 `internal/store/charge.go` 按配置及周期原子预留，迟到结算回原窗口；验：`internal/store/charge_test.go` 余额 300 双抢 200 只过一笔，跨时区/币种/精度/周期、模式切换和重启不重复释放，实付超界保留并冻结。〔US-016；FR-005、FR-007；SC-003、SC-005；EX-10、EX-09；依赖：T026、T031；隔离〕
+- [X] T032 [US2] 在 `internal/store/charge.go` 按配置及周期原子预留，迟到结算回原窗口；验：`internal/store/charge_test.go` 余额 300 双抢 200 只过一笔，跨时区/币种/精度/周期、模式切换和重启不重复释放，实付超界保留并冻结。〔US-016；FR-005、FR-007；SC-003、SC-005；EX-10、EX-09；依赖：T026、T031；隔离〕
   - 按 [data-model.md](data-model.md)：`Window.profile_id`、`Window.start_utc`、`Window.end_utc`、`Charge.request_id`、`Charge.window`、`Charge.upper`、`Charge.hold`、`Charge.estimate`、`Charge.actual`、`Charge.evidence_ref`。
+  - 2026-12-14：[原子预留与跨期结算双端隔离验证](quickstart.md#go-原子预留与跨期结算)通过。迁移 014 复用原 Store 和用量去重。余额 300 双抢 200 只过一笔。换期、规则切换、进程退出和重投不重复占用或释放，迟到实付回原窗口，超界保留全额并冻结。Windows 与 WSL 通过专项、回归、vet、全量普通及 race、各 124 项 Python 和 SDD。仅勾选 T032，未实施准备与发送，真实费用未验收。
 
 - [ ] T033 [US2] 在 `internal/engine/prepare.go`、`internal/store/dispatch.go` 区分接单前 Policy 与接单后 Mandate，查重、核路径和预留同事务，不在事务内调用模型；验：`internal/engine/prepare_test.go` 原键异文隔离，失联时保留原事件或工单，订阅失效不启用 API，准备阶段发送零次。〔US-016；FR-004、FR-005、FR-006；SC-003、SC-004；EX-09、EX-10、AC-06；依赖：T032；隔离〕
   - 按 [data-model.md](data-model.md)：`Dispatch.request_id`、`Dispatch.work_id`、`Dispatch.role`、`Dispatch.operation_id`、`Dispatch.attempt`、`Dispatch.binding_revision`、`Dispatch.runner_id`、`Dispatch.policy_versions`、`Dispatch.fingerprint`、`Dispatch.state`、`Dispatch.result_ref`、`Dispatch.time`。

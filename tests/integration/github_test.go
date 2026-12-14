@@ -520,7 +520,7 @@ func TestGitHubLegacyPendingIsNotFirstSubmission(t *testing.T) {
 	must(t, s.Close())
 	db, err := sql.Open("sqlite", filepath.Join(loc.Dir, "engine.sqlite"))
 	must(t, err)
-	_, err = db.Exec("DROP TABLE provider_paid_grant_history; DROP TABLE provider_budget_history; DROP TABLE provider_paid_grants; DROP TABLE provider_budget_policies; DROP TABLE provider_management_operations; DROP TABLE provider_claude_checks; DROP TABLE provider_claude_sessions; DROP TABLE provider_codex_checks; DROP TABLE provider_codex_sessions; DROP TABLE provider_usage_freezes; DROP TABLE provider_usage_checks; DROP TABLE provider_usage_evidence; DROP TABLE provider_usage_evidence_keys; DROP TABLE provider_usage_requests; DROP TABLE provider_binding_checks; DROP TABLE provider_bindings; DROP TABLE source_pages; ALTER TABLE outbox DROP COLUMN attempted; PRAGMA user_version=7")
+	_, err = db.Exec("DROP TABLE provider_charges; DROP TABLE provider_budget_windows; DROP TABLE provider_charge_gaps; DROP TABLE provider_paid_grant_history; DROP TABLE provider_budget_history; DROP TABLE provider_paid_grants; DROP TABLE provider_budget_policies; DROP TABLE provider_management_operations; DROP TABLE provider_claude_checks; DROP TABLE provider_claude_sessions; DROP TABLE provider_codex_checks; DROP TABLE provider_codex_sessions; DROP TABLE provider_usage_freezes; DROP TABLE provider_usage_checks; DROP TABLE provider_usage_evidence; DROP TABLE provider_usage_evidence_keys; DROP TABLE provider_usage_requests; DROP TABLE provider_binding_checks; DROP TABLE provider_bindings; DROP TABLE source_pages; ALTER TABLE outbox DROP COLUMN attempted; PRAGMA user_version=7")
 	must(t, err)
 	must(t, db.Close())
 	s = start(t, loc)
