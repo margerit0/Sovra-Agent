@@ -25,7 +25,7 @@ F02:T030 已通过双端[显式费用许可与预算规则验证](specs/002-prov
 | 你想了解什么 | 入口 |
 |---|---|
 | 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T030 已完成，后续按 [F02 生产清单](specs/002-provider-subscription/tasks.md#go-生产任务) 单独委托；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
-| 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) |
+| 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
 | 为什么选 Go、SQLite 和 WSS，客户端与控制入口如何分工 | [技术选型与五份决策记录](docs/tech-stack.md) · [生产架构提案](docs/system-architecture.md) |

@@ -2,7 +2,7 @@
 
 **已采纳 · 2026-12-12** · [选型总览](../tech-stack.md) · [单工单契约](../../specs/003-task-control-recovery/contracts/task-control.md#直接控制入口) · [验证记录](../../specs/003-task-control-recovery/quickstart.md#adr-005-直接控制入口)
 
-**决定**：MVP 在原 GitHub Issue 接单、接收改令和交付结果。另在活动 Engine 所在主机提供 `sovra ctl`，让有权用户不依赖模型、渠道和 Worker 名额也能查看或控制一张工单。V1 由 F07 交付可操作的 Web 面板。三个入口共用 Engine 的授权和工单记录，不各自维护状态。CLI 和面板尚未实现。
+**决定**　MVP 在原 GitHub Issue 接单、接收改令和交付结果。另在活动 Engine 所在主机提供 `sovra ctl`，让有权用户不依赖模型、渠道和 Worker 名额也能查看或控制一张工单。V1 由 F05 将原对话扩展到 GitHub PR 和飞书，F07 交付可操作的 Web 面板。原对话、CLI 和面板共用 Engine 的授权和工单记录。CLI 和面板尚未实现。
 
 ## 用户叫停时能看到什么
 
