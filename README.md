@@ -12,7 +12,9 @@ F02:T028 已通过两端 [Claude 双向协议隔离验证](specs/002-provider-su
 
 F02:T029 已通过 Windows/WSL 的[独立角色进程与受限 MCP stdio 桥验证](specs/002-provider-subscription/quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)。角色使用私有独占目录，客户端与 MCP 分属两套有界管道；桥只登记原操作，受信 Runner 另经原 Worker/Workspace 核权执行。同账本多工作、两角色、背压、篡改、停止/冻结、迟到事实和原输入 unknown 已用无账号测试进程验证，未批准工具动作零次。`go test -count=1 -v -run '^TestBridge|^TestSession' ./internal/runner ./tests/integration` 可复现。真实客户端启动器仍默认禁用，不证明原版客户端沙箱、订阅或费用。
 
-F02:T030 已通过双端[显式费用许可与预算规则验证](specs/002-provider-subscription/quickstart.md#go-显式费用许可与预算规则修订)。受信维护者可创建、收窄或撤销完整路径与角色/项目/用途范围，两张原工单复用同一许可；重投、旧修订和重启不能复活旧授权。预算按配置修订，设置金额默认严格，仅提醒须本次主动选择。迁移 013 在原 Store 原子保存当前记录、脱敏历史和共同操作去重；规则不重置用量，费用检查不提供模型发送能力。`go test -count=1 -v -run '^TestPaidGrant|^TestBudgetPolicy|^TestManagementIdentity|^TestGrantManagement' ./internal/provider ./internal/store ./tests/integration` 可复现。真实费用与管理通道仍待验证，T031 及后续须单独委托。
+F02:T030 已通过双端[显式费用许可与预算规则验证](specs/002-provider-subscription/quickstart.md#go-显式费用许可与预算规则修订)。受信维护者可创建、收窄或撤销完整路径与角色/项目/用途范围，两张原工单复用同一许可；重投、旧修订和重启不能复活旧授权。预算按配置修订，设置金额默认严格，仅提醒须本次主动选择。迁移 013 在原 Store 原子保存当前记录、脱敏历史和共同操作去重；规则不重置用量，费用检查不提供模型发送能力。`go test -count=1 -v -run '^TestPaidGrant|^TestBudgetPolicy|^TestManagementIdentity|^TestGrantManagement' ./internal/provider ./internal/store ./tests/integration` 可复现。真实费用与管理通道仍待验证。
+
+F02:T031 已通过 Windows 和 WSL 的[预算判定与硬限额隔离验证](specs/002-provider-subscription/quickstart.md#go-预算判定与硬限额)。严格模式核对整次费用上界或同范围强制限额，证据不足或额度耗尽时暂停。仅提醒模式区分已达阈值与金额未知，同批重投不重复提醒。`go test -count=1 -v -run '^TestBudget' ./tests/contract` 可复现原 16 例和追加反例。判定只给出建议预留值，原子预留、结算和模型发送仍待后续任务。
 
 `go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。这条重启用例的来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。
 
@@ -24,7 +26,7 @@ F02:T030 已通过双端[显式费用许可与预算规则验证](specs/002-prov
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T030 已完成，后续按 [F02 生产清单](specs/002-provider-subscription/tasks.md#go-生产任务) 单独委托；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
+| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T031 已完成，后续按 [F02 生产清单](specs/002-provider-subscription/tasks.md#go-生产任务) 单独委托；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -49,11 +51,11 @@ F02:T030 已通过双端[显式费用许可与预算规则验证](specs/002-prov
 │   ├── domain/                         # 来源事件、业务键与确定性准入
 │   ├── engine/                         # 评估、派工、Router 主会话与回复编排
 │   ├── protocol/                       # 全本地操作、执行尝试和登记回执
-│   ├── provider/                       # 配置、用量、费用许可/预算规则与 Codex/Claude 文本协议
+│   ├── provider/                       # 配置、用量、费用许可、预算规则与判定、Codex/Claude 文本协议
 │   ├── runner/                         # 获准观测、独立角色进程、受限 MCP 桥与隔离 Git 工具
 │   ├── store/                          # SQLite、许可/预算修订、协议/用量、冻结与恢复保护
 │   └── source/github/                  # Issue 与评论只读补收、身份核对和授权投递
-├── tests/contract/                     # 本地操作、重投与撤权契约
+├── tests/contract/                     # 本地操作、重投、撤权与预算判定契约
 ├── tests/integration/                  # 受控输入、真实账本与进程恢复
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围

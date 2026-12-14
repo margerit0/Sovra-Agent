@@ -190,6 +190,15 @@ JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化�
 
 完整 Route tuple 与 `(role, project, purpose)` 均按整体核对，不能把两条不完整许可拼成一份；新的账号、路径或扩大范围需要新 grant_id 的明确授权。预算记录不授予费用或工单权限，撤销费用也不自动停止工单。T030 不触及原输入 unknown、工具终态、用量、Window/Charge 或 T031–T034 的实际预算与发送；管理保存和检查本身零模型/付费调用。
 
+### T031 预算判定
+
+`provider.DecideBudget(request, policy, periodID, facts)` 由受信 Go 调用端使用。原 UsageRequest 和当前 BudgetPolicy 来自同一权威账本，periodID 独立指明本次适用期间。各份证据须由已核实来源的接入端归一化，拒绝 JSON 自报。模型、配置文件、估价、CLI 参数和历史规则都不能证明存在硬限额。此函数不接收 gate，前序权限和当前出口检查由调用端独立执行。
+
+- 目标及规则须合法且配置相同。未设置或显式关闭只跳过金额。默认严格由 T030 规范化，缺少本次主动选择的仅提醒规则无效。
+- 严格模式只采纳[完整证明](../data-model.md#t031-的预算证据与提醒)。本地分支检查本期已用及其他请求在途，再核对整次上界。外部硬限额分支单独核对其同范围金额和强制性，不依赖本地上界。一次只提交一种证明，不从两份不完整的证据拼出可用余额。已耗尽或余额不足返回 paused/budget_exhausted，证明不足返回 paused/bound_unknown，均无新增预留。暂停时 NextAction 指出应核对的依据。
+- 仅提醒用已结算额和含本次的全期预测分别与上限比较，不累加二者。历史覆盖不全时不能把局部预测当作全期预测，仍保留已知已结算额的达标事实。达到或预计达到阈值给出 advisory_threshold，无法估算给出 advisory_unknown，两者同时成立给出 advisory_both。金额未知仍为 prepared，负数、错维度或错对象属于无效输入，返回错误且不给有效判定。提醒带已核实与预测金额、可能超支说明，仅供有权维护者查看。
+- `BudgetNotices.Take` 只提取本批次首次出现的提醒，不发送消息。prepared 表示预算这一项满足条件，reserved 是待原子写入的新增值。最终出口仍须复核授权、原调用、期间、余额及证明有效性。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。

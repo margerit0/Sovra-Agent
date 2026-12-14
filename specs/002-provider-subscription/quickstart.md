@@ -714,8 +714,100 @@ Windows `TestObserveFileGuards/symlink` 仍因创建权限 **1314** 跳过，WSL
 
 **范围**：T030 只提供费用领域与持久化接口及隔离验证。独立回环接收端只测费用匹配与零越权，不证明严格预算或真实扣费；T031/T032 的费用上界、硬限额、Window/Charge、预留结算和 T033/T034 的 prepare/send 尚未实施。真实原版启动器保持禁用，真实管理身份、客户端、订阅、账号、费用、完整 US-016/EX-10 及联装/MVP 未验收，WSL 不等于自有云。
 
+## Go 预算判定与硬限额
+
+**F02:T031 · 2026-12-14 · US-016 / FR-005 / SC-003 / EX-10**。开发基线 `bbe1b65`。Windows 与 WSL Ubuntu-24.04 均用 Go 1.27.5、原模块缓存和临时账本运行。没有新增依赖或迁移。原 JSON 保持不变。
+
+| 核对项 | 隔离观察 |
+|---|---|
+| 原始契约 | `TestBudgetContractVectors` 从 [budget-cases.json](contracts/budget-cases.json) 读取 16 个唯一编号，逐条比较决定、提示码（含 null）及新增预留。gate 仅由测试映射前置拒绝。 |
+| 默认严格 | 已用 50、在途 50、整次上界 200 时恰好满足 300，建议预留 200。已达 300 即使本次为零也暂停。缺金额、历史有缺口、漏备用、拆列拼接、旧规则或错请求不放行。最大 int64 附近的两种溢出均未绕过上限。 |
+| 同范围硬限额 | 合成限额 270，独立计入已用 60、在途 40，建议保守占用剩余 170。错误期间、遗漏账户、未计并发、少计历史、额度更宽、未知或可绕过时均拒绝。该证明不依赖本地单次上界。 |
+| 主动仅提醒 | 已用 290、全期预测 299 未触发 300 阈值。达到阈值且后续未知时返回 advisory_both。金额依据与超支风险分别可查，非法输入不给有效决定。相同证据并发重投 24 次，测试收集到 1 份提醒。新证据、来源、请求、修订、配置分别核对。 |
+| 费用与工单授权 | 利用原 Eval、Binding、UsageRequest 和 Store.CheckPaidGrant，三种预算模式下无许可、漏备用、撤销及停止后测试接收数增量均为 0。各模式有效对照均收到 1 次，原用量保持 not_called。 |
+
+**先失败再实现**。本机 `.sovra/t031-contract-red.log` 记录缺少领域接口的首次失败。`t031-branches-red.log` 记录本地严格分支通过时硬限额和仅提醒仍失败。原向量通过后，`t031-history-red.log` 捕获历史不全的局部预测漏提醒。修复后将局部预测视为未知，保留已经触发阈值的结算事实，见 `t031-contract-fixed.log`。
+
+### 复现 T031
+
+从仓库根执行。以下为本机已核对的离线路径，其他机器替换为对应 SDK、模块缓存和项目外临时目录。两端都核对退出码及实际发现数量。预期 T031 专项有 11 个顶层测试、93 个子测试，包含 16 个向量。Python 六套依次为 8、13、31、66、4、2 项。命令只用合成数据和测试进程。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath 'D:\Sovra Agent'
+$sovraSdk = 'D:\sovra-t026-sdk-6a6f4d9393df43cd983b11f7eae79852'
+$env:PATH = "$sovraSdk\go\bin;$sovraSdk\llvm-mingw-20261202-ucrt-x86_64\bin;" + $env:PATH
+$env:GOENV = 'off'
+$env:GOFLAGS = ''
+$env:GOTOOLCHAIN = 'local'
+$env:CGO_ENABLED = '1'
+$env:CC = 'clang'
+$env:GOCACHE = 'D:\sovra-t028-d397dda8f9c14eea8d3b321134c85bf0\cache'
+$env:TEMP = 'D:\sovra-t026-817f9d1b578342edaa22564c846c0605'
+$env:TMP = $env:TEMP
+$env:GOTMPDIR = $env:TEMP
+$env:GOPROXY = 'file:///C:/Users/ml/go/pkg/mod/cache/download'
+$env:GOSUMDB = 'off'
+$env:GIT_CONFIG_GLOBAL = 'NUL'
+$env:GIT_CONFIG_NOSYSTEM = '1'
+$env:GIT_TERMINAL_PROMPT = '0'
+$env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/002-provider-subscription').Path
+$env:SPECIFY_FEATURE_NO_PERSIST = '1'
+function Invoke-SovraBudgetCheck {
+    param([string]$Program, [string[]]$Arguments)
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program 验证失败" }
+}
+$sovraPattern = '^Test(Budget|PaidGrant|ManagementIdentity|GrantManagement|Bridge|Session|Claude|Codex|Binding|Usage|Select|Inspect|Managed|Observe|Reconcile|Restore|Revoke|OriginalCall|Workspace|AssignmentAndScope|UnknownBlocksWorkspace|SQLiteSettings|GitHubLegacy|PolicyChange|Report|IssueRestart)'
+$sovraFormat = @(gofmt -l internal/provider/budget.go tests/contract/budget_test.go)
+if ($LASTEXITCODE -ne 0 -or $sovraFormat.Count) { throw 'gofmt 未通过' }
+Invoke-SovraBudgetCheck go @('mod','verify')
+Invoke-SovraBudgetCheck go @('test','-count=1','-v','-timeout=90s','-run','^TestBudget','./tests/contract')
+Invoke-SovraBudgetCheck go @('test','-count=1','-v','-timeout=240s','-run',$sovraPattern,'./internal/provider','./internal/runner','./internal/store','./tests/contract','./tests/integration')
+Invoke-SovraBudgetCheck go @('vet','./...')
+Invoke-SovraBudgetCheck go @('test','-count=1','-v','-timeout=300s','./...')
+Invoke-SovraBudgetCheck go @('test','-race','-count=1','-p','3','-v','-timeout=360s','./...')
+foreach ($suite in @('tools','spikes/issue_to_result','spikes/provider_subscription','spikes/task_control_recovery','spikes/client_protocol','spikes/sqlite_stop')) {
+    Invoke-SovraBudgetCheck python @('-B','-X','utf8','-m','unittest','discover','-s',$suite,'-v')
+}
+Invoke-SovraBudgetCheck python @('-B','-X','utf8','tools/check_sdd.py')
+Invoke-SovraBudgetCheck python @('-B','-X','utf8','.specify/scripts/python/check_prerequisites.py','--require-spec','--require-tasks','--include-tasks','--json')
+```
+
+WSL Ubuntu-24.04 使用 `bash --noprofile --norc`，临时账本及仓库在 Linux 本地目录。
+
+```bash
+set -eu
+cd '/mnt/d/Sovra Agent'
+export PATH="$HOME/.cache/sovra-f01-sdk-1275/go/bin:/usr/bin:/bin"
+export GOENV=off GOFLAGS= GOTOOLCHAIN=local CGO_ENABLED=1 CC=gcc GOPROXY=file:///mnt/c/Users/ml/go/pkg/mod/cache/download GOSUMDB=off GOCACHE=/home/ml/.cache/go-build TMPDIR=/tmp
+export SPECIFY_FEATURE_DIRECTORY='/mnt/d/Sovra Agent/specs/002-provider-subscription' SPECIFY_FEATURE_NO_PERSIST=1
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+sovra_pattern='^Test(Budget|PaidGrant|ManagementIdentity|GrantManagement|Bridge|Session|Claude|Codex|Binding|Usage|Select|Inspect|Managed|Observe|Reconcile|Restore|Revoke|OriginalCall|Workspace|AssignmentAndScope|UnknownBlocksWorkspace|SQLiteSettings|GitHubLegacy|PolicyChange|Report|IssueRestart)'
+sovra_format=$(gofmt -l internal/provider/budget.go tests/contract/budget_test.go)
+test -z "$sovra_format"
+go mod verify
+go test -count=1 -v -timeout=90s -run '^TestBudget' ./tests/contract
+go test -count=1 -v -timeout=240s -run "$sovra_pattern" ./internal/provider ./internal/runner ./internal/store ./tests/contract ./tests/integration
+go vet ./...
+go test -count=1 -v -timeout=300s ./...
+go test -race -count=1 -v -timeout=360s ./...
+for suite in tools spikes/issue_to_result spikes/provider_subscription spikes/task_control_recovery spikes/client_protocol spikes/sqlite_stop
+do
+    python3 -B -X utf8 -m unittest discover -s "$suite" -v
+done
+python3 -B -X utf8 tools/check_sdd.py
+python3 -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+```
+
+**双端结果**。两端均通过专项、243 个顶层回归测试、gofmt、离线模块校验、vet、全量普通及 race。每端全库 283 个 Go 顶层测试，其中契约包 15 个，本轮新增 11 个。Windows 以 `-coverpkg=./internal/provider` 对 T031 契约专项补测，`go tool cover -func` 报告新增 `budget.go` 的 10 个函数语句覆盖率均为 100%，不代表所有输入组合已穷举。Windows Python 3.13.5 和 WSL Python 3.12.3 各通过 124 项。SQLite 3.54.1 的 WAL、FULL、外键、500 ms 锁等待和只读连接均核对通过。两端 SDD、明确 F02 前置及只读清单 16/16 通过，未配置实现扩展钩子。本机脚本 `.sovra/t031-verify.py` 与 `t031-linux.sh` 按项核对退出码、数量和源文件指纹，日志见 `.sovra/t031-verify-{windows,linux}-*.log`。
+
+Windows 的 `TestObserveFileGuards/symlink` 因创建权限错误 1314 明确跳过，WSL 同例通过。历史 [WSL SQLite 初始化竞态](../001-issue-to-result/quickstart.md#go-github-隔离验证)本轮未复现，原因仍未确定。
+
+**范围**。只核验预算判定和批次内提醒去重。当前期间引用与金额证明由受信测试端提供。预留值尚未入账，未执行并发扣款、真实渠道提醒或实际模型发送。WSL 只提供 Linux 隔离验证。真实身份、订阅、费用、原版客户端隔离、完整 US-016/EX-10、联装和 MVP 均未验收。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T031–T039 的预算判定/预留、模型出口、改选和恢复尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订；真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T032–T039 的预留结算、模型出口、改选和恢复尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

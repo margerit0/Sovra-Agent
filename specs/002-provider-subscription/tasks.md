@@ -102,7 +102,8 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
   - 按 [data-model.md](data-model.md)：`PaidGrant.grant_id`、`PaidGrant.profile_id`、`PaidGrant.routes`、`PaidGrant.scope`、`PaidGrant.state`、`PaidGrant.revision`、`PaidGrant.actor`、`PaidGrant.effective_at`、`BudgetPolicy.profile_id`、`BudgetPolicy.revision`、`BudgetPolicy.mode`、`BudgetPolicy.limit`、`BudgetPolicy.currency`、`BudgetPolicy.precision`、`BudgetPolicy.period`、`BudgetPolicy.timezone`、`BudgetPolicy.effective_at`、`BudgetPolicy.actor`。
   - 2026-12-14：[显式费用许可与预算规则的双端隔离验证](quickstart.md#go-显式费用许可与预算规则修订)通过；先反例后实现，迁移 013 在原 Store 原子保存当前修订、脱敏历史和共同操作去重。两单复用、完整 tuple/范围、禁止拼接、收窄/撤销重投及重启、错主体、CAS、原子回滚、默认严格/主动仅提醒、原工作/用量与恢复库均核验，未批准接收零次。Windows/WSL 的专项、vet、全量、race 和各 124 项 Python 回归通过；原桥夹具信号改为原子发布后接入 race 各连续 20 次通过。真实费用、管理身份与 T031–T034 的预算/发送未验收，本轮仅勾选 T030。
 
-- [ ] T031 [US2] 在 `internal/provider/budget.go` 处理未设置、默认严格与仅提醒，核对整次上界或同范围硬限额；验：`tests/contract/budget_test.go` 读取 `specs/002-provider-subscription/contracts/budget-cases.json` 全 16 例，追加未知、已达阈值、备用未覆盖与重复提醒反例。〔US-016；FR-005；SC-003；EX-10；依赖：T030；隔离〕
+- [X] T031 [US2] 在 `internal/provider/budget.go` 处理未设置、默认严格与仅提醒，核对整次上界或同范围硬限额；验：`tests/contract/budget_test.go` 读取 `specs/002-provider-subscription/contracts/budget-cases.json` 全 16 例，追加未知、已达阈值、备用未覆盖与重复提醒反例。〔US-016；FR-005；SC-003；EX-10；依赖：T030；隔离〕
+  - 2026-12-14：[预算判定与硬限额双端隔离验证](quickstart.md#go-预算判定与硬限额)通过。直接读取原 16 例，追加未知、整数边界、漏备用、错范围限额、规则切换、并发重投提醒及零越权接收反例。Windows 和 WSL 均通过专项、vet、全量普通、race 及各 124 项 Python 回归。仅计算建议预留值，未落账或发送，真实费用和完整 EX-10 仍待验收。本轮仅勾选 T031。
 
 - [ ] T032 [US2] 在 `internal/store/charge.go` 按配置及周期原子预留，迟到结算回原窗口；验：`internal/store/charge_test.go` 余额 300 双抢 200 只过一笔，跨时区/币种/精度/周期、模式切换和重启不重复释放，实付超界保留并冻结。〔US-016；FR-005、FR-007；SC-003、SC-005；EX-10、EX-09；依赖：T026、T031；隔离〕
   - 按 [data-model.md](data-model.md)：`Window.profile_id`、`Window.start_utc`、`Window.end_utc`、`Charge.request_id`、`Charge.window`、`Charge.upper`、`Charge.hold`、`Charge.estimate`、`Charge.actual`、`Charge.evidence_ref`。

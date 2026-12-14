@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)、T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)和 T030 的[显式费用许可与预算规则](quickstart.md#go-显式费用许可与预算规则修订)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)、T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)、T030 的[显式费用许可与预算规则](quickstart.md#go-显式费用许可与预算规则修订)和 T031 的[预算判定与硬限额](quickstart.md#go-预算判定与硬限额)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
 
 ## Technical Context
 
@@ -17,7 +17,7 @@
 
 ## Constitution Check
 
-按[宪法 1.0.0](../../.specify/memory/constitution.md)在调研前及设计后复核。两个阶段均通过**设计门槛**，无豁免；不表示产品验收通过。
+原调研及设计依据宪法 1.0.0，T031 按[宪法 1.1.0](../../.specify/memory/constitution.md)复核。两个阶段均通过**设计门槛**，无豁免；不表示产品验收通过。
 
 | 原则 | 调研前的要求 | 设计后核对 |
 |---|---|---|
@@ -110,6 +110,12 @@
 管理接口接收受信端明确提供的 Profile 与完整变更意图，校验稳定 ID、原路径和预期修订；它不发现或认证客户端配置。`CheckPaidGrant` 从原工作和 Binding 取得项目、角色、配置及最后提交的完整候选路径，用途由受信 Engine 明确提供，返回费用匹配的领域快照，没有执行能力。预算未设置与显式关闭以修订 0/正修订区分；设置金额而未选模式取 strict，advisory 每次规则修订均需本次主动选择证据。金额和精度显式可空，启用时币种、精度、day/week/month 周期和 IANA 时区必填；两类变更均立即提交，UTC 生效时间由 Store 记录，不增加未来生效调度。规则变化不重置用量或在途请求，不实现 T031–T034 的上界、预留、结算、prepare 或 send。
 
 旧迁移夹具仅同步新增表与最新版本。Windows race 的原 T029 接入用例暴露测试信号发布的空文件窗口，`tests/integration/bridge_test.go` 仅将原步骤标记改为写完后原子改名并补诊断，以避免把未写完的 call_id 判成真实拒绝；生产协议和工具接口没有改动。该小幅公共测试调整必须重新通过双端完整回归，不重做 T029 的交付或勾选。
+
+**T031 预算判定（US-016，FR-005，SC-003，EX-10）**。依据[宪法 1.1.0](../../.specify/memory/constitution.md)复核费用显式选择、授权独立和证据边界。维护者已保存规则及许可，受信端在原请求上核对本期费用，取得暂停原因、应新增的预留值或维护者提醒。调用端还须核实原 Policy/Mandate、当前尝试和单条完整费用许可，遇到停止、冻结或恢复库阻断时不得继续。新规则不清空历史。
+
+`internal/provider/budget.go` 提供 `DecideBudget` 纯判定和按证据去重的 `BudgetNotices.Take`。复用原 UsageRequest、完整 Route、BudgetPolicy.Validate 与脱敏 UsageProof。受信 Go 接入端明确提供当前期间引用、本期金额、整次上界或同范围强制限额，见[证据契约](contracts/provider-routing.md#t031-预算判定)。本层不解析客户端配置或估价，不计算自然周期，不增加迁移、账本或模型出口。T032 才能在原写事务中核对和预留，T033、T034 分别负责准备和实际交付。
+
+`tests/contract/budget_test.go` 直接读取原始 16 例并比较完整三元组，追加未知、已达阈值、漏备用、硬限额与重复提醒反例。通过原 Store、合成配置与测试接收端核对三种模式下的零越权。金额极值、证明错配、规则修订和提醒并发也在同一契约入口验证。
 
 ### 规划与既有实验
 
