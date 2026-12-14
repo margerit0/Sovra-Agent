@@ -210,6 +210,9 @@ func (s *Store) ReconcileUsage(ctx context.Context, id string, evidence *provide
 		if err != nil {
 			return err
 		}
+		if err = reconcileSend(ctx, tx, prior, result, *e); err != nil {
+			return err
+		}
 		if err = reconcileCharge(ctx, tx, &result, *e); err != nil {
 			return err
 		}

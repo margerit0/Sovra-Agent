@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)、T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)、T030 的[显式费用许可与预算规则](quickstart.md#go-显式费用许可与预算规则修订)、T031 的[预算判定与硬限额](quickstart.md#go-预算判定与硬限额)、T032 的[原子预留与跨期结算](quickstart.md#go-原子预留与跨期结算)和 T033 的[模型请求准备](quickstart.md#go-模型请求准备)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)、T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)、T030 的[显式费用许可与预算规则](quickstart.md#go-显式费用许可与预算规则修订)、T031 的[预算判定与硬限额](quickstart.md#go-预算判定与硬限额)、T032 的[原子预留与跨期结算](quickstart.md#go-原子预留与跨期结算)、T033 的[模型请求准备](quickstart.md#go-模型请求准备)和 T034 的[模型出口](quickstart.md#go-模型出口)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
 
 ## Technical Context
 
@@ -124,6 +124,10 @@
 **T033 模型请求准备（US-016，FR-004–006，SC-003、004，AC-06、EX-09、EX-10）**。沿用 ADR 002 单活动账本。受信控制面先提供 T026 原目标和本次披露范围，`internal/engine/prepare.go` 在事务外计算客户端内容指纹。`internal/store/dispatch.go` 在一次 write 内查重、核对当前 Eval 与 Policy 或 Ticket 与 Mandate、原尝试、路径和权限，按需调用 T032 的 reserveCharge。`internal/store/migrations/015_dispatch.sql` 按原请求保存准备与暂停记录，不新增发送状态。旧库迁移夹具同步版本和回退测试表清单。
 
 `internal/engine/prepare_test.go` 先用合成观测和临时账本验证异文、失联、旧尝试、冻结、撤权、备用和零发送，另核对并发重投、跨期、重启、恢复库及写失败回滚。T034 另行约束实际交付。原版启动器保持禁用。
+
+### T034 模型交付
+
+`internal/engine/send.go` 组织发送，`internal/runner/model_exit.go` 仅接入固定路径的合成接收端。`internal/store/send.go` 与迁移 016 关联准备轮次、意图与回执，复用同一写者及原用量、预留、授权检查。正文留在事务外。`internal/provider/input.go` 统一准备与实际文本的协议指纹。`internal/store/open.go` 约束提交与接收的先后，`dispatch.go`、`charge.go` 和 `usage.go` 共同防止重用意图与误释放。旧库测试同步迁移夹具。`tests/integration/model_exit_test.go` 先验证失败，再按实际接收次数、重启后的费用及用量记录验收。逐一插入权限变化、错误候选、证据丢失和重复调用，排除不可排序的真实出口。
 
 ### 规划与既有实验
 

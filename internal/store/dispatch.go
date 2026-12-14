@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,7 @@ func (*Preparation) UnmarshalJSON([]byte) error { return ErrUsageDenied }
 
 // Dispatch 是当时的核对结论，没有发送权。Reserved 仅表示本次新增预留。
 type Dispatch struct {
+	PreparationID string
 	provider.BudgetDecision
 	Target                              provider.UsageTarget
 	Purpose                             string
@@ -91,8 +93,11 @@ func (s *Store) PrepareDispatch(ctx context.Context, in Preparation, fingerprint
 		}
 
 		at := time.Now().UTC()
-		if err = s.checkDispatch(ctx, tx, in, r, &d, at); err != nil {
+		if err = s.checkDispatch(ctx, tx, in, r, &d, at, ""); err != nil {
 			return err
+		}
+		if d.Decision == "prepared" {
+			d.PreparationID = rand.Text()
 		}
 		// 新增值只属于本次返回。当前占用及其证明仍以 T032 账本为准。
 		snapshot := d
@@ -210,7 +215,7 @@ func priorInput(ctx context.Context, tx *sql.Tx, r provider.UsageRequest) (bool,
 	return state.Blocked != "" || state.OpenState == "failed", nil
 }
 
-func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r provider.UsageRequest, d *Dispatch, at time.Time) error {
+func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r provider.UsageRequest, d *Dispatch, at time.Time, sending string) error {
 	t := r.Target
 	frozen, err := usageFrozen(ctx, tx, t.WorkID, t.Role, t.BindingRevision)
 	if err != nil {
@@ -228,7 +233,23 @@ func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r
 	if err != nil {
 		return err
 	}
-	if prior || u.Delivery != "not_called" || u.Business != "unknown" || u.HasUsage || u.Frozen {
+	if sending == "" && u.Delivery == "not_sent" && !prior && !u.HasUsage && u.Business == "unknown" && !u.Frozen {
+		// 仅本出口有明确未发证明的旧轮次允许重准备。原证据与检查历史不变。
+		var proven bool
+		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM provider_sends WHERE request_id=? AND preparation_id=? AND state='not_sent')", t.RequestID, u.DeliveryProof.Ref).Scan(&proven); err != nil {
+			return err
+		}
+		if proven {
+			u, err = provider.Reconcile(r, nil, nil)
+			if err != nil {
+				return err
+			}
+			if _, err = insertUsageCheck(ctx, tx, t.RequestID, 0, u); err != nil {
+				return err
+			}
+		}
+	}
+	if prior || !canDispatch(u, sending) {
 		d.pause("outcome_unknown", "核对原请求、会话输入和用量记录，不重复交付。")
 		return nil
 	}
@@ -271,7 +292,7 @@ func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r
 		}
 		d.PeriodID = w.ID()
 	}
-	d.BudgetDecision, err = s.reserveCharge(ctx, tx, in.Ref, d.Purpose, facts, at)
+	d.BudgetDecision, err = s.checkCharge(ctx, tx, in.Ref, d.Purpose, facts, at, sending)
 	if errors.Is(err, provider.ErrBudgetEvidence) {
 		d.pause("bound_unknown", "核对原请求的预算证据、期间和单位。")
 		return nil

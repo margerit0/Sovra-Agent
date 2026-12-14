@@ -880,8 +880,36 @@ WSL 首次全量 race 的 `TestChargeModeChangeAndRelease/advisory` 在首次预
 
 准备阶段不启动真实客户端或模型，不验证真实额度、扣款、订阅、发送或跨机撤权顺序。完整 US-016、联装、自有云和 MVP 均未验收。
 
+## Go 模型出口
+
+**F02:T034 · 2026-12-14 · 基线 31263cf · US-016 / FR-004、FR-005、FR-007 / SC-003、SC-005 / EX-09、EX-10**。仅使用临时账本、合成文本、固定的进程内接收方和无账号测试进程。[出口契约](contracts/provider-routing.md#t034-模型出口契约)说明未发证明和重试边界。
+
+| 插入点 | 验收依据 |
+|---|---|
+| 意图事务失败、恢复库、无可用出口 | 接收零次，不返回发送权。 |
+| 意图提交后、最终交接前 | 改文、错操作、旧代次、撤销、停止、冻结、失联、预算变化、缺备用覆盖、额外付费或独立交接证据均阻断。 |
+| 并发重投与控制提交 | 八次争用只接收一次。控制提交返回后计数不再增加。再次准备和独立预留不能绕开意图。 |
+| 进程退出、回执写失败、跨日 | 保留 200 单位占用。旧轮次证明不退款。可证未发才重新准备。迟到实付 123 重投只结算一次。 |
+| 三种预算模式 | 仅提醒返回超限提示且可交接。各模式撤销后均无新增接收。 |
+
+### 复现 T034
+
+复用[复现 T031](#复现-t031)的双端环境及完整验证命令，保留 T032、T033 专项，跨包回归模式开头用 `^Test(ModelExit|Prepare|Charge|Budget|`，包列表含 `./internal/engine`。Windows 全量 race 加 `-p 3`。WSL 使用 Linux 本地新临时目录。两端另执行以下命令，格式检查应无输出。
+
+```sh
+gofmt -l internal/engine/prepare.go internal/engine/send.go internal/runner/model_exit.go internal/provider/input.go internal/store/open.go internal/store/dispatch.go internal/store/charge.go internal/store/usage.go internal/store/send.go tests/integration/model_exit_test.go
+go test -count=1 -v -timeout=90s -run '^TestModelExit' ./tests/integration
+go test -race -count=10 -v -timeout=180s -run '^TestModelExit(ConcurrentControl|Once)$' ./tests/integration
+```
+
+首次接口缺失和运行时失败见本机 `.sovra/t034-red.log`、`t034-runtime-red.log`。追加反例见 `t034-proof-red.log` 和 `t034-interleave-red.log`，覆盖错误轮次、活跃交接被退款、迟到回执与独立可能已发事实。仅提醒反例的预期同步为达到阈值时应返回提示。修正后见 `t034-proof-fixed.log` 和 `t034-interleave-fixed.log`。
+
+**双端结果**。Windows 与 WSL Ubuntu-24.04 均用 Go 1.27.5 和 SQLite 3.54.1。模块、格式、vet、SDD、前置检查和清单 16/16 通过。每端模型出口 12 个顶层及 21 个子例，准备 10 项、费用 19 项、预算 11 项含 16 向量，跨包回归 284 项。全量普通及 race 各 324 项，两组并发用例加 race 各重复 10 次。Windows 仅 `TestObserveFileGuards/symlink` 因无创建权限跳过，WSL 同例通过。每端六套 Python 分别通过 8、13、31、66、4、2 项，共 124 项。见本机 `.sovra/t034-run-{windows,linux}-verification.log`、`t034-audit.log` 与分项日志。
+
+仅验证隔离出口。未验收真实客户端、订阅、硬限额、付费、真实管理身份、跨机顺序、断电、自有云、完整 US-016、EX-09/10 或 MVP。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T034–T039 的模型出口、改选和恢复尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T035–T039 的改选、恢复和角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

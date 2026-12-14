@@ -154,6 +154,10 @@ func chargeHistory(ctx context.Context, tx *sql.Tx, p provider.BudgetPolicy, w W
 }
 
 func (s *Store) reserveCharge(ctx context.Context, tx *sql.Tx, ref WorkRef, purpose string, f provider.BudgetFacts, at time.Time) (provider.BudgetDecision, error) {
+	return s.checkCharge(ctx, tx, ref, purpose, f, at, "")
+}
+
+func (s *Store) checkCharge(ctx context.Context, tx *sql.Tx, ref WorkRef, purpose string, f provider.BudgetFacts, at time.Time, sending string) (provider.BudgetDecision, error) {
 	var none provider.BudgetDecision
 	id := f.Target.RequestID
 	r, err := loadUsageRequest(ctx, tx, id)
@@ -176,7 +180,7 @@ func (s *Store) reserveCharge(ctx context.Context, tx *sql.Tx, ref WorkRef, purp
 	}
 	// 只有尚无任何调用事实的纯预留可以原地换期。possible、已发、
 	// 已取消或证据相互矛盾的原请求都不能靠重复预算检查重新占用。
-	if u.Delivery != "not_called" || u.Business != "unknown" || u.HasUsage || u.Frozen {
+	if !canDispatch(u, sending) {
 		return none, ErrUsageConflict
 	}
 	p, err := loadBudgetPolicy(ctx, tx, r.Target.ProfileID)
@@ -191,8 +195,9 @@ func (s *Store) reserveCharge(ctx context.Context, tx *sql.Tx, ref WorkRef, purp
 	var oldRev int64
 	var oldStart, oldEnd, oldHold sql.NullInt64
 	var oldBasis string
-	err = tx.QueryRowContext(ctx, "SELECT policy_revision,start_utc,end_utc,hold,basis FROM provider_charges WHERE request_id=?", id).
-		Scan(&oldRev, &oldStart, &oldEnd, &oldHold, &oldBasis)
+	var released bool
+	err = tx.QueryRowContext(ctx, "SELECT policy_revision,start_utc,end_utc,hold,basis,released FROM provider_charges WHERE request_id=? AND profile_id=? AND actual IS NULL AND uncertain=0", id, p.ProfileID).
+		Scan(&oldRev, &oldStart, &oldEnd, &oldHold, &oldBasis, &released)
 	exists := err == nil
 	if !exists && !errors.Is(err, sql.ErrNoRows) {
 		return none, err
@@ -223,7 +228,10 @@ func (s *Store) reserveCharge(ctx context.Context, tx *sql.Tx, ref WorkRef, purp
 	if err != nil || d.Decision != "prepared" {
 		return d, err
 	}
-	same := exists && oldRev == p.Revision && (p.Mode == "off" || oldStart.Int64 == w.Start.Unix() && oldEnd.Int64 == w.End.Unix())
+	same := exists && !released && oldRev == p.Revision && (p.Mode == "off" || oldStart.Int64 == w.Start.Unix() && oldEnd.Int64 == w.End.Unix())
+	if sending != "" && !same {
+		return none, ErrUsageConflict
+	}
 	if same {
 		if oldBasis != d.Basis || oldHold.Int64 != d.Reserved {
 			return none, ErrUsageConflict
@@ -262,7 +270,7 @@ func (s *Store) reserveCharge(ctx context.Context, tx *sql.Tx, ref WorkRef, purp
 	_, err = tx.ExecContext(ctx, `INSERT INTO provider_charges
  (request_id,profile_id,policy_revision,booked_utc,start_utc,end_utc,basis,proof,currency,precision,upper_bound,hold)
  VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
- ON CONFLICT(request_id) DO UPDATE SET policy_revision=excluded.policy_revision,booked_utc=excluded.booked_utc,
+ ON CONFLICT(request_id) DO UPDATE SET released=0,policy_revision=excluded.policy_revision,booked_utc=excluded.booked_utc,
  start_utc=excluded.start_utc,end_utc=excluded.end_utc,basis=excluded.basis,proof=excluded.proof,
  currency=excluded.currency,precision=excluded.precision,upper_bound=excluded.upper_bound,hold=excluded.hold`,
 		id, p.ProfileID, p.Revision, at.Unix(), start, end, d.Basis, proof, currency, p.Precision, upper, upper)

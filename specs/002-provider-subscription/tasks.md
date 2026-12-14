@@ -113,7 +113,8 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
   - 按 [data-model.md](data-model.md)：`Dispatch.request_id`、`Dispatch.work_id`、`Dispatch.role`、`Dispatch.operation_id`、`Dispatch.attempt`、`Dispatch.binding_revision`、`Dispatch.runner_id`、`Dispatch.policy_versions`、`Dispatch.fingerprint`、`Dispatch.state`、`Dispatch.result_ref`、`Dispatch.time`。
   - 2026-12-14：[模型请求准备双端隔离验证](quickstart.md#go-模型请求准备)通过。迁移 015 按原请求保存准备或暂停结论。接单前核对当前 Policy 与 Eval，接单后核对 Mandate 和角色对应的执行权。查重、核路径和预留同事务，准备发送零次。双端专项、回归、vet、全量普通及 race、各 124 项 Python 和 SDD 通过。WSL 首轮费用许可用例失败，单独复测及全套重跑通过，原因待确认。仅勾选 T033，未实施最终出口，真实验收未开始。
 
-- [ ] T034 [US2] 在 `internal/runner/model_exit.go`、`internal/engine/send.go` 持久化发送意图并在每次真实交接处复核内容、授权、代次、路由集合及额度；验：`tests/integration/model_exit_test.go` 对内部重试、备用、额外额度、停止和撤销插入屏障，不能排序或无法约束则禁用；崩溃未知不释放，可证未发才重新准备。〔US-016；FR-004、FR-005、FR-007；SC-003、SC-005；EX-09、EX-10；依赖：T029、T033；隔离〕
+- [X] T034 [US2] 在 `internal/runner/model_exit.go`、`internal/engine/send.go` 持久化发送意图并在每次真实交接处复核内容、授权、代次、路由集合及额度；验：`tests/integration/model_exit_test.go` 对内部重试、备用、额外额度、停止和撤销插入屏障，不能排序或无法约束则禁用；崩溃未知不释放，可证未发才重新准备。〔US-016；FR-004、FR-005、FR-007；SC-003、SC-005；EX-09、EX-10；依赖：T029、T033；隔离〕
+  - 2026-12-14：[模型出口双端隔离验证](quickstart.md#go-模型出口)通过。迁移 016 保存发送意图和回执，交接复核执行权、内容、候选及费用，独立证据或结果不明时禁止重发。进程退出、回执丢失、撤权和未发后重新准备均实测。两端专项、回归、vet、全量普通及 race、各 124 项 Python 和 SDD 通过。仅勾选 T034，真实出口未开放。
 
 - [ ] T035 [US2] 在 `internal/engine/switch.go` 冻结原出口，核在途后按修订切指定角色；验：`tests/integration/switch_test.go` 甲留 A、乙继承 B，合法池内轮换，无法隔离或切换失败则暂停，未改选角色、全局配置和旧用量不变。〔US-016；FR-003、FR-004、FR-006；SC-003、SC-004；EX-09；依赖：T034；隔离〕
 
