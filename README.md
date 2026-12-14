@@ -16,7 +16,9 @@ F02:T030 已通过双端[显式费用许可与预算规则验证](specs/002-prov
 
 F02:T031 已通过 Windows 和 WSL 的[预算判定与硬限额隔离验证](specs/002-provider-subscription/quickstart.md#go-预算判定与硬限额)。严格模式核对整次费用上界或同范围强制限额，证据不足或额度耗尽时暂停。仅提醒模式区分已达阈值与金额未知，同批重投不重复提醒。`go test -count=1 -v -run '^TestBudget' ./tests/contract` 可复现原 16 例和追加反例。判定只给出建议预留值。
 
-F02:T032 在同一 SQLite 账本实现[按配置原子预留与跨期结算](specs/002-provider-subscription/quickstart.md#go-原子预留与跨期结算)。余额 300 时，两个角色并发各申请 200 只通过一笔。未知占用跨重启保留，迟到实付归原窗口，超界保留全额并冻结原路径。`go test -count=1 -v -timeout=90s -run '^TestCharge' ./internal/store` 可复现。仅用合成发送证据，未接入模型准备、实际发送或真实扣款。
+F02:T032 在同一 SQLite 账本实现[按配置原子预留与跨期结算](specs/002-provider-subscription/quickstart.md#go-原子预留与跨期结算)。余额 300 时，两个角色并发各申请 200 只通过一笔。未知占用跨重启保留，迟到实付归原窗口，超界保留全额并冻结原路径。`go test -count=1 -v -timeout=90s -run '^TestCharge' ./internal/store` 可复现。该阶段仅用合成发送证据。
+
+F02:T033 实现[模型请求准备](specs/002-provider-subscription/quickstart.md#go-模型请求准备)。接单前按当前 Policy 核对评估，接单后按原 Mandate 核对工单。原请求查重、路径检查和费用预留在同一事务完成。失联保留原工作，订阅失效不启用 API。运行 `go test -count=1 -v -timeout=90s -run '^TestPrepare' ./internal/engine` 复现。准备阶段发送零次，实际发送和真实费用尚未验收。
 
 `go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。这条重启用例的来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。
 
@@ -28,7 +30,7 @@ F02:T032 在同一 SQLite 账本实现[按配置原子预留与跨期结算](spe
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T032 已完成，后续按 [F02 生产清单](specs/002-provider-subscription/tasks.md#go-生产任务) 单独委托；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
+| 下一步从哪里开发、哪些任务要先授权 | [生产任务与验收索引](docs/mvp-delivery.md) · F02:T033 已完成，后续按 [F02 生产清单](specs/002-provider-subscription/tasks.md#go-生产任务) 单独委托；[F01:T029](specs/001-issue-to-result/tasks.md#go-生产任务) 等待 F02:T039、F03:T049 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |

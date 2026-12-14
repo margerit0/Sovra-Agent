@@ -153,7 +153,7 @@ func TestCodexMigrationFrom010KeepsOriginalUsage(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 14 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 15 || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	bound, err := s.Bind(t.Context(), ref, in, &obs)

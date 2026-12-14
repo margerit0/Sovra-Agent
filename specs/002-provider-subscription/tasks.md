@@ -109,8 +109,9 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
   - 按 [data-model.md](data-model.md)：`Window.profile_id`、`Window.start_utc`、`Window.end_utc`、`Charge.request_id`、`Charge.window`、`Charge.upper`、`Charge.hold`、`Charge.estimate`、`Charge.actual`、`Charge.evidence_ref`。
   - 2026-12-14：[原子预留与跨期结算双端隔离验证](quickstart.md#go-原子预留与跨期结算)通过。迁移 014 复用原 Store 和用量去重。余额 300 双抢 200 只过一笔。换期、规则切换、进程退出和重投不重复占用或释放，迟到实付回原窗口，超界保留全额并冻结。Windows 与 WSL 通过专项、回归、vet、全量普通及 race、各 124 项 Python 和 SDD。仅勾选 T032，未实施准备与发送，真实费用未验收。
 
-- [ ] T033 [US2] 在 `internal/engine/prepare.go`、`internal/store/dispatch.go` 区分接单前 Policy 与接单后 Mandate，查重、核路径和预留同事务，不在事务内调用模型；验：`internal/engine/prepare_test.go` 原键异文隔离，失联时保留原事件或工单，订阅失效不启用 API，准备阶段发送零次。〔US-016；FR-004、FR-005、FR-006；SC-003、SC-004；EX-09、EX-10、AC-06；依赖：T032；隔离〕
+- [X] T033 [US2] 在 `internal/engine/prepare.go`、`internal/store/dispatch.go` 区分接单前 Policy 与接单后 Mandate，查重、核路径和预留同事务，不在事务内调用模型；验：`internal/engine/prepare_test.go` 原键异文隔离，失联时保留原事件或工单，订阅失效不启用 API，准备阶段发送零次。〔US-016；FR-004、FR-005、FR-006；SC-003、SC-004；EX-09、EX-10、AC-06；依赖：T032；隔离〕
   - 按 [data-model.md](data-model.md)：`Dispatch.request_id`、`Dispatch.work_id`、`Dispatch.role`、`Dispatch.operation_id`、`Dispatch.attempt`、`Dispatch.binding_revision`、`Dispatch.runner_id`、`Dispatch.policy_versions`、`Dispatch.fingerprint`、`Dispatch.state`、`Dispatch.result_ref`、`Dispatch.time`。
+  - 2026-12-14：[模型请求准备双端隔离验证](quickstart.md#go-模型请求准备)通过。迁移 015 按原请求保存准备或暂停结论。接单前核对当前 Policy 与 Eval，接单后核对 Mandate 和角色对应的执行权。查重、核路径和预留同事务，准备发送零次。双端专项、回归、vet、全量普通及 race、各 124 项 Python 和 SDD 通过。WSL 首轮费用许可用例失败，单独复测及全套重跑通过，原因待确认。仅勾选 T033，未实施最终出口，真实验收未开始。
 
 - [ ] T034 [US2] 在 `internal/runner/model_exit.go`、`internal/engine/send.go` 持久化发送意图并在每次真实交接处复核内容、授权、代次、路由集合及额度；验：`tests/integration/model_exit_test.go` 对内部重试、备用、额外额度、停止和撤销插入屏障，不能排序或无法约束则禁用；崩溃未知不释放，可证未发才重新准备。〔US-016；FR-004、FR-005、FR-007；SC-003、SC-005；EX-09、EX-10；依赖：T029、T033；隔离〕
 

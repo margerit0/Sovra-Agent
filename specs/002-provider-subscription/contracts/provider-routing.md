@@ -207,6 +207,16 @@ JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化�
 - `ReconcileUsage` 继续接收独立用量与发送凭据。`delivery=sent` 的时间是原调用时间，账单到达时间不改变窗口。`not_sent` 须有独立证据，初始 `not_called`、停止、撤销、断线和重启均不触发退款。池级证据及估算不结算。差异码 `charge_overrun`、`charge_unit`、`charge_period` 分别表示超界、单位不符和越期交付。原差异冻结与费用变化原子提交。
 - 后续准备必须复用同一写事务内的 `reserveCharge`。单独读取预留、历史或许可均不能授权实际发送。T032 不提供准备、发送、自动重试或解冻入口。
 
+### T033 的 Go 准备入口
+
+`engine.Prepare(ctx, ledger, in, text)` 由受信控制面调用。先用 T026 登记原操作。传入 `store.Preparation` 的原目标、工作引用和当前 Eval 或 Assignment，另给出已按用途过滤的文本、本次内容获准披露的完整路径集合 `Allowed`、受信设备观测、额度状态 `Quota` 和费用证据。此结构拒绝 JSON 反序列化。Engine 在写锁外按 Codex 或 Claude 文本协议计算指纹。只支持非空、不含 NUL、至多 32 KiB 的 UTF-8 文本。
+
+- `Store.PrepareDispatch` 用一次普通写事务重读原请求。原目标、操作或内容不符，以及已登记的用途被改变，均返回 `ErrUsageConflict`。无当前执行权返回 `paused/work_denied`。恢复库拒绝重投。授权分支见[准备记录](../data-model.md#t033-的准备记录)。
+- 证据冻结返回 `evidence_mismatch`。原调用已有交付、结果或用量事实，原协议有本次输入、未明输入或会话阻断时，返回 `outcome_unknown` 待核对。准备不清理原记录。
+- 重检固定配置，不能以历史 `bound` 代替观测。本次完整候选集合须与最近绑定核对一致且逐项获准披露。观测不得早于该核对。认证、隔离或任一备用不合格均暂停。只有 `Quota=available` 通过，`exhausted` 和未知分别返回 `quota_exhausted`、`quota_unknown`。恢复时由受信端重新核对原路径。
+- 全订阅不写费用占用。含付费候选时，单条当前许可须覆盖全部付费路径和原角色、项目、用途。按 T032 重算规则和窗口，严格预留与本次记录一起提交。保留仅提醒的判定及通知依据。提交失败返回空结果和错误。
+- 成功只返回 `store.Dispatch` 的准备结论，没有模型或渠道调用。失联时保留原事件或原工单，重新评估和接单仍走 F01。T034 负责发送前再次核对。
+
 ### 费用准备样例
 
 下面是虚构的设备观测。`manager` 可为 `native`、`cc_switch`、`magpie` 或 `unknown`，与 `forwarded` 相互独立。`billing` 区分 `subscription`、`extra_paid`、`metered`、`unknown`。`constrained` 表示能在发送时强制限定集合，而非仅观察到当前首选项。
