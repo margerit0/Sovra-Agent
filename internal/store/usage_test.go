@@ -296,7 +296,7 @@ func TestUsageMigrationFrom009KeepsBindingAndOrigin(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 17 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 18 || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	got, err := s.Bind(t.Context(), ref, in, &obs)

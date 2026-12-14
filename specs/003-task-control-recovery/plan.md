@@ -59,6 +59,14 @@
 
 ## Project Structure
 
+### T031 工单阶段与执行代次 · 2026-12-14
+
+US-003 的 FR-001、SC-001 本轮只核对执行隔离。F01:T021 已提供单写事务、每单唯一活动尝试和工作区约束。沿用原接单决定与 Mandate，不以会话或名额授予执行权。
+
+- `internal/domain/execution.go` 定义阶段和尝试位置。保留 F01 的 queued、running、reconciling，区分可推进的 running 与等待核对。`internal/protocol/local.go` 在原 Assignment 携带本次逻辑会话引用、Runner 和名额。空值表示未指定，原全本地调用无须虚构设备或会话。
+- `internal/store/attempt.go`、`worker.go` 和 `evidence.go` 共用派工、核权与结束路径。由 Engine 按原尝试换代，在同单交付锁和写事务内作废旧尝试、沿用绑定并递增代次。`internal/store/migrations/018_attempt.sql` 扩展原 assignments，保护代次。Store、`internal/engine/prepare_test.go` 和 `tests/integration/` 的旧版迁移夹具同步还原原表。
+- `internal/store/attempt_test.go` 先验证并发首派、迟到报告、代次回退和两单同名文件，再覆盖并发换代、回滚、重开和未明调用。T032 输入、T033 名额分配、控制与自动恢复另验，完整 AC-18 仍待联验。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

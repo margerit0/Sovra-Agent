@@ -91,7 +91,7 @@ T001–T030 的证据不变。生产 [US1]–[US6] 依次对应 US-003、US-007�
 
 沿用 F01 创建的 Ticket 和 Mandate；不从测试数据或 Worker 创建授权。
 
-- [ ] T031 [P] 在 `internal/domain/execution.go`、`internal/store/attempt.go` 扩展工单阶段和单调执行代次；验：`internal/store/attempt_test.go` 竞争同一工单仅一有效尝试，两单同名文件不串授权、工作区或结果。〔US-003；FR-001；SC-001；AC-18；依赖：F01:T021；隔离〕
+- [X] T031 [P] 在 `internal/domain/execution.go`、`internal/store/attempt.go` 扩展工单阶段和单调执行代次；验：`internal/store/attempt_test.go` 竞争同一工单仅一有效尝试，两单同名文件不串授权、工作区或结果。〔US-003；FR-001；SC-001；AC-18；依赖：F01:T021；隔离〕
   - 按 [data-model.md](data-model.md)：`Ticket.ticket_id`、`Ticket.requester`、`Ticket.mandate_id`、`Ticket.workspace_id`、`Ticket.phase`、`Ticket.epoch`、`Ticket.instruction_rev`、`Mandate.mandate_id`、`Mandate.basis`、`Mandate.scope`、`Mandate.policy_rev`、`Mandate.status`、`Attempt.attempt_id`、`Attempt.ticket_id`、`Attempt.epoch`、`Attempt.session_ref`、`Attempt.runner_id`、`Attempt.slot`。
 
 ### 生产 2 · 已送达不等于已处理

@@ -22,6 +22,11 @@ import (
 	"sovra/internal/store"
 )
 
+const dropAttemptSchema = `DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
+ALTER TABLE assignments DROP COLUMN slot;
+ALTER TABLE assignments DROP COLUMN runner_id;
+ALTER TABLE assignments DROP COLUMN session_ref;`
+
 func switchProfile(client, billing string) provider.Profile {
 	return provider.Profile{ID: "profile-b", Revision: 3, Client: client, Manager: "native", Forwarded: new(false),
 		Routes: []provider.Route{{Service: "service-b", AccountRef: "account-b", Billing: billing}}}
@@ -775,7 +780,7 @@ func switchDowngrade016(t *testing.T, x *exitCase) *sql.DB {
 	t.Helper()
 	exitCheck(t, x.s.Close())
 	db := x.db(t)
-	_, err := db.Exec(`DROP TABLE provider_binding_holds; DROP TABLE provider_switches;
+	_, err := db.Exec(dropAttemptSchema + `DROP TABLE provider_binding_holds; DROP TABLE provider_switches;
 CREATE TABLE old_bindings (
 work_id TEXT NOT NULL, trigger_id INTEGER NOT NULL REFERENCES triggers(id), role TEXT NOT NULL CHECK(role IN ('router','worker')),
 revision INTEGER NOT NULL CHECK(revision>0), runner_id TEXT NOT NULL, layer TEXT NOT NULL CHECK(layer IN ('task','role','external','native')), profile TEXT NOT NULL,
@@ -814,7 +819,7 @@ func TestSwitchMigrationPreserves016Facts(t *testing.T) {
 				t.Fatal("016 升级改写旧事实")
 			}
 			db = x.db(t)
-			exitCount(t, db, "PRAGMA user_version", 17)
+			exitCount(t, db, "PRAGMA user_version", 18)
 			exitCount(t, db, "SELECT count(*) FROM pragma_foreign_key_check", 0)
 			exitCount(t, db, "SELECT count(*) FROM provider_management_operations", 2)
 			exitCount(t, db, "SELECT hold FROM provider_charges", 200)

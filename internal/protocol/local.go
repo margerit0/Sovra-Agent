@@ -24,6 +24,7 @@ type Assignment struct {
 	TicketID, Epoch, Instruction int64
 	AssignmentID, AttemptID      string
 	Workspace                    Workspace
+	Placement                    domain.Placement
 	Strength                     domain.Strength
 }
 

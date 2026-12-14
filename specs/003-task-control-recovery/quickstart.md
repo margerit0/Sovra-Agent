@@ -119,8 +119,36 @@ pwsh -NoProfile -File spikes/task_control_recovery/test_local_pipe.ps1
 | 回归 | Python 3.13.5：F01 13、F02 31、F03 66，共 110 个测试通过；17 组序列和 24 种排列为子用例，不另加总 | 不等同于 41 个场景在真实平台验收通过 |
 | T025–T028 真实联验 | 未执行。需分别批准客户端与用量、平台退出与写入、工作区与渠道、真实身份与策略验证 | 不解除真实写入限制 |
 
-## Go 生产验证入口（计划，尚未运行）
+## Go 生产验证入口
 
 [生产任务](tasks.md#go-生产任务) T031–T049：使用虚拟时钟和独立收件端，进程类反例先用替身；T026 才在授权的可丢弃环境检查真实进程树、管理身份及执行顺序。T028 分列 MVP 原对话与后续 V1 证据。
 
-有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。
+在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。
+
+### T031 工单阶段与执行代次
+
+本节只验证 US-003 的执行隔离。用合成事件经过 Gate、Eval 建立授权，使用临时 SQLite、独立临时目录和受控工具回调。关闭真实出口，依赖只取本地缓存。Windows 和 WSL 分别在仓库根运行，WSL 的临时根在 Linux 文件系统上。
+
+```sh
+go test -race -count=10 -v -run '^TestAttempt' ./internal/store
+go test -race -count=1 -v -run '^Test(Attempt|Assignment|OriginalCall|Report|Revoke|UnknownBlocksWorkspace|SwitchMigration|PrepareMigration)' ./internal/store ./tests/contract ./tests/integration ./internal/engine
+go test -count=1 -v -timeout=600s ./...
+go test -race -count=1 -v -timeout=600s ./...
+go vet ./...
+python -B -m unittest discover -s spikes/task_control_recovery -v
+python tools/check_sdd.py
+git diff --check
+```
+
+| 反例或对照 | 判据 |
+|---|---|
+| 16 方争首派，16 方持同一原尝试争换代 | 各只有一方成功，活动记录各一条。换代保留原工作区和指令，代次 1 → 2，旧尝试与旧回执均不能推进。 |
+| 报告与换代争同一代 | 仅先提交者生效。结束时同事务提高代次，重复报告不入账。换代先提交时旧报告为零，新尝试可提交。 |
+| 插入下一尝试失败、调用结果未知、重开 017 账本 | 登记失败原子回滚，未明时拒绝换代。重开后为 reconciling，无活动尝试，不能凭旧执行权复工。禁止回退代次、未知阶段及核对中派工。 |
+| 两单同仓库、同名 `labels.json`、同一操作键 | 甲可编辑，乙只读。拒绝共用工作区、跨单调用号和权限拼接。独立读取文件及原调用结果摘要，撤销甲后乙仍可登记读取。 |
+
+双端在基线 `4ee3146` 先跑首派与结束、代次回退和同名文件三个测试。首派唯一和同名文件对照成立，但提交 `waiting` 报告结束尝试后仍是第 1 代，且直接写回第 0 代成功。迁移 018 沿用原唯一索引，增加代次保护，报告结束和尝试交接均更新原工单。普通重试沿用原尝试。
+
+**2026-12-14 隔离实测**。Windows 与 WSL 均用 Go 1.27.5。全量和重复测试分别加 `-p 3`、`-p 2`。双端各通过 7 项 × 10 轮并发回归和跨包定向 18 项。全量普通及 race 各通过 379 个顶层测试，未报告数据竞争。Windows 仅 `TestObserveFileGuards/symlink` 因文件符号链接权限跳过，WSL 实跑通过。六套 Python 回归各 124 项，含 F03 的 66 项。7 个迁移测试文件仅规范化换行后，双端再次通过 gofmt、go vet 及 `-race -run '^Test(Attempt|.*Migration|GitHub|Github)'` 的 31 项测试。SDD 和差异检查见本轮交接。
+
+本项不处理输入位置、满载调度、自动恢复或跨机写入。未运行真实客户端、账号、外部渠道或付费调用，不能据此判定完整 AC-18 通过。

@@ -31,6 +31,11 @@ type preparationCase struct {
 	in      store.Preparation
 }
 
+const dropAttemptSchema = `DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
+ALTER TABLE assignments DROP COLUMN slot;
+ALTER TABLE assignments DROP COLUMN runner_id;
+ALTER TABLE assignments DROP COLUMN session_ref;`
+
 func checkPrep(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
@@ -431,12 +436,12 @@ func TestPrepareMigrationAndWindow(t *testing.T) {
 	checkPrep(t, x.s.Close())
 	db := x.db(t)
 	// 模拟 014 的前一天纯预留。升级不能把它直接当作准备记录。
-	_, err = db.Exec("DROP TABLE provider_binding_holds; DROP TABLE provider_switches; DROP TABLE provider_sends; DROP TABLE provider_dispatches; PRAGMA user_version=14; UPDATE provider_charges SET start_utc=start_utc-86400,end_utc=end_utc-86400,booked_utc=booked_utc-86400; UPDATE provider_budget_windows SET start_utc=start_utc-86400,end_utc=end_utc-86400")
+	_, err = db.Exec(dropAttemptSchema + "DROP TABLE provider_binding_holds; DROP TABLE provider_switches; DROP TABLE provider_sends; DROP TABLE provider_dispatches; PRAGMA user_version=14; UPDATE provider_charges SET start_utc=start_utc-86400,end_utc=end_utc-86400,booked_utc=booked_utc-86400; UPDATE provider_budget_windows SET start_utc=start_utc-86400,end_utc=end_utc-86400")
 	checkPrep(t, err)
 	checkPrep(t, db.Close())
 	x.s = open(t, x.loc)
 	db = x.db(t)
-	prepCount(t, db, "PRAGMA user_version", 17)
+	prepCount(t, db, "PRAGMA user_version", 18)
 	prepCount(t, db, "SELECT count(*) FROM provider_dispatches", 0)
 	a, _, err := x.s.BeginEval(ctx, 1)
 	checkPrep(t, err)

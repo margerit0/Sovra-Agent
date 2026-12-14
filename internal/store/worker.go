@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"sync"
-	"unicode/utf8"
 
 	"sovra/internal/protocol"
 )
@@ -26,43 +25,16 @@ func interruptWorkers(tx *sql.Tx) error {
 	return err
 }
 
-func (s *Store) Assign(ctx context.Context, id int64, b protocol.Workspace) (protocol.Assignment, error) {
-	if b.ID == "" || b.Base == "" || b.Target == "" || !utf8.ValidString(b.ID) || !utf8.ValidString(b.Base) || !utf8.ValidString(b.Target) {
-		return protocol.Assignment{}, protocol.ErrDenied
-	}
-	a := protocol.Assignment{TicketID: id, Workspace: b, AssignmentID: rand.Text(), AttemptID: rand.Text()}
-	err := s.write(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRow(`SELECT m.strength FROM tickets t JOIN mandates m ON m.id=t.mandate_id
- JOIN decisions d ON d.id=m.decision_id WHERE t.id=? AND t.phase='queued' AND m.status='valid'
- AND m.repository=? AND m.scope=? AND d.state='accepted'`, id, b.Repository, b.Scope).Scan(&a.Strength)
-		if errors.Is(err, sql.ErrNoRows) {
-			return protocol.ErrDenied
-		}
-		if err != nil {
-			return err
-		}
-		if _, err = tx.Exec(`INSERT INTO workspace_bindings(ticket_id,workspace_id,base_ref,target) VALUES(?,?,?,?)`, id, b.ID, b.Base, b.Target); err != nil {
-			return err
-		}
-		if err = tx.QueryRow(`UPDATE tickets SET phase='running',epoch=epoch+1 WHERE id=? RETURNING epoch,instruction_rev`, id).Scan(&a.Epoch, &a.Instruction); err != nil {
-			return err
-		}
-		_, err = tx.Exec(`INSERT INTO assignments(assignment_id,attempt_id,ticket_id,epoch,state) VALUES(?,?,?,?,'active')`, a.AssignmentID, a.AttemptID, id, a.Epoch)
-		return err
-	})
-	if err != nil {
-		return protocol.Assignment{}, err
-	}
-	return a, nil
-}
-
 func currentWorker(tx *sql.Tx, a protocol.Assignment) error {
 	var ok bool
 	err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tickets t JOIN assignments a ON a.ticket_id=t.id
  JOIN mandates m ON m.id=t.mandate_id JOIN workspace_bindings b ON b.ticket_id=t.id
  WHERE t.id=? AND t.phase='running' AND m.status='valid' AND t.epoch=? AND t.instruction_rev=?
  AND a.assignment_id=? AND a.attempt_id=? AND a.epoch=t.epoch AND a.state='active'
- AND b.workspace_id=? AND b.base_ref=? AND b.target=? AND m.repository=? AND m.scope=? AND m.strength=?)`, a.TicketID, a.Epoch, a.Instruction, a.AssignmentID, a.AttemptID, a.Workspace.ID, a.Workspace.Base, a.Workspace.Target, a.Workspace.Repository, a.Workspace.Scope, a.Strength).Scan(&ok)
+ AND a.session_ref=? AND a.runner_id=? AND a.slot=?
+ AND b.workspace_id=? AND b.base_ref=? AND b.target=? AND m.repository=? AND m.scope=? AND m.strength=?)`, a.TicketID, a.Epoch, a.Instruction,
+		a.AssignmentID, a.AttemptID, a.Placement.SessionRef, a.Placement.RunnerID, a.Placement.Slot,
+		a.Workspace.ID, a.Workspace.Base, a.Workspace.Target, a.Workspace.Repository, a.Workspace.Scope, a.Strength).Scan(&ok)
 	if err == nil && !ok {
 		return protocol.ErrDenied
 	}

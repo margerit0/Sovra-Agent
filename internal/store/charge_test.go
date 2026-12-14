@@ -453,7 +453,12 @@ func TestChargeProcessBoundaries(t *testing.T) {
 	x.check(t, x.facts(t, x.request(t, "b"), 200), "paused", 0)
 }
 
-const dropChargeSchema = "DROP TABLE provider_binding_holds; DROP TABLE provider_switches; DROP TABLE provider_sends; DROP TABLE provider_dispatches; DROP TABLE provider_charges; DROP TABLE provider_budget_windows; DROP TABLE provider_charge_gaps;"
+const dropAttemptSchema = `DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
+ALTER TABLE assignments DROP COLUMN slot;
+ALTER TABLE assignments DROP COLUMN runner_id;
+ALTER TABLE assignments DROP COLUMN session_ref;`
+
+const dropChargeSchema = dropAttemptSchema + "DROP TABLE provider_binding_holds; DROP TABLE provider_switches; DROP TABLE provider_sends; DROP TABLE provider_dispatches; DROP TABLE provider_charges; DROP TABLE provider_budget_windows; DROP TABLE provider_charge_gaps;"
 
 func TestChargeConcurrentDuplicateAndProof(t *testing.T) {
 	x := chargeFixture(t, "strict")

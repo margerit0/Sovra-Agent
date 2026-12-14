@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 
+	"sovra/internal/domain"
 	"sovra/internal/protocol"
 )
 
@@ -26,15 +27,8 @@ type Report struct {
 }
 
 func (r Report) check(tx *sql.Tx) error {
-	if err := currentWorker(tx, r.Assignment); err != nil {
+	if err := settledWorker(tx, r.Assignment); err != nil {
 		return err
-	}
-	var blocked bool
-	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tool_calls WHERE ticket_id=? AND state IN ('dispatching','unknown'))`, r.Assignment.TicketID).Scan(&blocked); err != nil {
-		return err
-	}
-	if blocked {
-		return protocol.ErrUnknown
 	}
 	empty := protocol.Fact{DataDigest: protocol.Digest(nil)}
 	if r.Status == "waiting" {
@@ -197,16 +191,17 @@ func (s *Store) CommitReport(ctx context.Context, r Report, patch []byte, checkV
 func (r Report) commit(tx *sql.Tx) error {
 	a := r.Assignment
 	var turn int64
-	var version, kind, phase string
+	var version, kind string
+	var phase domain.Phase
 	switch r.Status {
 	case "ready":
-		version, kind, phase = r.Patch.DataDigest, "delivery", "closed"
+		version, kind, phase = r.Patch.DataDigest, "delivery", domain.Closed
 	case "failed":
-		version, kind, phase = r.Verification.Ref(), "failure", "failed"
+		version, kind, phase = r.Verification.Ref(), "failure", domain.Failed
 	case "waiting":
-		phase = "waiting"
+		phase = domain.Waiting
 	case "retry":
-		phase = "running"
+		phase = domain.Running
 	}
 	err := tx.QueryRow(`INSERT INTO main_turns(trigger_id,ticket_id,outcome,question_ref,result_ref)
  SELECT trigger_id,ticket_id,?,?,? FROM confirmation_intents WHERE ticket_id=? AND state='queued' RETURNING seq`, r.Status, r.QuestionRef, version, a.TicketID).Scan(&turn)
@@ -223,13 +218,13 @@ func (r Report) commit(tx *sql.Tx) error {
 			return err
 		}
 	}
-	if phase == "running" {
+	if phase == domain.Running {
 		return nil
 	}
-	if _, err = tx.Exec(`UPDATE assignments SET state='ended' WHERE attempt_id=?`, a.AttemptID); err != nil {
+	if err = endAttempt(tx, a); err != nil {
 		return err
 	}
-	_, err = tx.Exec(`UPDATE tickets SET phase=? WHERE id=?`, phase, a.TicketID)
+	_, err = tx.Exec(`UPDATE tickets SET phase=?,epoch=epoch+1 WHERE id=?`, phase, a.TicketID)
 	return err
 }
 func nullablePatch(r Report) any {
