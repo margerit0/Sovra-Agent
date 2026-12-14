@@ -77,6 +77,13 @@ US-003 的 FR-001、SC-001 本轮只核对执行隔离。F01:T021 已提供单�
 - T035 在 `internal/engine/redirect.go` 提交原执行者的结构化改令。迁移 `021_redirect.sql` 与 `internal/store/redirect.go` 关联原调用、输入、策略修订、主会话通知及新验证。先原子提交，再在同单锁内向原设备请求退出。F01 报告可沿用同一尝试的基线和编辑，验证必须来自本次指定调用，补丁与工作版本仍须核验。
 - 三份迁移位于 `internal/store/migrations/`，旧版账本测试按逆序还原。定向反例在 `internal/engine/input_test.go`、`internal/engine/scheduler_test.go`、`internal/runner/background_test.go` 和 `tests/integration/redirect_test.go`。F02 交接夹具补齐已消费进展。离线复核和限制见[验证指南](quickstart.md#b01-满载时在原会话中途改令)。
 
+### B02 按权限停止整单并核实退出
+
+- T036 在 `internal/domain/control.go` 区分控制动作、原请求人、本次暂停及单条显式授权。受信配置首次绑定维护者，后续仅本人能按修订替换许可集。每条许可只对应一人、一单和一个动作，仅当前修订内的条目有效，旧修订可追溯。`internal/store/control.go` 用当前 Policy 和许可复核，原决定和冲突分开留存。回执供内部核对，不作为新许可。
+- T037 的 `internal/engine/stop.go` 接收已核实、已分类的单项请求。`internal/store/stop.go` 与 `open.go` 复用同单锁和单写连接，控制写入优先于后到的普通事务。核权通过后在私有账本目录创建 `pending-stop-<工单号>` 空标志，提交失败或中断时阻断原单。只有 SQLite 中的决定能确认撤权。重开只把仍有效的对应授权置为 `stop_pending`，不得从标志推断停止成功或自动重发。明确再提交须重新核权。`worker.go` 阻止未明首派，`outbox.go`、`delivery.go`、`restore.go` 分别处理撤销未发意图、迟到的原收件凭据及旧快照核对。沿用原回复键、种类、受众、状态与回执。成果的执行代次从 `outbox.turn → reports.attempt_id → assignments.epoch` 追溯，接单确认来自原评估，没有执行尝试。
+- T039 的 `internal/store/terminate.go` 读取撤权时登记的原调用，信号交付前先记未知。由执行端在提交后单独调用 `internal/runner/terminate.go` 的 `Terminator.Sweep`，按原目标、独占边界和中断风险逐次复核。宽限期从协作请求确认后计算并持久化。`tree_windows.go` 和 `tree_linux.go` 只判断受控替身提供的边界证据。现有 `Background.StopChecks` 仅请求协作退出，未接入系统进程树、自动调度或真实入口。
+- 三项共用 `internal/store/migrations/022_control.sql`。控制决定、撤权和在途清单同事务提交，旧库夹具按逆序还原。定向反例与回归在 `internal/domain/control_test.go`、`internal/store/control_test.go`、`internal/store/stop_test.go`、`tests/integration/stop_test.go`、`internal/runner/terminate_test.go`，重开复用 `internal/runner/workspace_test.go` 的临时仓库。复现见 [B02 验证记录](quickstart.md#b02-按权限停止整单并核实退出)。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

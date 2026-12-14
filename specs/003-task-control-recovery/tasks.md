@@ -122,15 +122,17 @@ T032–T035 的反例、双端定向及整批回归见 [B01 验证记录](quicks
 
 独验：两入口对甲撤权后新增写入、收费、发布、恢复均为零；乙不受影响。退出请求不能当作已退出。
 
-- [ ] T036 [P] [US3] 在 `internal/domain/control.go`、`internal/store/control.go` 区分维护者、仍获准原请求人和分项授权；验：`internal/domain/control_test.go` 拒绝跨单、跨动作、拼接许可、引用、机器人、排队撤权、旧暂停；同键异义隔离、决定和依据可查。〔US-005、US-006；FR-003、FR-004；SC-008；EX-14；依赖：T032；隔离〕
+T036、T037、T039 的反例、双端定向及整批回归见 [B02 验证记录](quickstart.md#b02-按权限停止整单并核实退出)。T038 另批实施。
+
+- [X] T036 [P] [US3] 在 `internal/domain/control.go`、`internal/store/control.go` 区分维护者、仍获准原请求人和分项授权；验：`internal/domain/control_test.go` 拒绝跨单、跨动作、拼接许可、引用、机器人、排队撤权、旧暂停；同键异义隔离、决定和依据可查。〔US-005、US-006；FR-003、FR-004；SC-008；EX-14；依赖：T032；隔离〕
   - 按 [data-model.md](data-model.md)：`ControlGrant.actor`、`ControlGrant.target_scope`、`ControlGrant.actions`、`ControlGrant.revision`、`ControlGrant.status`、`ControlEvent.source`、`ControlEvent.event_id`、`ControlEvent.actor`、`ControlEvent.target`、`ControlEvent.intent`、`ControlEvent.call_id`、`ControlEvent.pause_id`、`ControlEvent.fingerprint`、`ControlEvent.policy_rev`、`ControlEvent.grant_rev`、`ControlEvent.decision`、`ControlEvent.reason`。
 
-- [ ] T037 [US3] 在 `internal/engine/stop.go`、`internal/store/stop.go` 核权后先封单，优先原子提交撤权、代次失效、取消待办与决定；验：`tests/integration/stop_test.go` 历史读、旧快照、锁忙、磁盘满、崩溃及回执丢失，提交不明保持阻断、不报成功；迟到仅补事实，禁自动回滚。〔US-005；FR-003、FR-004；SC-003、SC-008；AC-21、EX-11、EX-14；依赖：T034、T036、F01:T023；隔离〕
+- [X] T037 [US3] 在 `internal/engine/stop.go`、`internal/store/stop.go` 核权后先封单，优先原子提交撤权、代次失效、取消待办与决定；验：`tests/integration/stop_test.go` 历史读、旧快照、锁忙、磁盘满、崩溃及回执丢失，提交不明保持阻断、不报成功；迟到仅补事实，禁自动回滚。〔US-005；FR-003、FR-004；SC-003、SC-008；AC-21、EX-11、EX-14；依赖：T034、T036、F01:T023；隔离〕
   - 按 [data-model.md](data-model.md)：`Outbound.effect_id`、`Outbound.kind`、`Outbound.ticket_id`、`Outbound.epoch`、`Outbound.audience`、`Outbound.status`、`Outbound.receipt_ref`。
 
 - [ ] T038 [P] [US3] 在 `internal/control/endpoint_windows.go`、`internal/control/endpoint_linux.go` 与 `internal/control/identity.go` 建同机受限管道/私有套接字，双向核对并显式绑定人工主体，提供共用请求号、指纹、预期修订与回执分发；验：`internal/control/identity_test.go` 拒绝远程、假服务、自报身份、同账号后台及继承句柄，不暴露管理 TCP，不读写账本。〔US-005、US-006；FR-003；SC-008；EX-14；依赖：T036；隔离〕
 
-- [ ] T039 [P] [US3] 在 `internal/runner/terminate.go`、`internal/runner/tree_windows.go`、`internal/runner/tree_linux.go` 按调用跟踪独占边界、协作退出和到期复核，重启不重置宽限期；验：`internal/runner/terminate_test.go` 用替身核两项独占仅一项升级一次，父先退不算全退，共享、归属变化、高风险、离线及时钟不可信不强停。〔US-005；FR-004；SC-003；EX-11；依赖：T037；隔离〕
+- [X] T039 [P] [US3] 在 `internal/runner/terminate.go`、`internal/runner/tree_windows.go`、`internal/runner/tree_linux.go` 按调用跟踪独占边界、协作退出和到期复核，重启不重置宽限期；验：`internal/runner/terminate_test.go` 用替身核两项独占仅一项升级一次，父先退不算全退，共享、归属变化、高风险、离线及时钟不可信不强停。〔US-005；FR-004；SC-003；EX-11；依赖：T037；隔离〕
 
 ### 生产 6 · US4 / US-006 暂停、人工修改与重启
 

@@ -49,7 +49,7 @@ var errReview = errors.New("核对来源、快照或原操作不符")
 // 一条 SELECT 固定同一读快照。当前账本没有记录、发送中、只有登记回执、两端结果
 // 不符都不能证明未执行。连快照之后才出现的对象也保留核对项，绝不反向建单。
 const laterFacts = `SELECT 'mandate',t.id,hex(r.fingerprint),
- CASE WHEN m.status='revoked' AND t.phase='stopped' THEN 'revoked' ELSE 'unknown' END,''
+ CASE WHEN m.status IN ('revoked','withdrawn') AND t.phase='stopped' THEN m.status ELSE 'unknown' END,''
  FROM tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id JOIN triggers r ON r.id=d.trigger_id
  UNION ALL SELECT 'reply',ticket_id,key,CASE WHEN state='sent' AND receipt_id<>'' THEN 'sent' ELSE 'unknown' END,receipt_id FROM outbox
  UNION ALL SELECT 'call',c.ticket_id,c.call_id,
@@ -109,12 +109,12 @@ func (s *Store) ReconcileRestore(ctx context.Context, current *Store) error {
 func (c RestoreCheck) apply(tx *sql.Tx) error {
 	var err error
 	switch c.Status {
-	case "revoked":
+	case "revoked", "withdrawn":
 		// 不能据撤权倒推快照中已登记的调用没有启动。
 		_, err = tx.Exec(`UPDATE tickets SET phase='stopped',epoch=epoch+1 WHERE id=? AND phase<>'stopped' AND mandate_id IN
  (SELECT m.id FROM mandates m JOIN decisions d ON d.id=m.decision_id JOIN triggers r ON r.id=d.trigger_id WHERE hex(r.fingerprint)=?)`, c.TicketID, c.Subject)
 		if err == nil {
-			_, err = tx.Exec(`UPDATE mandates SET status='revoked' WHERE id=(SELECT mandate_id FROM tickets WHERE id=? AND phase='stopped')`, c.TicketID)
+			_, err = tx.Exec(`UPDATE mandates SET status=? WHERE id=(SELECT mandate_id FROM tickets WHERE id=? AND phase='stopped')`, c.Status, c.TicketID)
 		}
 	case "sent":
 		_, err = tx.Exec(`UPDATE outbox SET state='sent',reason='reconciled',receipt_id=?,revision=revision+1,failures=0,next_ms=0 WHERE key=? AND ticket_id=? AND state<>'sent'`, c.Proof, c.Subject, c.TicketID)

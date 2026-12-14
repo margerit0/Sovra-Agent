@@ -72,7 +72,7 @@ func (s *Store) RouteNext(ctx context.Context) (bool, error) {
 			state = "queued"
 		}
 		var id int64
-		return tx.QueryRow(`UPDATE confirmation_intents SET state=? WHERE trigger_id=? AND ticket_id=? AND state='pending' RETURNING id`, state, t.TriggerID, t.TicketID).Scan(&id)
+		return tx.QueryRow(`UPDATE confirmation_intents SET state=? WHERE trigger_id=? AND ticket_id=? AND state IN ('pending','cancelled') RETURNING id`, state, t.TriggerID, t.TicketID).Scan(&id)
 	})
 	return advanced && err == nil, err
 }

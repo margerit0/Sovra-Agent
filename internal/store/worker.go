@@ -262,6 +262,11 @@ func (s *Store) AwaitingAssignment(ctx context.Context, ticket int64) (bool, err
 	if s.snapshotID != "" {
 		return false, ErrRestoring
 	}
+	s.priority.RLock()
+	defer s.priority.RUnlock()
+	if s.pendingStops[ticket] {
+		return false, nil
+	}
 	var pending bool
 	err := s.reader.QueryRowContext(ctx, `SELECT t.phase='queued' AND m.status='valid' FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=?`, ticket).Scan(&pending)
 	return pending, err

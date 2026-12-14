@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"time"
+	"unicode/utf8"
 
 	"sovra/internal/protocol"
 )
@@ -125,6 +126,18 @@ func (s *Store) ResolveDelivery(ctx context.Context, prior DeliveryState, now ti
 		var ok bool
 		var err error
 		d, ok, err = deliveryState(ctx, tx, prior.Key, now)
+		// 仅补记撤权前已发送、核对在途的原回执。不能携带发送回调或改投。
+		if err == protocol.ErrDenied && send == nil && out.State == "sent" && out.Reason == "received" &&
+			out.ReceiptID != "" && len(out.ReceiptID) <= 256 && utf8.ValidString(out.ReceiptID) &&
+			d.Attempted && (d.State == "unknown" || d.State == "sending") && d.Revision == prior.Revision && d.Reply == prior.Reply {
+			var withdrawn bool
+			if queryErr := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=? AND t.phase='stopped' AND m.status='withdrawn')", d.TicketID).Scan(&withdrawn); queryErr != nil {
+				return queryErr
+			}
+			if withdrawn {
+				return persistDelivery(tx, &d, now, out)
+			}
+		}
 		if err != nil || !ok || d.Revision != prior.Revision {
 			return err
 		}

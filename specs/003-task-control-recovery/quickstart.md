@@ -183,3 +183,37 @@ git diff --cached --check
 **统一回归**。Windows 与 WSL 同用 Go 1.27.5。两端普通及 race 各通过 387 个顶层测试，含原 379 项和本批新增 8 项，没有竞争报告。Windows 仅 `TestObserveFileGuards/symlink` 因文件符号链接权限跳过，WSL 两轮均实跑通过。vet、gofmt、依赖校验、追踪与六套 Python 共 124 项均通过，含工具 8 项及 F03 的 66 项。见 `full-src.json`、`full-test.log`、`full-race.log`、`full-vet.log`、`full-format.log`、`full-sdd.log` 与本机 `.sovra/b01/audit.json`。
 
 **边界**。使用已分类的人工意图、合成会话和单活动 Engine。未验证真实身份、客户端中途改令、系统进程退出、跨机、费用或外部渠道。整单停止和自动恢复另验。T025–T028 仍待逐项授权，AC-09 与 AC-18 仍需真实联验。
+
+## B02 按权限停止整单并核实退出
+
+在仓库根分别使用 Windows 和 WSL 的隔离环境。沿用 B01 的 Go 1.27.5 和本地依赖缓存，Windows 使用 `-p 3`，WSL 使用 `-p 2`。只用合成主体、临时账本、隔离仓库和无账号测试进程。先核对 `stopped` 和旧单接收次数，再单独判断每项调用。不能拿信号回执充当退出证据。
+
+```text
+go mod verify
+go test -race -v -count=1 -timeout=600s -run '^Test(Control|Gate|Attempt|ConcurrentRedelivery|.*Migration|GitHubLegacy)' ./internal/domain ./internal/store ./internal/engine ./tests/integration
+go test -race -v -count=1 -timeout=600s -run '^Test(Stop|Control|Delivery|Restore|ModelExitIntentBarrier|WriteContention|Redirect|Attempt|.*Migration|Background|Router|Input|Scheduler)' ./internal/domain ./internal/store ./internal/runner ./internal/engine ./tests/integration
+go test -race -v -count=1 -timeout=600s -run '^Test(Stop|Control|Terminate|Delivery|Background)' ./internal/domain ./internal/store ./internal/engine ./internal/runner ./tests/integration
+go test -race -v -count=3 -timeout=600s -run '^Test(Control|Stop|Terminate)' ./internal/domain ./internal/store ./internal/runner ./tests/integration
+go test -race -count=1 -v -timeout=600s ./...
+go test -count=1 -v -timeout=600s ./...
+go vet ./...
+gofmt -l internal tests cmd
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+| 任务 | 双端反例 | 复验观察 |
+|---|---|---|
+| T036 · US-005、US-006 | 原请求人明确说永久停止和仅引用原话，普通 Gate 均判为追问，无法用该结果核控制权 | 已分类的对话与直接请求分别核权。跨单、跨动作、拼接、旧暂停、不可见、机器人和排队撤权均拒绝。重开并重新授予后仍查得原拒绝。异义重投单独隔离。 |
+| T037 · US-005 | 原撤权写锁超时后仍可登记新调用，成功时待发仍为 pending，控制决定为零 | 六方重投只提交一次。已登记写入、未领验证、旧回复和已准备的合成付费请求在撤权后接收零次。原写入保留，乙仍可登记调用。历史读仍显示旧阶段，但不能凭旧记录继续调用。还原快照保持隔离。迟到检查只补原事实。 |
+| T039 · US-005 | 仅提交撤权时，独占检查未收到协作退出请求 | 两项独占任务先各收到一次正常退出请求。宽限内一项完成，另一项父先退，期限前 1 纳秒升级零次。换用更长配置重开，原期限不变。到期八方争用只升级后一项一次。直到整组退出且有结果凭据才记终态。 |
+
+**故障与交错**。让执行端先接收，再撤销排队者的许可，旧请求被拒。另用锁忙、SQLite 页数上限触发的 SQLITE_FULL、决定插入后中止和测试进程直接退出区分未明与已提交。未明时继续挡住派工，提交后丢失回执可查原决定。模拟发送已收但回执丢失，撤权前发起的核对随后返回。最初连匹配的已收事实也被拒绝，修正后只补记原修订的正确目标，未重发。共享、失联、归属变化、高风险、不完整边界、时钟回拨或不可信均不强停。模拟接收点再次检查归属，信号回执丢失后重开不重发。
+
+**本机证据**。在 `.sovra/b02/windows/` 和 `.sovra/b02/linux/` 查同名日志和 JSON 的命令、耗时、退出码、顶层与子项计数。旧路径见 `red36`、`red37`、`red39` 和 `redLate`。第一次迁移复验 `green36` 发现旧库夹具残留新表，`fix36` 又发现版本断言停在 21。更新夹具后 `pass36` 各通过 25 项。`green37`、`risk37`、`green39`、`risk39` 分别通过 5、51、26、22 项。最终 `journey` 两端各 15 项 × 3 轮，均无跳过。
+
+**统一回归**。两端同版 155 个文件的摘要及测试名称对照见 `.sovra/b02/audit.json`。普通和 race 各通过 402 个顶层测试，含原 387 项，无竞争报告。Windows 仅 `TestObserveFileGuards/symlink` 因缺少创建文件符号链接权限跳过，WSL 两轮均实跑通过。依赖、vet、gofmt、追踪通过。用上面的 unittest 命令将 `tools` 分别改为 `spikes/` 下的 `issue_to_result`、`provider_subscription`、`task_control_recovery`、`client_protocol` 和 `sqlite_stop`。六套共 124 项均通过，含 F03 的 66 项。详见 `full-src.json`、`full-test.log`、`full-race.log`、`full-vet.log`、`full-format.log`、`full-sdd.log` 和各套件日志。
+
+**限制**。仅验单活动 Engine。SQLite 页数限制未覆盖物理盘耗尽、断电或无法创建阻断文件时的重开。收尾由执行端在撤权后显式核对，测试中的 10 秒仅为夹具值。未接入真实管理身份、系统进程树、自动调度、客户端、付费服务、真实渠道或跨机执行。T038 未实施，完整 AC-21 和真实门槛仍待联验。

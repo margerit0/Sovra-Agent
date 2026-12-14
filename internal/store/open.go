@@ -37,8 +37,10 @@ type Store struct {
 	closed                bool
 	outlets               sync.RWMutex
 	sourceGate            sync.RWMutex
-	fences                sync.Map // ticket_id -> *sync.Mutex
-	origin, snapshotID    string   // Open 后不变；非空 snapshotID 的库永远不是活动写者
+	priority              sync.RWMutex   // 控制写入优先于后到的普通业务
+	pendingStops          map[int64]bool // 受 priority 保护，落账未明时只阻断本单
+	fences                sync.Map       // ticket_id -> *sync.Mutex
+	origin, snapshotID    string         // Open 后不变；非空 snapshotID 的库永远不是活动写者
 	beginWait, busyWrites atomic.Int64
 }
 
@@ -81,6 +83,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 			return ErrRestoring
 		}
 		if role == "active" {
+			if err := s.loadStopHolds(tx); err != nil {
+				return err
+			}
 			if _, err := tx.Exec("UPDATE provider_sends SET state='unknown',reason='outcome_unknown' WHERE state='sending'"); err != nil {
 				return err
 			}
@@ -105,6 +110,8 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 func (s *Store) Close() error {
 	s.outlets.Lock()
 	defer s.outlets.Unlock()
+	s.priority.Lock()
+	defer s.priority.Unlock()
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
 	if s.closed {
@@ -281,6 +288,12 @@ func (s *Store) transact(ctx context.Context, fn func(*sql.Tx) error) error {
 // 单写连接归还前只允许有界的进程内接收。事务先提交，提交失败绝不交接。
 // 独占活动 Engine 和单写连接共同保证其他控制写入不能插在提交和接收之间。
 func (s *Store) transactThen(ctx context.Context, fn func(*sql.Tx) error, receive func()) error {
+	s.priority.RLock()
+	defer s.priority.RUnlock()
+	return s.commit(ctx, fn, receive)
+}
+
+func (s *Store) commit(ctx context.Context, fn func(*sql.Tx) error, receive func()) error {
 	s.lifecycle.RLock()
 	defer s.lifecycle.RUnlock()
 	if s.closed {
@@ -302,6 +315,11 @@ func (s *Store) transactThen(ctx context.Context, fn func(*sql.Tx) error, receiv
 		return err
 	}
 	defer tx.Rollback()
+	for ticket := range s.pendingStops {
+		if err = holdStop(tx, ticket); err != nil {
+			return err
+		}
+	}
 	if err = fn(tx); err != nil {
 		return err
 	}

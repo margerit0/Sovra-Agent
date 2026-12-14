@@ -64,12 +64,15 @@ func worker(t *testing.T, dir string) (*engine.Worker, *runner.Workspace) {
 	return w, b
 }
 func workerStore(t *testing.T, dir string) (*engine.Worker, *runner.Workspace, *store.Store) {
+	return workerAt(t, dir, store.Location{Dir: filepath.Join(t.TempDir(), "state")})
+}
+func workerAt(t *testing.T, dir string, loc store.Location) (*engine.Worker, *runner.Workspace, *store.Store) {
 	ctx := t.Context()
 	b, err := runner.Bind(ctx, dir, "org/repo", "labels.json", goal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := store.Open(ctx, store.Location{Dir: filepath.Join(t.TempDir(), "state")})
+	s, err := store.Open(ctx, loc)
 	if err != nil {
 		t.Fatal(err)
 	}
