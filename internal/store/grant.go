@@ -395,7 +395,13 @@ func (s *Store) checkPaidGrant(ctx context.Context, tx *sql.Tx, ref WorkRef, rol
 	if err != nil {
 		return provider.GrantMatch{}, err
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT grant_id,profile_id,state,revision,record FROM provider_paid_grants WHERE profile_id=? AND state='active' ORDER BY grant_id LIMIT 257", b.Profile.ID)
+	return matchPaidUse(ctx, tx, provider.PaidUse{ProfileID: b.Profile.ID,
+		Scope: provider.GrantScope{Role: role, Project: event.Key.Repository, Purpose: purpose}, Routes: view.PossibleRoutes})
+}
+
+// 原绑定和改选目标共同读取当前单条完整许可，不先把新目标写成活动配置。
+func matchPaidUse(ctx context.Context, tx *sql.Tx, use provider.PaidUse) (provider.GrantMatch, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT grant_id,profile_id,state,revision,record FROM provider_paid_grants WHERE profile_id=? AND state='active' ORDER BY grant_id LIMIT 257", use.ProfileID)
 	if err != nil {
 		return provider.GrantMatch{}, err
 	}
@@ -422,6 +428,5 @@ func (s *Store) checkPaidGrant(ctx context.Context, tx *sql.Tx, ref WorkRef, rol
 	if err != nil {
 		return provider.GrantMatch{}, err
 	}
-	return provider.MatchPaidGrant(provider.PaidUse{ProfileID: b.Profile.ID,
-		Scope: provider.GrantScope{Role: role, Project: event.Key.Repository, Purpose: purpose}, Routes: view.PossibleRoutes}, grants, time.Now().UTC())
+	return provider.MatchPaidGrant(use, grants, time.Now().UTC())
 }

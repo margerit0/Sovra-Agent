@@ -130,7 +130,7 @@ func (s *Store) codexCurrent(ctx context.Context, tx *sql.Tx, key provider.Codex
 	if err != nil {
 		return err
 	}
-	if b.Binding.State != "bound" || frozen {
+	if b.Binding.Revision != key.BindingRevision || b.Binding.State != "bound" || frozen {
 		return provider.ErrCodexDenied
 	}
 	return nil
@@ -190,7 +190,10 @@ func (s *Store) SaveCodex(ctx context.Context, request provider.UsageRequest, ne
 		}
 		// 停止或冻结后可补记原协议事实，不能继续发控制/输入。恢复库则所有普通
 		// 写入（含重复及事件）仍被 write 拒绝；本层不提升快照为活动 Engine。
-		if action != "event" && action != "blocked" {
+		if (action == "event" || action == "blocked") && len(next.Inputs) != len(old.Inputs) {
+			return provider.ErrCodexProtocol
+		}
+		if action != "event" && action != "blocked" || old.Revision == 0 {
 			if err = s.codexCurrent(ctx, tx, next.Key); err != nil {
 				return err
 			}

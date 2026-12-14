@@ -425,7 +425,7 @@ func TestChargeProcessBoundaries(t *testing.T) {
 	x.check(t, x.facts(t, x.request(t, "b"), 200), "paused", 0)
 }
 
-const dropChargeSchema = "DROP TABLE provider_sends; DROP TABLE provider_dispatches; DROP TABLE provider_charges; DROP TABLE provider_budget_windows; DROP TABLE provider_charge_gaps;"
+const dropChargeSchema = "DROP TABLE provider_binding_holds; DROP TABLE provider_switches; DROP TABLE provider_sends; DROP TABLE provider_dispatches; DROP TABLE provider_charges; DROP TABLE provider_budget_windows; DROP TABLE provider_charge_gaps;"
 
 func TestChargeConcurrentDuplicateAndProof(t *testing.T) {
 	x := chargeFixture(t, "strict")

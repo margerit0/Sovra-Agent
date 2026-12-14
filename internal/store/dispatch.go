@@ -225,6 +225,22 @@ func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r
 		d.pause("evidence_mismatch", "原角色路径已冻结，请核对原请求的差异和费用记录。")
 		return nil
 	}
+	b, _, err := loadBinding(ctx, tx, t.WorkID, t.Role)
+	if err != nil {
+		return err
+	}
+	if b.Binding.Revision != t.BindingRevision {
+		d.pause("binding_changed", "原角色已经改选，新调用须使用当前修订另行准备；旧操作只供核账。")
+		return nil
+	}
+	_, hold, err := bindingHold(ctx, tx, t.WorkID, t.Role, t.BindingRevision)
+	if err != nil {
+		return err
+	}
+	if hold != "" {
+		d.pause("switch_pending", switchAction)
+		return nil
+	}
 	u, err := loadUsage(ctx, tx, r)
 	if err != nil {
 		return err
@@ -252,10 +268,6 @@ func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r
 	if prior || !canDispatch(u, sending) {
 		d.pause("outcome_unknown", "核对原请求、会话输入和用量记录，不重复交付。")
 		return nil
-	}
-	b, _, err := loadBinding(ctx, tx, t.WorkID, t.Role)
-	if err != nil {
-		return err
 	}
 	if err = d.checkRoutes(b, in); err != nil || d.Decision == "paused" {
 		return err

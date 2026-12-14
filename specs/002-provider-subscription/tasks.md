@@ -116,7 +116,8 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 - [X] T034 [US2] 在 `internal/runner/model_exit.go`、`internal/engine/send.go` 持久化发送意图并在每次真实交接处复核内容、授权、代次、路由集合及额度；验：`tests/integration/model_exit_test.go` 对内部重试、备用、额外额度、停止和撤销插入屏障，不能排序或无法约束则禁用；崩溃未知不释放，可证未发才重新准备。〔US-016；FR-004、FR-005、FR-007；SC-003、SC-005；EX-09、EX-10；依赖：T029、T033；隔离〕
   - 2026-12-14：[模型出口双端隔离验证](quickstart.md#go-模型出口)通过。迁移 016 保存发送意图和回执，交接复核执行权、内容、候选及费用，独立证据或结果不明时禁止重发。进程退出、回执丢失、撤权和未发后重新准备均实测。两端专项、回归、vet、全量普通及 race、各 124 项 Python 和 SDD 通过。仅勾选 T034，真实出口未开放。
 
-- [ ] T035 [US2] 在 `internal/engine/switch.go` 冻结原出口，核在途后按修订切指定角色；验：`tests/integration/switch_test.go` 甲留 A、乙继承 B，合法池内轮换，无法隔离或切换失败则暂停，未改选角色、全局配置和旧用量不变。〔US-016；FR-003、FR-004、FR-006；SC-003、SC-004；EX-09；依赖：T034；隔离〕
+- [X] T035 [US2] 在 `internal/engine/switch.go` 冻结原出口，核在途后按修订切指定角色；验：`tests/integration/switch_test.go` 甲留 A、乙继承 B，合法池内轮换，无法隔离或切换失败则暂停，未改选角色、全局配置和旧用量不变。〔US-016；FR-003、FR-004、FR-006；SC-003、SC-004；EX-09；依赖：T034；隔离〕
+  - 2026-12-14：[指定角色改选的双端隔离验证](quickstart.md#go-指定角色改选)通过。先反例后实现，迁移 017 按修订保留原绑定与旧外键；先冻结、核在途及当前权限，再只追加指定角色。未知不重发、不释放，失败或中断持久暂停，旧会话失效，迟到费用归旧修订。两端专项、304 项回归、vet、全量普通及 race 各 344 项、并发重复、各 124 项 Python 和 SDD 通过。Windows 全量 race 首次包总超时，保持源码与断言以 600 秒重跑通过，失败证据保留。仅勾选 T035，T036 未实施，真实客户端、管理身份、订阅、费用及跨机未验收。
 
 - [ ] T036 [US2] 在 `internal/engine/handoff.go` 生成目标限定的结构化交接，按引用重新核权；验：`internal/engine/handoff_test.go` 对照目标、指令、进展、待办和原测试 ID，不附整段历史，撤权后原文与派生摘要均不可读，缺证只阻断依赖步骤。〔US-016；FR-004、FR-006；SC-004；EX-09；依赖：T035；隔离〕
   - 按 [data-model.md](data-model.md)：`Handoff.work_id`、`Handoff.revisions`、`Handoff.progress`、`Handoff.tools`、`Handoff.scope`、`Handoff.refs`。

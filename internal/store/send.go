@@ -97,6 +97,13 @@ func (s *Store) beginSend(ctx context.Context, t provider.UsageTarget, id string
 		if json.Unmarshal([]byte(data), &d) != nil || id == "" || d.PreparationID != id || d.Target != t || d.Decision != "prepared" || d.Observed == nil {
 			return ErrUsageConflict
 		}
+		current, _, err := loadBinding(ctx, tx, t.WorkID, t.Role)
+		if err != nil {
+			return err
+		}
+		if current.Binding.Revision != t.BindingRevision || current.Binding.State != "bound" {
+			return ErrUsageDenied
+		}
 		r, err := loadUsageRequest(ctx, tx, t.RequestID)
 		if err != nil {
 			return err

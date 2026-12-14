@@ -60,13 +60,29 @@ func (s *Store) Work(ctx context.Context, ref WorkRef) (Work, error) {
 }
 
 func loadBinding(ctx context.Context, db rowReader, workID, role string) (provider.Selection, string, error) {
+	result, prior, err := loadBindingRevision(ctx, db, workID, role, 0)
+	if err != nil {
+		return result, prior, err
+	}
+	_, code, err := bindingHold(ctx, db, workID, role, result.Binding.Revision)
+	if err != nil {
+		return provider.Selection{}, "", err
+	}
+	if code != "" {
+		pauseForSwitch(&result, code)
+	}
+	return result, prior, nil
+}
+
+// 旧用量和迟到差异始终引用原修订。当前选择只取最高版及该版的核对。
+func loadBindingRevision(ctx context.Context, db rowReader, workID, role string, revision int64) (provider.Selection, string, error) {
 	var result provider.Selection
 	b := &result.Binding
 	var profile, inspection string
 	err := db.QueryRowContext(ctx, `SELECT b.work_id,b.role,b.revision,b.runner_id,b.layer,b.profile,c.state,c.inspection
  FROM provider_bindings b LEFT JOIN provider_binding_checks c ON c.id=(
- SELECT max(id) FROM provider_binding_checks WHERE work_id=b.work_id AND role=b.role)
- WHERE b.work_id=? AND b.role=?`, workID, role).
+ SELECT max(id) FROM provider_binding_checks WHERE work_id=b.work_id AND role=b.role AND revision=b.revision)
+ WHERE b.work_id=? AND b.role=? AND (?=0 OR b.revision=?) ORDER BY b.revision DESC LIMIT 1`, workID, role, revision, revision).
 		Scan(&b.WorkID, &b.Role, &b.Revision, &b.RunnerID, &b.Layer, &profile, &b.State, &inspection)
 	if err != nil {
 		return provider.Selection{}, "", err
@@ -129,6 +145,14 @@ func (s *Store) Bind(ctx context.Context, ref WorkRef, input provider.SelectionI
 				Code: "work_denied", NextAction: "原事件未获接单或工单授权已撤回；配置核对不能恢复工单执行权。"})
 		}
 		b := result.Binding
+		_, hold, err := bindingHold(ctx, tx, b.WorkID, b.Role, b.Revision)
+		if err != nil {
+			return err
+		}
+		if hold != "" {
+			pauseForSwitch(&result, hold)
+			b = result.Binding
+		}
 		frozen, err := usageFrozen(ctx, tx, b.WorkID, b.Role, b.Revision)
 		if err != nil {
 			return err

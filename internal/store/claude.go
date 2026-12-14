@@ -184,7 +184,7 @@ func (s *Store) claudeCurrent(ctx context.Context, tx *sql.Tx, key provider.Clau
 	if err != nil {
 		return err
 	}
-	if b.Binding.State != "bound" || frozen {
+	if b.Binding.Revision != key.BindingRevision || b.Binding.State != "bound" || frozen {
 		return provider.ErrClaudeDenied
 	}
 	return nil

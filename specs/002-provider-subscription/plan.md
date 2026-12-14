@@ -6,7 +6,7 @@
 
 先让维护者在**不发送任务**的情况下看清 Router 与 Worker 各自会使用的客户端、设备、服务方和计费方式。然后用两张工单验证：更改 CC Switch 或 Magpie 的默认选择，不会让已经接手代码的任务悄悄换供应商；不能保证这一点时，只暂停受影响的调用。
 
-两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)、T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)、T030 的[显式费用许可与预算规则](quickstart.md#go-显式费用许可与预算规则修订)、T031 的[预算判定与硬限额](quickstart.md#go-预算判定与硬限额)、T032 的[原子预留与跨期结算](quickstart.md#go-原子预留与跨期结算)、T033 的[模型请求准备](quickstart.md#go-模型请求准备)和 T034 的[模型出口](quickstart.md#go-模型出口)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
+两个 P0 故事一起约束真实接入。US-002 交付独立选择和可核对的用量，US-016 保证切换、授权撤回、预算不足和恢复时不误发。**当前 Go 已完成 T023 的[被动配置检查](quickstart.md#go-只读配置检查)、T024 的[持久初始绑定](quickstart.md#go-初始配置绑定)、T025 的[获准设备观测](quickstart.md#go-获准设备配置观测)、T026 的[原请求用量核对](quickstart.md#go-原请求用量核对)、T027 的[Codex 协议](quickstart.md#go-codex-app-server-协议)、T028 的[Claude 协议](quickstart.md#go-claude-双向-stream-json-协议)、T029 的[独立角色与受限 MCP 桥](quickstart.md#go-独立角色进程与受限-mcp-stdio-桥)、T030 的[显式费用许可与预算规则](quickstart.md#go-显式费用许可与预算规则修订)、T031 的[预算判定与硬限额](quickstart.md#go-预算判定与硬限额)、T032 的[原子预留与跨期结算](quickstart.md#go-原子预留与跨期结算)、T033 的[模型请求准备](quickstart.md#go-模型请求准备)、T034 的[模型出口](quickstart.md#go-模型出口)和 T035 的[指定角色改选](quickstart.md#go-指定角色改选)，均通过双端隔离验证；两条完整故事及原版客户端、订阅和费用仍未真实验收。**
 
 ## Technical Context
 
@@ -128,6 +128,16 @@
 ### T034 模型交付
 
 `internal/engine/send.go` 组织发送，`internal/runner/model_exit.go` 仅接入固定路径的合成接收端。`internal/store/send.go` 与迁移 016 关联准备轮次、意图与回执，复用同一写者及原用量、预留、授权检查。正文留在事务外。`internal/provider/input.go` 统一准备与实际文本的协议指纹。`internal/store/open.go` 约束提交与接收的先后，`dispatch.go`、`charge.go` 和 `usage.go` 共同防止重用意图与误释放。旧库测试同步迁移夹具。`tests/integration/model_exit_test.go` 先验证失败，再按实际接收次数、重启后的费用及用量记录验收。逐一插入权限变化、错误候选、证据丢失和重复调用，排除不可排序的真实出口。
+
+### T035 指定角色改选设计
+
+US-016 的最小旅程是甲保持 A、乙首次继承外部 B，随后维护者只改选甲的 Worker。`internal/engine/switch.go` 组织冻结、事务外的受信目标检查及最终提交；`internal/provider/switch.go` 规范化明确的目标意图，`internal/store/switch.go` 沿用管理身份、共同操作去重、原工作与单写者。不启动客户端或发送正文，不建设 T036 的交接单和召回。
+
+先在短 write 中核对目标工作、角色、旧修订及当前授权，保存操作与该角色的持久暂停，再检查目标。最终 write 重读控制版本、原发送与协议输入、在途工具和目标许可。旧发送仍在交接或结果未知时不换版；已发且尚待结算可以换版，费用留在原请求。失败或进程中断保留旧版及暂停，必须再次明确改选，普通 Bind 不能解除。成功追加旧修订加一的新快照；原工作、其他角色、全局配置、工具、旧请求和费用均不重建。
+
+迁移 `017_switch.sql` 将 `provider_bindings` 扩为按工作/角色/修订保存的历史，当前读取只取最高修订及该版核对。原外键继续引用旧快照。重建父表时延迟外键检查，迁移末逐项核对所有外键后结束延迟，不关闭连接的 foreign_keys。旧用量仍按原修订查询；旧准备与旧角色会话在当前入口重新比较修订。冻结和最后合成接收共用 T034 写者；工具端沿用 T029 出口锁。真实客户端及跨机顺序仍未获准。
+
+`tests/integration/switch_test.go` 先反例后实现，覆盖甲乙、池内轮换、仅指定角色、错误目标、旧修订、重复及竞争、冻结与发送意图/接收/回执交错、未知不释放、旧会话失效、迟到旧账、失败持久暂停、迁移回滚和恢复库。两端实跑专项、T031–T034、回归、vet、全量普通与 race、六套 Python 和 SDD 后才勾选 T035。
 
 ### 规划与既有实验
 

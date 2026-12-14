@@ -311,7 +311,7 @@ func freezeUsage(ctx context.Context, tx *sql.Tx, r provider.UsageRequest, seq i
 	if err != nil || n == 0 {
 		return err
 	}
-	b, _, err := loadBinding(ctx, tx, t.WorkID, t.Role)
+	b, _, err := loadBindingRevision(ctx, tx, t.WorkID, t.Role, t.BindingRevision)
 	if err != nil {
 		return err
 	}

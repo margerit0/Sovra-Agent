@@ -84,6 +84,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 			if _, err := tx.Exec("UPDATE provider_sends SET state='unknown',reason='outcome_unknown' WHERE state='sending'"); err != nil {
 				return err
 			}
+			if _, err := tx.Exec("UPDATE provider_switches SET state='paused',reason='switch_interrupted' WHERE state='checking'"); err != nil {
+				return err
+			}
 		}
 		if err := interruptWorkers(tx); err != nil {
 			return err
@@ -245,7 +248,22 @@ func migrate(tx *sql.Tx) error {
 			return err
 		}
 	}
-	return nil
+	// 重建父表会留下延迟检查计数，先核对所有实际外键，再结束延迟。
+	// foreign_keys 从未关闭；任何缺失旧引用都让本次迁移整体回滚。
+	rows, err := tx.Query("PRAGMA foreign_key_check")
+	if err != nil {
+		return err
+	}
+	broken := rows.Next()
+	err = errors.Join(rows.Err(), rows.Close())
+	if err != nil {
+		return err
+	}
+	if broken {
+		return errors.New("账本迁移后存在无效外键")
+	}
+	_, err = tx.Exec("PRAGMA defer_foreign_keys=OFF")
+	return err
 }
 
 func (s *Store) write(ctx context.Context, fn func(*sql.Tx) error) error {

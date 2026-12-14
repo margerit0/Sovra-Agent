@@ -908,8 +908,45 @@ go test -race -count=10 -v -timeout=180s -run '^TestModelExit(ConcurrentControl|
 
 仅验证隔离出口。未验收真实客户端、订阅、硬限额、付费、真实管理身份、跨机顺序、断电、自有云、完整 US-016、EX-09/10 或 MVP。
 
+## Go 指定角色改选
+
+**F02:T035 · 2026-12-14 · 基线 8546ebe · US-016 / FR-003、FR-004、FR-006 / SC-003、SC-004 / EX-09**。仅使用合成配置、临时真实 Store、固定的进程内合成出口和无账号测试进程。入口与持久冻结见[T035 契约](contracts/provider-routing.md#t035-指定工作与角色的改选)。
+
+| 场景 | 隔离断言 |
+|---|---|
+| 外部 A→B 与池内轮换 | 甲仍使用 A，乙首次继承 B；原池内合法账户轮换保持绑定修订。预检与改选本身不发送模型内容。 |
+| 明确只改甲的 Worker 或 Router | 只追加该工作/角色的下一修订，原工作、工单、工作区、另一角色、全局样例、工具和旧用量保持。新的调用须另行准备。 |
+| 意图后冻结、接收前冻结及回执缺失 | 冻结先提交时旧接收为零。核清原未发回执后可切；仍在途或回执丢失则留旧版并暂停，200 占用不释放。已发只核原账，迟到 123 只结算一次。 |
+| 旧准备、旧会话及旧桥 | 当前入口重比绑定修订，旧输入或工具动作不能兑现。原输入 unknown 或仅 accepted 而无独立 sent 事实时暂停；旧事件只补事实，迟到差异仅冻结原修订。 |
+| 重投、竞争、撤销及控制变化 | 同号同义不再次检查，异义拒绝；两个目标竞争只有一个可提交。旧改选请求不回退新配置。新目标许可在检查期间撤销、旧评估失效或指令改变时不能切换成功。 |
+| 失败、中断、旧库与快照 | 目标失败或取消保留旧版及持久暂停，普通 Bind、重投和重启不解除。提交前后无账号进程分别以 53/54 退出。带原协议、许可和占用的 016 升级保留全部事实，缺旧外键完整回滚；恢复库始终拒写。 |
+
+### 复现 T035
+
+复用[复现 T031](#复现-t031)的双端进程环境及完整验证命令，保留 T032–T034 专项。Windows 的 TEMP、TMP、GOTMPDIR 使用新建的项目外临时目录，race 加 `-p 3`。WSL 用 `bash --noprofile --norc` 和 Linux 本地新临时目录。模块代理保持 `file://` 离线，`GOENV=off`、`GOTOOLCHAIN=local`，不加载私人 Git 配置或凭据脚本。
+
+跨包回归模式以 `^Test(Switch|ModelExit|Prepare|Charge|Budget|` 开头，包列表保留 engine、provider、runner、store、contract 和 integration。两端增加以下命令；Windows 的并发专项可加 `-p 3`。T035 应有 20 个顶层、41 个子例，T034 12 个顶层、21 个子例；T033、T032、T031 分别 10、19、11 项，原预算 16 向量保持。六套 Python 依次实际发现 8、13、31、66、4、2 项。
+
+```sh
+gofmt -l internal/engine/switch.go internal/provider/switch.go internal/store/switch.go internal/store/binding.go internal/store/open.go internal/store/send.go internal/store/dispatch.go internal/store/usage.go internal/store/grant.go internal/store/codex.go internal/store/claude.go tests/integration/switch_test.go
+go test -count=1 -v -timeout=120s -run '^TestSwitch' ./tests/integration
+go test -race -count=10 -v -timeout=180s -run '^Test(Switch(IntentInterleaving|ConcurrentDuplicateAndStale|ConcurrentDifferentTargets)|ModelExit(ConcurrentControl|Once))$' ./tests/integration
+```
+
+**失败与修正**。首次接口缺失见本机 `.sovra/t035-red.log`。追加运行反例 `t035-boundaries-red.log` 捕获 accepted 输入被误当成已发、未来观测被放行；修正后见 `t035-boundaries-fixed.log`。双端首轮矩阵在 T033 的 014 夹具失败，因为未移除新表；只同步夹具的新表清单与最新版本，不改变原窗口断言。失败保留在 `t035-run-{windows,linux}-prepare.log`。
+
+Windows 后一轮“冻结前观测”夹具使用相邻墙钟时间，未保证严格早于冻结。独立采样见 `t035-clock-precision.log`，将过期输入明确设置为一小时前，保留原拒绝断言；原失败保留在 `t035-retry-windows-switch.log`。冻结前观测用例加 race 连续 20 次通过，见 `t035-clock-fixture-fixed.log`。
+
+Windows 全量 race 首次达到六分钟的包总超时，当前子例仅执行一秒，未报告数据竞争，见 `t035-complete-windows-race.log`。保持源码与断言不变，改用 `go test -race -p 3 -count=1 -v -timeout=600s ./...` 实际重跑通过；WSL 的完整 race 使用 `-timeout=360s` 通过。成功的先前检查没有重做，失败日志保留。验证脚本只留本机，不参与生产运行。
+
+**双端结果**。Windows 与 WSL Ubuntu-24.04 使用同一份源码、Go 1.27.5 和 SQLite 3.54.1。模块、格式、vet、SDD、前置检查及只读清单 16/16 通过。每端改选专项 20 个顶层及 41 个子例，模型出口 12 个顶层及 21 个子例，准备、预留和预算分别 10、19、11 项，原 16 个预算向量保持。跨包回归各 304 项，全量普通与 race 各 344 个顶层；五组并发用例加 race 各重复 10 次，共 50 次。每端六套 Python 分别通过 8、13、31、66、4、2 项，共 124 项。Windows 仅 `TestObserveFileGuards/symlink` 因无创建权限跳过，WSL 同例通过。受测 120 个文件摘要全程一致。
+
+Windows 已通过的专项、回归、vet 和普通全量见本机 `.sovra/t035-complete-windows-verification.log`；race、并发重复及 Python 见 `t035-remaining-windows-verification.log`，Linux 完整矩阵见 `t035-complete-linux-verification.log`。分项日志与 `.sovra/t035-verify.py`、`t035-linux.sh` 保留完整命令及退出码，`t035-review.py` 比较两端用例名、计数、跳过项与源码摘要。文档门槛复核见 `t035-final-{windows,linux}-verification.log`。
+
+**范围**。只交付 T035 的元数据改选与隔离最终出口顺序。没有 T036 的结构化交接、真实管理通道、原版客户端、订阅、费用、跨机、断电、自有云、完整 US-016/EX-09 或 MVP 验收。真实原版启动器仍禁用。改选不释放未核清或未尝试的旧预留；原请求只经独立事实接口核对。受信检查端须提供本次独占的有效观测，墙钟时间或配置声明不能单独证明真实隔离。单次最多核对 256 个原请求，超限保持暂停。初始冻结提交失败时只能报告未确认，不能称为已暂停或继续外发。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T035–T039 的改选、恢复和角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T036–T039 的结构化交接、恢复和角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

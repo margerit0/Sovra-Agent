@@ -17,7 +17,7 @@ type SelectionInput struct {
 }
 
 // Binding 固定同一工作、同一角色的配置快照。Revision 是绑定修订，与配置
-// Profile.Revision 分开；T024 只创建初版和复核，不提供手动切换。
+// Profile.Revision 分开；T024 创建初版与复核，T035 按旧版追加明确的改选。
 // bound/paused 只描述元数据核对，不是执行权、费用许可或最终出口放行。
 type Binding struct {
 	WorkID   string  `json:"work_id"`
