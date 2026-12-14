@@ -341,7 +341,7 @@ func (s *Store) CheckPaidGrant(ctx context.Context, ref WorkRef, role, purpose s
 	var result provider.GrantMatch
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
-		result, err = s.checkPaidGrant(ctx, tx, ref, role, purpose, nil)
+		result, err = s.checkPaidGrant(ctx, tx, ref, role, purpose, nil, time.Now().UTC())
 		return err
 	})
 	if err != nil {
@@ -350,8 +350,9 @@ func (s *Store) CheckPaidGrant(ctx context.Context, ref WorkRef, role, purpose s
 	return result, nil
 }
 
+// at 由 Store 在取得写锁后采样，同次许可和预算判定不可各自读钟。
 // 同一写事务复核原工作和完整许可。费用预留还要求原绑定与该工作一致。
-func (s *Store) checkPaidGrant(ctx context.Context, tx *sql.Tx, ref WorkRef, role, purpose string, original *provider.UsageTarget) (provider.GrantMatch, error) {
+func (s *Store) checkPaidGrant(ctx context.Context, tx *sql.Tx, ref WorkRef, role, purpose string, original *provider.UsageTarget, at time.Time) (provider.GrantMatch, error) {
 	if role != "router" && role != "worker" {
 		return provider.GrantMatch{}, provider.ErrGrantDenied
 	}
@@ -396,11 +397,11 @@ func (s *Store) checkPaidGrant(ctx context.Context, tx *sql.Tx, ref WorkRef, rol
 		return provider.GrantMatch{}, err
 	}
 	return matchPaidUse(ctx, tx, provider.PaidUse{ProfileID: b.Profile.ID,
-		Scope: provider.GrantScope{Role: role, Project: event.Key.Repository, Purpose: purpose}, Routes: view.PossibleRoutes})
+		Scope: provider.GrantScope{Role: role, Project: event.Key.Repository, Purpose: purpose}, Routes: view.PossibleRoutes}, at)
 }
 
 // 原绑定和改选目标共同读取当前单条完整许可，不先把新目标写成活动配置。
-func matchPaidUse(ctx context.Context, tx *sql.Tx, use provider.PaidUse) (provider.GrantMatch, error) {
+func matchPaidUse(ctx context.Context, tx *sql.Tx, use provider.PaidUse, at time.Time) (provider.GrantMatch, error) {
 	rows, err := tx.QueryContext(ctx, "SELECT grant_id,profile_id,state,revision,record FROM provider_paid_grants WHERE profile_id=? AND state='active' ORDER BY grant_id LIMIT 257", use.ProfileID)
 	if err != nil {
 		return provider.GrantMatch{}, err
@@ -428,5 +429,5 @@ func matchPaidUse(ctx context.Context, tx *sql.Tx, use provider.PaidUse) (provid
 	if err != nil {
 		return provider.GrantMatch{}, err
 	}
-	return provider.MatchPaidGrant(use, grants, time.Now().UTC())
+	return provider.MatchPaidGrant(use, grants, at)
 }

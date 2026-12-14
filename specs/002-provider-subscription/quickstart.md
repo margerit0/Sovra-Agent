@@ -945,8 +945,278 @@ Windows 已通过的专项、回归、vet 和普通全量见本机 `.sovra/t035-
 
 **范围**。只交付 T035 的元数据改选与隔离最终出口顺序。没有 T036 的结构化交接、真实管理通道、原版客户端、订阅、费用、跨机、断电、自有云、完整 US-016/EX-09 或 MVP 验收。真实原版启动器仍禁用。改选不释放未核清或未尝试的旧预留；原请求只经独立事实接口核对。受信检查端须提供本次独占的有效观测，墙钟时间或配置声明不能单独证明真实隔离。单次最多核对 256 个原请求，超限保持暂停。初始冻结提交失败时只能报告未确认，不能称为已暂停或继续外发。
 
+## Go 目标限定结构化交接
+
+**F02:T036 · 2026-12-14 · 基线 `27a41cb82a56f1c619b4ad4ec443313c92743f8a` · US-016 / FR-004、FR-006 / SC-004 / EX-09**。使用原 Store、明确登记的分类资料及固定进程内合成接收方。[交接契约](contracts/provider-routing.md#t036-的结构化交接与逐次展开)与[数据模型](data-model.md#t036-的交接事实资料及当次访问)说明最小接口。没有新增依赖、迁移或客户端会话。
+
+| 独立观察 | 实测判据 |
+|---|---|
+| 初次交接 | 保留原目标、唯一最新指令、决定、进展、改动、命令、结果、待办、工作区和原工具 ID；只有短摘要及稳定引用，没有整段历史原文 |
+| 逐次核权 | 完整工作/角色/绑定/配置/设备/客户端与全部 Route 候选匹配；有效但未获资料许可的 Router、另一工单和同名不同账户均看不到 Worker 资料 |
+| 撤权、展开与派生摘要 | 初次前、交接后及缓存展开后撤权，原文、派生摘要和下一跳都不可读；来源缺失、跨范围或循环也过滤，独立待办不被阻断 |
+| 指令与结果 | 原目标输入不能冒充后续指令，其他来源、对话、请求人、范围、自动作者或未路由输入不成为最新要求；旧指令保留缺口。完成事实与 passed 分开核对，旧结果、缺证、错 Fact、实际 failed 或错验证版本均不标通过 |
+| 密钥日志与输入边界 | 公开片段可展开，敏感片段不进入正文、摘要或格式化；常见凭据标记在公开片段中拒绝，不宣称任意日志密钥检测。JSON、自报权限、非法引用、重复计划及超限均拒绝 |
+| 最终接收顺序 | 初次和展开均在最后重读原控制、绑定和来源；变化不披露。接收先完成时只保留已披露事实，撤权返回后任何后续交接或展开都不能取回旧正文和摘要 |
+| 原事实保持 | 原工具、工单、工作区、T035 暂停、旧请求、费用许可、预留、用量和发送记录不变；无账号原测试进程只启动一次。另以临时 Git 工作区实际修复/验证、提交原报告，再对照成功与失败结论 |
+
+**当前结论**。双端隔离验证通过。下文保留分阶段失败记录，最终结果见[费用许可时刻回归](#t036-费用许可时刻回归)。
+
+### 复现 T036
+
+从仓库根分别执行以下两套命令。SDK 和只读 file 模块代理是本机已核对的离线路径，其他设备换为自己的核准路径。缓存和临时根只属于本次验证，不覆盖历史记录。两端均核退出码、源摘要、用例与跳过；专项应有 T036 **23 个顶层、73 个子例**，T035–T031 依次 **20、12、10、20、11** 个顶层，原预算 **16** 个向量。六套 Python 依次 **8、13、31、66、4、2** 项。Windows race 使用 `-p 3 -timeout=600s`。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath 'D:\Sovra Agent'
+$sovraT036Sdk = 'D:\sovra-t026-sdk-6a6f4d9393df43cd983b11f7eae79852'
+$env:PATH = "$sovraT036Sdk\go\bin;$sovraT036Sdk\llvm-mingw-20261202-ucrt-x86_64\bin;" + $env:PATH
+$env:GOENV = 'off'
+$env:GOFLAGS = ''
+$env:GOTOOLCHAIN = 'local'
+$env:CGO_ENABLED = '1'
+$env:CC = 'clang'
+$env:GOPROXY = 'file:///C:/Users/ml/go/pkg/mod/cache/download'
+$env:GOSUMDB = 'off'
+$env:GIT_CONFIG_GLOBAL = 'NUL'
+$env:GIT_CONFIG_NOSYSTEM = '1'
+$env:GIT_TERMINAL_PROMPT = '0'
+$env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/002-provider-subscription').Path
+$env:SPECIFY_FEATURE_NO_PERSIST = '1'
+$sovraT036Tmp = Join-Path ([IO.Path]::GetTempPath()) ('sovra-t036-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $sovraT036Tmp | Out-Null
+$env:TEMP = $sovraT036Tmp
+$env:TMP = $sovraT036Tmp
+$env:GOTMPDIR = $sovraT036Tmp
+$env:GOCACHE = Join-Path $sovraT036Tmp 'cache'
+$env:GOMODCACHE = Join-Path $sovraT036Tmp 'modules'
+$env:GOPATH = Join-Path $sovraT036Tmp 'gopath'
+function Invoke-SovraT036 {
+    param([string]$Program, [string[]]$Arguments)
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program 验证失败" }
+}
+Invoke-SovraT036 go @('mod','download')
+Invoke-SovraT036 go @('mod','verify')
+$sovraT036Files = @(rg --files internal tests -g '*.go')
+$sovraT036Format = @(gofmt -l @sovraT036Files)
+if ($LASTEXITCODE -ne 0 -or $sovraT036Format.Count) { throw 'gofmt 未通过' }
+foreach ($item in @(@('Handoff','./internal/engine'),@('Switch','./tests/integration'),@('ModelExit','./tests/integration'),@('Prepare','./internal/engine'),@('Charge','./internal/store'),@('Budget','./tests/contract'))) {
+    Invoke-SovraT036 go @('test','-p','3','-count=1','-v','-timeout=180s','-run',('^Test'+$item[0]),$item[1])
+}
+$sovraT036Pattern = '^Test(Handoff|Switch|ModelExit|Prepare|Charge|Budget|PaidGrant|ManagementIdentity|GrantManagement|Bridge|Session|Claude|Codex|Binding|Usage|Select|Inspect|Managed|Observe|Reconcile|Restore|Revoke|OriginalCall|Workspace|AssignmentAndScope|UnknownBlocksWorkspace|SQLiteSettings|GitHubLegacy|PolicyChange|Report|IssueRestart)'
+Invoke-SovraT036 go @('test','-p','3','-count=1','-v','-timeout=360s','-run',$sovraT036Pattern,'./internal/engine','./internal/provider','./internal/runner','./internal/store','./tests/contract','./tests/integration')
+Invoke-SovraT036 go @('vet','-p','3','./...')
+Invoke-SovraT036 go @('test','-p','3','-count=1','-v','-timeout=360s','./...')
+Invoke-SovraT036 go @('test','-p','3','-race','-count=1','-v','-timeout=600s','./...')
+Invoke-SovraT036 go @('test','-p','3','-race','-count=10','-v','-timeout=180s','-run','^Test(Switch(IntentInterleaving|ConcurrentDuplicateAndStale|ConcurrentDifferentTargets)|ModelExit(ConcurrentControl|Once))$','./tests/integration')
+Invoke-SovraT036 go @('test','-p','3','-race','-count=10','-v','-timeout=180s','-run','^TestHandoff(ReceivingAndRevocation|ConcurrentCopies|PreparedFactsRecheck|InitialAndRecallRecheck|OriginalTestProcess)$','./internal/engine')
+foreach ($suite in @('tools','spikes/issue_to_result','spikes/provider_subscription','spikes/task_control_recovery','spikes/client_protocol','spikes/sqlite_stop')) {
+    Invoke-SovraT036 python @('-B','-X','utf8','-m','unittest','discover','-s',$suite,'-v')
+}
+Invoke-SovraT036 python @('-B','-X','utf8','tools/check_sdd.py')
+Invoke-SovraT036 python @('-B','-X','utf8','.specify/scripts/python/check_prerequisites.py','--require-spec','--require-tasks','--include-tasks','--json')
+```
+
+WSL Ubuntu-24.04 用 `bash --noprofile --norc` 执行以下脚本，临时根及缓存在 Linux 本地 `/tmp`，Python 明确为 `python3`。本轮完整通过的矩阵使用 `-p 1` 控制构建/测试包并行度，包内并发、race、断言及包累计时限保持；之前 `-p 3` 编译阶段中断的证据保留。不加载私人 Git 或 Go 配置。
+
+```bash
+set -eu
+cd '/mnt/d/Sovra Agent'
+export PATH='/home/ml/.cache/sovra-f01-sdk-1275/go/bin:/usr/bin:/bin'
+export GOENV=off GOFLAGS= GOTOOLCHAIN=local CGO_ENABLED=1 CC=gcc GOPROXY=file:///mnt/c/Users/ml/go/pkg/mod/cache/download GOSUMDB=off
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+export SPECIFY_FEATURE_DIRECTORY='/mnt/d/Sovra Agent/specs/002-provider-subscription' SPECIFY_FEATURE_NO_PERSIST=1
+sovra_t036_tmp=$(mktemp -d /tmp/sovra-t036-XXXXXXXX)
+export TMPDIR="$sovra_t036_tmp" GOTMPDIR="$sovra_t036_tmp" TEMP="$sovra_t036_tmp" TMP="$sovra_t036_tmp"
+export GOCACHE="$sovra_t036_tmp/cache" GOMODCACHE="$sovra_t036_tmp/modules" GOPATH="$sovra_t036_tmp/gopath"
+go mod download
+go mod verify
+if command -v rg >/dev/null 2>&1; then
+    sovra_t036_files=$(rg --files internal tests -g '*.go')
+else
+    sovra_t036_files=$(find internal tests -type f -name '*.go')
+fi
+sovra_t036_format=$(gofmt -l $sovra_t036_files)
+test -z "$sovra_t036_format"
+for pair in Handoff:internal/engine Switch:tests/integration ModelExit:tests/integration Prepare:internal/engine Charge:internal/store Budget:tests/contract
+do
+    go test -p 1 -count=1 -v -timeout=180s -run "^Test${pair%%:*}" "./${pair#*:}"
+done
+sovra_t036_pattern='^Test(Handoff|Switch|ModelExit|Prepare|Charge|Budget|PaidGrant|ManagementIdentity|GrantManagement|Bridge|Session|Claude|Codex|Binding|Usage|Select|Inspect|Managed|Observe|Reconcile|Restore|Revoke|OriginalCall|Workspace|AssignmentAndScope|UnknownBlocksWorkspace|SQLiteSettings|GitHubLegacy|PolicyChange|Report|IssueRestart)'
+go test -p 1 -count=1 -v -timeout=360s -run "$sovra_t036_pattern" ./internal/engine ./internal/provider ./internal/runner ./internal/store ./tests/contract ./tests/integration
+go vet -p 1 ./...
+go test -p 1 -count=1 -v -timeout=360s ./...
+go test -p 1 -race -count=1 -v -timeout=360s ./...
+go test -p 1 -race -count=10 -v -timeout=180s -run '^Test(Switch(IntentInterleaving|ConcurrentDuplicateAndStale|ConcurrentDifferentTargets)|ModelExit(ConcurrentControl|Once))$' ./tests/integration
+go test -p 1 -race -count=10 -v -timeout=180s -run '^TestHandoff(ReceivingAndRevocation|ConcurrentCopies|PreparedFactsRecheck|InitialAndRecallRecheck|OriginalTestProcess)$' ./internal/engine
+for suite in tools spikes/issue_to_result spikes/provider_subscription spikes/task_control_recovery spikes/client_protocol spikes/sqlite_stop
+do
+    python3 -B -X utf8 -m unittest discover -s "$suite" -v
+done
+python3 -B -X utf8 tools/check_sdd.py
+python3 -B -X utf8 .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json
+```
+
+**反例与保留记录**。先跑 `.sovra/t036-red-{windows,linux}.log`，因接口不存在编译失败。随后两个语义边界和片段日志反例在两端实际失败，见 `t036-semantics-red-p3-windows.log`、`t036-semantics-red-exec-linux.log`。修正来源映射、独立核对原 Fact 和片段日志保护；恢复库测试捕获初始 Store 后关闭，原断言保留。补充测试的自动作者常量编译错误及不同 source 的游标准备失败均保留并修正夹具，没有放宽生产断言。
+
+首轮 Windows vet 拒绝交接目录 JSON 方法按值复制读写锁，改为指针接收后通过；原源码按首份摘要回存于 `.sovra/t036-before-vetfix/`。第二轮原源码的全量 race 在 `TestBridgeRolesProcessesAndSyntheticEnvironment`、`bridge_test.go:413` 返回启动中断，未报告数据竞争。原启动接口汇总底层错误，首跑未记录具体客户端/角色或底层原因；单例及原全量上下文只追加启动诊断的 overlay 均未复现，不能认定已修复。原失败、overlay 映射与摘要、退出码及包装文件名冲突都保留；最终门槛另核不带 overlay 的原全量 race。
+
+不带 overlay 的后一次全量 race 在 `TestBridgeResultCacheCannotBeChangedByCaller`、`bridge_test.go:762` 等待原 `step-2` 超时，保持原断言与 600 秒包时限，未报告数据竞争。两份原源码失败分别见 `.sovra/t036-complete-2-windows-race.log` 与 `t036-canonical-rest-windows-race.log`，T036 的 23 项在两轮均通过。未再反复重跑全量到通过，也不修改 T029 实现；当前保持 T036 未完成。
+
+Windows 同次初跑曾在启动 vet 时报告分页文件不足，WSL 启动层返回 `WSL_E_VM_CRASHED`；两项均未进入反例，不计为测试。记录见 `t036-semantics-red-windows.log`、`t036-semantics-red-linux-not-run.log`。改用本次进程 `-p 3`、顺序执行双端后实际进入语义反例；不据此宣称环境根因已修复。WSL 的旧临时缓存不可用以及默认 Shell 包装对正则的引号失败另保留；最终包装用 `--exec bash --noprofile --norc`，没有读取或修改私人配置，也未删除旧缓存。
+
+WSL `complete-2` 的模块、格式和 SDD 通过，但专项编译阶段进程退出，随后发行版显示 Stopped；专项日志为空且没有专项退出码，不能计为实跑通过，见 `t036-linux-matrix-interruption.json`。资源核对中原缓存及已登记缓存均不可用，原因未定位。后一次使用新 Linux 缓存及临时根，把 Go 构建/测试包并行度降至 `-p 1`，包内并发、race、原断言和 360 秒包累计时限不变；完整结果记录在 `t036-complete-p1-linux-*`。本机 WSL 没有 rg，复现命令提供 find 回退，不改变用例。
+
+**首次验证记录**。双端 T036 专项均有 23 个顶层、73 个子例通过，T031–T035 和原 16 个预算向量通过。Windows 全量普通通过 367 个顶层、566 个子例，只有 `TestObserveFileGuards/symlink` 因权限跳过；两次原源码全量 race 均退出 1，因此 T036 仍未勾选、未提交。WSL 新 Linux 临时根及 `-p 1` 的完整矩阵退出 0，全量普通与 race 各 367 个顶层、567 个子例，无跳过。两端原五组及 T036 五组 race 各重复 10 次，共各 100 个顶层通过；六套 Python 各 124 项通过。模块校验、格式、vet、SDD、前置和 16/16 只读清单也通过。
+
+Windows 成功前段及首个 race 失败使用 `t036-complete-2-windows-*`，第二个原 race 失败使用 `t036-canonical-rest-windows-race.*`；仅补并发和 Python 的命令为 `python -B -X utf8 .sovra/t036-final-windows-rest.py supplemental-rest`，结果在 `t036-supplemental-rest-windows-*`，没有再次重跑全量。WSL 成功矩阵使用 `t036-complete-p1-linux-*`，包装退出码和原始输出在 `t036-p1-matrix-wsl-wrapper.{log,bin}`，完整命令为 `python -B -X utf8 .sovra/t036-wsl-record.py p1-matrix '/mnt/d/Sovra Agent/.sovra/t036-final-linux-p1.sh' complete-p1`。这些本机脚本和证据均不加入 Git。
+
+`.sovra/t036-source-2.json` 固定 156 个受测/核心验证文件，首份摘要保留；原 T035 的 120 个文件摘要保持不变，追加诊断及续跑脚本另留摘要。历史 WSL `TestModelExitOnce/metered` 准备阶段 `paused/grant_denied` 的首跑失败和源码不改的复跑通过保留，本轮前置和重复未复现；根因仍未定位，不能归因于时钟或称已修复。
+
+**范围**。T036 只披露获准事实，不能增加执行权、费用或发送许可，不能解除 T035 暂停或恢复旧客户端会话。固定合成接收具有本机同步顺序，已经披露的事实无法收回；后续展开必须重核。真实身份、账号、订阅、费用、原版客户端、跨机、断电、自有云、完整 US-016/EX-09 和 MVP 未验收。T037 恢复依赖 F03:T043，T038 管理依赖 F03:T038；生成交接不启动下一任务。
+
+### T036 续查记录
+
+2026-12-14 在同一基线核对原 156 个文件、T035 的 120 个原文件和上次审计的 119 份证据摘要，均一致。以下只补充诊断，不抵扣两次 Windows 原源码全量 race 失败。未改产品代码或已登记测试，历史失败和先前通过记录均保留。
+
+| 本机隔离检查 | 结果与解释 |
+|---|---|
+| 启动与管道跟踪 | Windows 只替换测试夹具的诊断构建记录启动阶段、Win32 错误、退出、管道、标记和桥统计。原两例各 6 次、与 T036 及 Charge 同跑 44 项、保留 integration 前缀顺序 68 项均未复现。 |
+| 注入启动错误 | 分别让合成角色、MCP 启动时指向不存在的夹具文件，两个 Start 均报 Win32 2，上层都返回角色中断。历史第一次只可确定启动器返回错误。 |
+| 注入标记缺失 | 读脚本失败时收到 0 帧、退出 99。读回复断管时收到 3 帧、退出 0。标记改名失败时收到 3 帧、退出 99，仍有临时标记。三者均未执行工具，均触发原 8 秒等待失败。历史第二次没有这些区分信息。 |
+| Windows 原源码定向 race | 在原 `-p 3 -timeout=600s` 下用 `-json -failfast -count=1 -v` 选择 T036、Charge 和 integration 从开头到结果缓存用例，68 顶层、108 子例通过，无跳过。进程采样见两例分别新启 8、2 个 integration 夹具，随后才进入 T036 原测试进程用例。只说明本次时序，不能据此认定历史资源状况。 |
+| 双端多层来源 | 本机额外测试把评审派生资料与日志合并再派生。先展开并修改返回的引用副本，分别撤销评审、派生资料、日志、合并节点或最终节点。在同一接收方再次展开均为 unavailable，无正文、摘要及下一跳。新交接只阻断依赖待办。Windows 和 WSL race 各 5 个子例通过，未计入原专项。 |
+
+本机证据均在 `.sovra/`，以 `t036-trace4-` 开头。原源码定向命令见 `native.json`，原始逐例事件见 `native.log`，测试进程与系统提交量采样分别见 `native.procs.csv`、`native.csv`。诊断构建命令、摘要及日志见 `pair`、`overlap`、`prefix` 各组。prefix 的首个 -run 消耗了 -json，实际按后一个正则运行，按普通文本核对用例，逐例时序只使用 native。故障对照见 `control-{role,mcp,early,pipe,rename}.{json,log}`，五次退出 1 均为注入预期。双端多层来源见 `{windows,linux}-joined.{json,log}`。本机脚本使用独立临时根及只读离线代理，复用时另取新文件名。只有取得自然失败分支并证实与本任务有关，才修改 T036 并重跑双端完整矩阵。
+
+### T036 同次启动跟踪
+
+2026-12-14 在原基线复核上次审计、156 个受测文件与 119 份历史证据。Windows 和 WSL 使用各自新临时根与离线 file 代理，`go mod download`、`go mod verify` 均退出 0。仅 Windows 通过 Go overlay 给 `tests/integration/bridge_test.go` 的合成夹具加观测。未改仓库源码或原测试，未重跑全量。
+
+一次定向运行使用 `go test -p 3 -race -overlay .sovra/t036-trace5-map.json -count=16 -v -timeout=600s -failfast -json -run '^Test(BridgeRolesProcessesAndSyntheticEnvironment|BridgeResultCacheCannotBeChangedByCaller|HandoffOriginalTestProcess|HandoffConcurrentCopies|ChargeProcessBoundaries|ChargeRaceAcrossRolesAndRestart|ChargeConcurrentDuplicateAndProof)$' ./internal/engine ./internal/store ./tests/integration`。保留原 8 秒等待和断言。7 条各 16 次通过，无跳过或数据竞争报告，测试和监测进程均退出 0。该命令只说明本次取样，旧 overlay 的输出目录已存证，不直接复用。
+
+| 同次启动的证据 | 观测结果 |
+|---|---|
+| 启动和退出 | 80 对角色和 MCP 的启动、子进程入口、PID、Wait 及上下文记录相符。160 次 Wait 记录的子进程退出码均为 1，取上下文时均已取消。独立采样只捕获其中 156 次退出。 |
+| 管道、标记和读取 | MCP 发出 176 帧，收到 96 次回复，176 个标记均写入并改名成功。缓存用例 16 次都读到非空 step-2，从首次读返回到成功读返回最长约 111 毫秒。每次返回前桥均收 3 帧、登记 1 次、执行 1 次。 |
+| 同轮进程与资源采样 | 64 对环境检查中有 28 对、16 对缓存检查中有 4 对与 Engine 子进程在同一轮采样出现。系统提交余量在定时采样和夹具事件中最低分别为 7244 和 7243 MiB。只能解释本次观察。 |
+
+本机证据前缀为 `.sovra/t036-trace5-`。按 `natural.json` 核命令、退出码和输入输出 SHA-256。逐例日志在 `natural.log`，系统采样与进程记录在 `natural.csv`、`natural.procs.csv`。按 `events/` 中的目录摘要与 PID 关联各阶段，核对 `summary.json` 和 `overlap.json`。记录不含消息、标记正文或合成环境值。进程跟踪未复现历史失败，不能替代原源码验收或支持修改 T029、T035 或 T036。
+
+### T036 三包进程时序
+
+2026-12-14 复核两轮 Windows 原源码全量 race。按 integration 包内各顶层用例报告的耗时累加，环境检查前约 13 秒，缓存检查前约 47 秒。包间没有逐例绝对时间，不能用输出顺序推断重叠。先前的 68 项与 112 次诊断都没有选入 Store 的 `TestExclusiveEngine` 和 `TestTriggerRestart`。
+
+仅做一次 Windows 定向诊断。沿用历史临时目录前缀，在新根和独立缓存中，按两份失败日志共同的包内顺序，选取 Engine 前 23 项至 `TestHandoffOriginalTestProcess`、Store 前 60 项至 `TestTriggerRestart`、integration 前 26 项至缓存用例。用本机 overlay 记录合成测试进程，保留原断言和 8 秒等待。命令为 `go test -p 3 -race -overlay <新映射> -count=1 -v -timeout=600s -failfast -run <三包精确用例正则> ./internal/engine ./internal/store ./tests/integration`。109 个顶层与 112 个子例通过，未跳过，无数据竞争报告，测试和监测退出码均为 0。
+
+| 观测对象 | 本轮结果 |
+|---|---|
+| 两条目标用例 | 5 对角色和 MCP 均启动，10 次 Wait 记录退出码 1，随后取上下文均已取消。两条用例各有一次 MCP 使用同一 PID，前一次已退出，目录摘要不同。 |
+| 进程先后 | Charge 第二个子进程与环境检查子进程在同一轮采样出现。独占和重启夹具均在环境检查结束后启动，缓存用例开始前已退出。T036 原测试子进程在缓存用例结束后才启动。 |
+| 缓存和资源 | 父进程前 12 次读取均在改名成功记录前报文件不存在，第 13 次读到非空 step-2，轮询约 71 毫秒。返回前桥收 3 帧、登记 1 次、执行 1 次。定时与桥事件采样的最低系统提交余量分别为 7891 和 7870 MiB。 |
+
+本机证据以 `.sovra/t036-trace6-` 为前缀。`prefix.json` 保存选例，`natural.json` 保存完整命令、摘要和退出码。核对 `natural.log`、`natural.csv`、`natural.procs.csv`、`events/` 和 `peers/`，加载 `.sovra/t036-env.ps1` 后用 `python -B -X utf8 .sovra/t036-trace6-audit.py audit` 只读复算 `summary.json`。旧映射含已存证目录，不直接复用。三包调度与全量不同，本次没有复现历史失败，不能排除其他并行条件或替代原源码验收。
+
+### T036 五包调度核对
+
+2026-12-14 在原基线只查第一次失败所在的角色启动。两次原源码全量 race 的包耗时和本机 Go 调度规则给出一个可检查的差异。按[调研中的条件](research.md#t036-来源投影与撤权过滤取舍)，Engine 测试动作早于 integration 放行的下限分别为 22.119 和 18.641 秒。此前两份三包 JSON 中相应的 start 事件仅相差约 0.609 和 2.751 秒。包放行与子进程启动要分开核对。
+
+本次只做一次 Windows 定向诊断。选取形成上述槽位约束的五包，保留 Engine、Runner、Store、契约包全部用例和 integration 开头至 `TestBridgeRolesProcessesAndSyntheticEnvironment` 的 15 项。使用新临时根、独立缓存和只读 file 代理。仅对五个测试文件的本机副本加观测。未延迟进程、注入错误或改变退出与断言，未选第二处失败的缓存等待用例。
+
+```text
+go test -p 3 -race -overlay <新映射> -count=1 -v -timeout=600s -failfast -json -run <五包精确用例正则> ./internal/engine ./internal/runner ./internal/store ./tests/contract ./tests/integration
+```
+
+| 核对项 | 本次结果 |
+|---|---|
+| 用例和退出 | 40、13、69、15、15 个顶层和 206 个子例通过。仅 Windows 的 `TestObserveFileGuards/symlink` 跳过，既有 WSL 原源码记录实跑通过。测试与监测均退出 0，无数据竞争报告。 |
+| 调度 | Runner 结束后契约包开始，契约包结束后 integration 开始。Engine 和 Store 的 JSON start 分别提前约 20.042 和 19.450 秒。 |
+| 夹具交错 | 首对角色和 MCP 的 Start 调用均落在 `TestHandoffRealWorkspaceAndReport/Sign_in` 的 `git add` 调用区间内。Store 重启子进程在八个桥子进程进入后、各自 Wait 返回前进入。T036 原测试子进程在环境用例结束后才启动。 |
+| 启动与标记 | 四对启动均成功，每对桥收到 2 帧，登记和执行均为 0。8 次 Wait 返回退出码 1，紧接着读取上下文均已取消。两进程等待结束后，能读到各自已改名的握手标记 step-0 和 step-1。该检查不涉及缓存用例的 step-2。 |
+| 资源 | 系统提交余量最低值在定时采样和夹具事件中分别为 6510 和 6493 MiB。按原日志窗口核对系统资源耗尽事件和测试程序应用错误事件均无匹配。另一次已知分页文件不足的 vet 失败窗口也没有对应资源事件，不能据此排除历史资源问题。 |
+
+本机证据前缀为 `.sovra/t036-trace7-`。双端离线模块下载与校验均退出 0。Windows 加载 `.sovra/t036-env.ps1` 后用 `python -B -X utf8 .sovra/t036-trace7-bounds.py audit` 复算时长条件，用 `python -B -X utf8 .sovra/t036-trace7-audit.py audit` 复核定向结果。查看 `cases.json`、`natural.json` 中的选例、命令、摘要和退出码，对照 `natural.log`、`natural.csv`、`natural.procs.csv`、`events/`、`peers/` 和 `summary.json`。输出路径不复用。此轮只验证了调度差异可以产生交错，无法确定历史调用是否交错或为何失败。未改源码，不以诊断构建抵扣原源码验收。
+
+### T036 桥夹具失败诊断计划
+
+**已执行，见[诊断结果](#t036-桥夹具诊断结果)**。以下保留本轮顺序及停止条件。先核对两份历史失败日志及摘要，保留原 T036 实现、已通过结果和旧证据。使用上方[复现 T036](#复现-t036)的双端离线环境，新建隔离临时根、缓存及本机证据目录。每个阶段独立保存命令、源文件清单与 SHA-256、脱敏原始输出、退出码和用例清单。不得把旧摘要改成新版本。
+
+**先验证缺口**。先写一个能在旧夹具上编译的 `TestBridgeDiagnostics` 反例。让隔离测试子进程在空临时目录调用原 `bridgeAwait` 等待 step-2。父测试先确认内层命中原 8 秒超时并失败，再要求输出包含父读阶段和找不到文件的类别。旧版应仅在缺少这些字段的断言处失败。编译失败、测试驱动未启动或无匹配用例不计。接入诊断后同一父测试应通过，内层仍按原语义失败。随后用下表补齐各条路径。故障只在显式合成反例中触发，原例和普通运行不启用注入。
+
+| 反例 | 必须能核对的事实 |
+|---|---|
+| 角色 Start 失败、MCP Start 失败 | 区分进程类型、调用阶段、合成客户端与角色，记录原系统错误码或固定错误类别。未创建的进程没有伪造的 PID、入口和退出码。 |
+| 未到夹具入口、脚本读取失败、回复管道 EOF | 区分无入口证据、读脚本和读回复的最后阶段。原有 0 或 99 退出语义不变，未取得退出结果则标未知。 |
+| 临时标记写入或改名失败、父读失败 | 区分写入、改名、父读，记录步骤、读取次数、是否存在、长度和固定错误类别。成功发布握手标记不能证明 step-2。保留原 8 秒等待、原轮询及缓存切片断言。 |
+| 诊断写入失败、并发清理、同 PID 不同启动 | 即使只有父端记录也能看到首错和缺口。后续取消、Kill 或 Wait 不覆盖首错。不同启动不串记录，输出不含环境、原路径、原始错误文本、协议帧、标记正文或测试哨兵。 |
+
+两端先运行下列定向命令，`<并行度>` 在 Windows 为 3，在 WSL 为 1。第一条在反例和实现后各执行一次，第二条在实现后执行。检查用例实际命中，成功的普通用例不打印诊断正文。失败时按同次启动关联进程、上下文、管道、标记、桥计数及本次隔离进程资源采样。采样缺失不得推定原因。
+
+```text
+go test -p <并行度> -race -count=1 -v -timeout=180s -run '^TestBridgeDiagnostics' ./tests/integration
+go test -p <并行度> -race -count=1 -v -timeout=180s -run '^Test(BridgeRolesProcessesAndSyntheticEnvironment|BridgeResultCacheCannotBeChangedByCaller)$' ./tests/integration
+```
+
+**回归与停止条件**。定向通过后按新源码运行双端完整矩阵，不带 overlay 或故障触发参数。原 367 个全量、327 个跨包以及各专项用例按名称逐项保留，新增诊断用例单列并纳入适用的总数。Windows 全量 race 为 `go test -p 3 -race -count=1 -v -timeout=600s ./...`，WSL 为 `go test -p 1 -race -count=1 -v -timeout=360s ./...`。同一源码每端各一次。首个自然失败立即保存现场，停止该失败路径的重复运行。独立可做的检查照常留证。
+
+- 自然失败有明确证据时，分别定位两条路径。仅证实属于 T036 才进入对应的最小反例和修复。需要改 T029 行为或其他任务时单列阻断。
+- 诊断缺字段或影响原测试时，先修正诊断并核同一反例。不能用放宽断言、重试、延时、跳过或吞错换取通过。
+- 双端通过但未复现时，报告诊断覆盖和本次矩阵结果，保留历史原因未知。停止重复取样，列出尚缺证据和待决事项。原门槛下不勾选、不提交 T036、不跳项。
+
+### T036 桥夹具诊断结果
+
+**2026-12-14，基线 27a41cb，诊断覆盖通过，T036 仍受阻。** 两次历史桥故障都没有同次底层记录，本次新源码未自然复现。另有 WSL 费用预留失败。没有证据证明故障已经消除或由结构化交接引起。
+
+1. 只加父测试。Windows 与 WSL 的无账号子进程在空目录等待 step-2，原 8 秒超时断言触发并退出 1。父测试确认内层原因后，分别在 8.05 秒和 8.02 秒因缺少父读阶段和文件不存在类别失败，Go 命令均退出 1。
+2. 接入诊断后同一反例通过，内层仍失败。新增 4 个顶层、8 个子例，覆盖角色与 MCP 各自的 Start 失败、无入口证据、脚本读取失败、回复 EOF、标记临时写入及改名失败、诊断不可用、同 PID 不同启动及并发清理。对照原退出 0/99、握手已发布而 step-2 缺失、首错不被清理覆盖和哨兵不回显。原 5 毫秒轮询、8 秒等待、原子发布和结果切片断言保持。
+3. 两条原用例定向 race 在双端均通过。用同一受测源码逐端各跑一次无 overlay、无故障参数的完整矩阵。原清单按名称和次数核对，表中子例通过数不含跳过项。
+
+| 检查 | Windows | WSL Ubuntu-24.04 |
+|---|---|---|
+| Go 1.27.5、离线模块、格式、vet | clang 23.1.7，通过 | GCC 13.3.0，通过 |
+| T036，T035 至 T031 | 23 顶层 / 73 子例，20、12、10、19、11 顶层，含 16 个预算向量 | 同左 |
+| 跨包 | 原 327 + 新 4 顶层，原 503 + 新 8 子例通过 | 原 327 + 新 4 顶层，原 504 + 新 8 子例通过 |
+| 普通、race 全量各一次 | 各原 367 + 新 4 顶层，原 566 + 新 8 子例通过 | 普通原 367 + 新 4 顶层、原 567 + 新 8 子例通过。race 原 366 + 新 4 顶层、原 566 + 新 8 子例通过，原 1 顶层及其 1 子例失败 |
+| 两组 race 各五条，各 10 次 | 50 + 50 顶层通过 | 50 + 50 顶层通过 |
+| 六套 Python、SDD、前置 | 8、13、31、66、4、2，通过 | 同左 |
+
+Windows 跨包及两次全量仅 `TestObserveFileGuards/symlink` 因权限跳过，WSL 三处均实跑通过。全量 race 的命令见上，Windows 用 `-p 3 -timeout=600s`，WSL 用 `-p 1 -timeout=360s`，分别退出 0 和 1，均无数据竞争报告。
+
+**WSL 新阻断**。全量 race 的 `TestChargeModeChangeAndRelease/advisory` 在 `internal/store/charge_test.go:271` 失败。从仅提醒切至严格后，对请求 a 登记未发送、重启并重复登记，随后检查请求 b。预期 `prepared` 且预留 300，实际决策为空、预留 0，返回“当前场景没有完整有效的费用许可”。同一例在此前专项、跨包和普通全量通过。首次发现立即保存 `matrix/linux/first-failure.{log,json}`，完整命令退出后按 `race.log` 与 `race.json` 另核 `race-audit.json`，未重跑失败路径。两组独立并发重复均不含该例。
+
+只读核对发现 `checkCharge`、`checkPaidGrant` 与 `MatchPaidGrant` 多处能返回同一错误。没有同次分支、绑定观测、冻结状态及许可匹配依据，无法据此确定原因。未改费用代码或测试，不与旧 `TestModelExitOnce/metered` 合并归因。
+
+**本机证据**保存在 `.sovra/t036-diag9/`，依次为 `red/`、`focus/`、`matrix/` 下的 `windows/` 与 `linux/`。各阶段有独立临时根、缓存、`source.json`、命令、输出、用例及退出码。反例保留 `red.go.txt`，定向看 `diagnostics.log` 和 `original.log`，完整矩阵看 `*-audit.json`、`race.log`、`race.json` 和 `result.json`。离线运行脚本及核对脚本以 `.sovra/t036-diag9` 为前缀，不加入 Git。旧源码、两份原失败日志和前次文档摘要分开保留。
+
+**停止增样**。第一次仍缺当时失败的进程类型、系统码和上下文。第二次仍缺同次入口、管道读写、标记写入与改名、父读及退出的先后证据。新增诊断可能影响时序，不能从成功样本推断历史原因。待取得新的自然失败记录或维护者明确裁定历史阻断如何处理。此前 WSL 的 grant_denied、编译中断和缓存问题也未定位。不勾选、不提交、不跳项，真实客户端、账号、费用、跨机和 MVP 未验收。
+
+### T036 费用许可时刻回归
+
+在上述隔离环境运行以下命令，覆盖原请求跨模式、释放后重启、许可生效边界和撤销。全量命令不带 overlay。
+
+```sh
+go test -race -count=1 -v -timeout=180s -run '^TestCharge(ModeChangeAndRelease|GrantEffectiveAtRestart|PublicReservationAndRevoke)$' ./internal/store
+```
+
+2026-12-14，旧实现的预留和许可各读一次时间。双端新增反例在重启后把预留判定时刻定在许可生效前 1 纳秒，旧代码按稍后的墙钟核许可，错误返回 prepared/300。另在 WSL 仅对旧代码使用临时 overlay，确认请求 a 的 released=1 后，模拟许可核对读到生效前 1 纳秒，原 advisory 用例在旧第 271 行返回许可错误、预留 0。同一许可在生效点匹配成功。早期注入以 hold 为空为条件，误中更早的第 267 行，未用作重启证据。
+
+新实现按写事务内同一受信时刻核对预留和许可。重启后生效前拒绝，费用与窗口均为零行，恰好生效时原请求只预留一次。公开接口的时间仍由 Store 读取。合成账期取持久许可生效次日的 UTC 正午，重启子进程从同一记录推导。生效边界、原释放用例与撤销在双端 race 通过。
+
+历史归因有明确限制。WSL 原例在临时诊断中先运行 45 次，随后按实测回拨间隔另设 95 次上限、首错即停的旧实现对照，两次均未自然复现。独立采样每约 50 毫秒比较系统时间和单调时钟，12,000 次中出现 17 次系统时间倒退，前后相邻读数差约 364–545 毫秒，单调时钟仍前进。见本机 `.sovra/fix36/clock.log` 和 `linux/clockprobe.log`。注入证明两次取时能产生相同症状，无法证明历史故障当时发生回拨。Windows 角色启动与 step-2 等待仍缺当时现场。保留诊断，若再发生，分别核同次启动首错和子进程、管道、发布、父读及退出顺序。按本轮确认的处理方式独立跟踪历史故障，以新反例及当前双端完整回归判定本次交付，不把历史故障标作已修复。
+
+本机证据位于 `.sovra/fix36/{windows,linux}/`。对照 `red.log` 和 `green.log`，WSL 的 `diag.log`、`simulate.log`、`release.log` 分别记录自然取样、偏早注入和释放后注入。`full-src.json`、各命令同名 JSON 和日志记录源码摘要、退出码、用例及跳过项。
+
+**最终结果**。两端 Go 1.27.5，Windows 使用 `-p 3`，WSL 使用 `-p 1`，全量普通及 race 各一次，包时限均为 600 秒。两端均用本机只读模块代理，Windows 复用此前隔离构建缓存，WSL 使用 Linux 临时根。每个用例按名称及次数与诊断阶段清单核对，只增加许可生效边界用例。Windows 仅文件观测的 symlink 子例因权限跳过，WSL 实跑通过。无数据竞争报告。
+
+| 双端检查 | 实测结果 |
+|---|---|
+| T036 和 T035 至 T031 | 23 个顶层与 73 个子例，另 20、12、10、20、11 个顶层，含 16 个预算向量 |
+| 跨包与全量 | 跨包 332 个顶层，普通与 race 各 372 个顶层通过 |
+| 并发与进程交错 | 改选与模型出口、交接各 5 个用例，每例 race 重复 10 次，两组各 50 次通过 |
+| 辅助检查 | 模块校验、格式、vet、六套 Python 共 124 项、SDD 和只读前置通过 |
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T036–T039 的结构化交接、恢复和角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T036 已通过隔离验证，下一步是 F03:T031；T037–T039 的恢复、管理入口和角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 有相应生产包后在仓库根执行 `go test -count=1 ./...`，按任务指定的 `*_test.go` 核对反例、实际接收数与状态顺序。受支持的工具链另跑 `go test -race -count=1 ./...`。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

@@ -200,6 +200,22 @@ BudgetPolicy 的修订 0、mode=off、金额/精度为空表示尚未设置；�
 
 切换检查不结算、释放或迁移旧费用。已发且尚待结算的请求可以在原账核对；未知发送、未知协议输入或未知工具不能被新修订抹去。迟到的原差异只冻结其原修订，不能误把新配置的观测写入旧版或暂停另一角色。未尝试的旧准备保留原记录及占用，旧轮次没有新的发送权。真实出口与结构化交接仍按后续任务取证。
 
+### T036 的交接事实、资料及当次访问
+
+`HandoffTarget` 固定原 work_id、role、binding_revision、runner_id、client、profile_id 与 profile_revision。每次初次交接和展开均与原 Store 当前绑定逐项比较，不能从旧 UsageTarget 或会话恢复记录替代。`HandoffFacts` 在同一短事务读取原工作、控制与指令修订、工作区、进展版本以及有界来源索引；来源仅有原 trigger、report、call 和 request，不包含历史正文。最终重新读取快照，变化或提交失败时不披露。
+
+`HandoffMaterial` 的稳定 ref、work_id、类别、原来源、适用指令修订、结果出处、公开/敏感片段及派生来源由受信 Go 接入端明确提供。登记后正文和来源不可被同号覆盖；可用性及许可独立维护。`HandoffAccess` 是一个完整目标与完整 Route 集合，单条须覆盖该配置全部可能接收方，不拼接不完整许可。默认无许可，JSON 或缓存不能建立访问权。多条 Sources 同时成立才可披露，逐层复核至所有来源。每次交接或展开单独建立投影，任何派生来源撤权或缺失均过滤原文与摘要；已分类敏感片段始终剔除。
+
+`Handoff` 保留 work_id、当前完整绑定/配置目标、上一绑定修订、当前指令/进展修订、原目标、最新指令、决定、已确认进展、改动、脱敏命令与结果、待办、原工具 ID/状态及适用修订、原授权摘要及 refs。首次仅短摘要，历史不内嵌正文。`Recall` 只展开明确 ref，原文、摘要和下一跳均按当次权限过滤；不可用统一返回缺口。`HandoffStep` 的证据依赖显式保存于本次受信计划，缺证只阻断依赖步骤。旧指令结果不证明当前版本通过，未知不晋升为成功。
+
+资料目录是有界的受信接入投影，不是新的权威账本或会话缓存。重建目录初始无权限，内容快照不能恢复旧许可。资料读锁覆盖过滤到最终有界合成接收，权限变更与接收具有明确顺序。交接不建立工具、客户端或发送意图，不变更工单、工作区、T035 hold、原请求或 Charge；恢复库仍拒绝普通披露，真实远程顺序另验。
+
+`HandoffProof` 保存可选的原 `protocol.Fact` 副本。`confirmed` 只确认原工具两端完成和结果引用匹配；`Verified` 独立核对原 call_id、请求指纹、结果 Ref、passed、验证版本和当前指令。原报告从已提交 status、verdict、version 及对应验证调用取得结论。原目标 trigger 只能对应指令修订 1；后续修订须关联同范围内已路由的人工追问，没有唯一映射时给出缺口。交接不修改输入消费游标。夹具 PID 可能在不同启动间复用。目录摘要、PID 和起止时间只用于关联诊断记录。[五包调度核对](quickstart.md#t036-五包调度核对)分开记录包放行、进程创建、夹具入口和等待返回。这些时间、标记文件和系统资源采样都不能替代原 call_id 或写入 HandoffProof。
+
+### T036 测试夹具的临时记录
+
+每次启动单独分配序号，关联用例、合成角色、进程类型和阶段。进程创建成功后才有 PID。启动结果、子进程入口、最后阶段、首次错误、上下文、退出和父读结果分别记录，未观察到的事实保留未知。每次启动有一份父端摘要，轮询只累计本次等待的次数和首末状态。两个子进程分别独占临时文件，按序写入阶段、步骤、固定类别及系统码，遇到首错即停止记录。每份最多 512 行，父端只接受 64 KiB 以内符合白名单的完整行。桥计数、当前测试进程的 goroutine 数和已有 Wait 报告的子进程 CPU 时间仅用于诊断。记录仅随测试存活，不新增业务实体、持久字段、迁移或资料许可。
+
 ## 任务引用的字段索引
 
 以下是上文约束的逻辑字段名，非表结构要求。组合字段（如 `routes` 和 `scope`）按整体核对，不拆开拼接权限。
@@ -212,6 +228,9 @@ BudgetPolicy 的修订 0、mode=off、金额/精度为空表示尚未设置；�
 | PaidGrant | `PaidGrant.grant_id`、`PaidGrant.profile_id`、`PaidGrant.routes`、`PaidGrant.scope`、`PaidGrant.state`、`PaidGrant.revision`、`PaidGrant.actor`、`PaidGrant.effective_at` |
 | BudgetPolicy | `BudgetPolicy.profile_id`、`BudgetPolicy.revision`、`BudgetPolicy.mode`、`BudgetPolicy.limit`、`BudgetPolicy.currency`、`BudgetPolicy.precision`、`BudgetPolicy.period`、`BudgetPolicy.timezone`、`BudgetPolicy.effective_at`、`BudgetPolicy.actor` |
 | Handoff | `Handoff.work_id`、`Handoff.revisions`、`Handoff.progress`、`Handoff.tools`、`Handoff.scope`、`Handoff.refs` |
+| HandoffTarget | `HandoffTarget.work_id`、`HandoffTarget.role`、`HandoffTarget.binding_revision`、`HandoffTarget.runner_id`、`HandoffTarget.client`、`HandoffTarget.profile_id`、`HandoffTarget.profile_revision` |
+| HandoffMaterial / HandoffAccess | `HandoffMaterial.ref`、`HandoffMaterial.origin`、`HandoffMaterial.instruction`、`HandoffMaterial.proof_ref`、`HandoffMaterial.sources`、`HandoffAccess.target`、`HandoffAccess.routes` |
+| HandoffProof / Recall | `HandoffProof.fact`、`Recall.ref`、`Recall.state`、`Recall.instruction`、`Recall.verified`、`Recall.refs` |
 | Dispatch | `Dispatch.request_id`、`Dispatch.work_id`、`Dispatch.role`、`Dispatch.operation_id`、`Dispatch.attempt`、`Dispatch.binding_revision`、`Dispatch.runner_id`、`Dispatch.policy_versions`、`Dispatch.fingerprint`、`Dispatch.state`、`Dispatch.result_ref`、`Dispatch.time` |
 | UsageEvidence | `UsageEvidence.source`、`UsageEvidence.evidence_id`、`UsageEvidence.request_id`、`UsageEvidence.actual_route`、`UsageEvidence.amount`、`UsageEvidence.state`、`UsageEvidence.time`、`UsageEvidence.ref` |
 | Window | `Window.profile_id`、`Window.start_utc`、`Window.end_utc` |

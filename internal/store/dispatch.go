@@ -273,7 +273,7 @@ func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r
 		return err
 	}
 
-	d.Grant, err = s.checkPaidGrant(ctx, tx, in.Ref, t.Role, d.Purpose, &t)
+	d.Grant, err = s.checkPaidGrant(ctx, tx, in.Ref, t.Role, d.Purpose, &t, at)
 	if errors.Is(err, provider.ErrGrantDenied) {
 		d.pause("grant_denied", "核对本配置、项目、角色和用途下覆盖全部付费候选的有效许可。")
 		return nil

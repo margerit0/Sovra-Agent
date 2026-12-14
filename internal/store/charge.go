@@ -167,7 +167,7 @@ func (s *Store) checkCharge(ctx context.Context, tx *sql.Tx, ref WorkRef, purpos
 	if r.Target != f.Target {
 		return none, provider.ErrUsageIdentity
 	}
-	match, err := s.checkPaidGrant(ctx, tx, ref, r.Target.Role, purpose, &r.Target)
+	match, err := s.checkPaidGrant(ctx, tx, ref, r.Target.Role, purpose, &r.Target, at)
 	if err != nil {
 		return none, err
 	}

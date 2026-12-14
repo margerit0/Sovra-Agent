@@ -464,7 +464,7 @@ func (s *Store) FinishSwitch(ctx context.Context, id string, check SwitchCheck) 
 		if err != nil {
 			return err
 		}
-		_, err = matchPaidUse(ctx, tx, provider.PaidUse{ProfileID: target.Profile.ID, Scope: provider.GrantScope{Role: target.Role, Project: event.Key.Repository, Purpose: authority.Purpose}, Routes: selected.Inspection.Observed.PossibleRoutes})
+		_, err = matchPaidUse(ctx, tx, provider.PaidUse{ProfileID: target.Profile.ID, Scope: provider.GrantScope{Role: target.Role, Project: event.Key.Repository, Purpose: authority.Purpose}, Routes: selected.Inspection.Observed.PossibleRoutes}, time.Now().UTC())
 		if errors.Is(err, provider.ErrGrantDenied) {
 			return fail("grant_denied")
 		}

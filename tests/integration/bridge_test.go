@@ -67,8 +67,10 @@ func TestBridgeProcessFixture(t *testing.T) {
 	if mode == "" {
 		return
 	}
+	diag := bridgeEntry()
 	dir, err := os.Getwd()
 	if err != nil {
+		diag.note("getwd", -1, err)
 		os.Exit(99)
 	}
 	if mode == "role" || mode == "blocked-role" {
@@ -83,15 +85,19 @@ func TestBridgeProcessFixture(t *testing.T) {
 			}
 		}
 		enc := json.NewEncoder(os.Stdout)
+		encode := func(value any) {
+			err := enc.Encode(value)
+			diag.note("role-write", -1, err)
+		}
 		if mode == "blocked-role" {
-			_ = enc.Encode(map[string]any{"ready": true})
+			encode(map[string]any{"ready": true})
 			for {
 				if _, err := os.Stat(filepath.Join(dir, "produce-progress")); err == nil {
 					break
 				}
 				time.Sleep(5 * time.Millisecond)
 			}
-			_ = enc.Encode(map[string]any{"progress": true})
+			encode(map[string]any{"progress": true})
 			for {
 				time.Sleep(10 * time.Millisecond)
 			}
@@ -100,7 +106,9 @@ func TestBridgeProcessFixture(t *testing.T) {
 		accept, received := false, 0
 		for {
 			var m map[string]json.RawMessage
-			if dec.Decode(&m) != nil {
+			err := dec.Decode(&m)
+			diag.note("role-read", -1, err)
+			if err != nil {
 				os.Exit(0)
 			}
 			if string(m["fixture_accept"]) == "true" {
@@ -116,13 +124,13 @@ func TestBridgeProcessFixture(t *testing.T) {
 				var n int
 				_ = json.Unmarshal(raw, &n)
 				for i := range n {
-					_ = enc.Encode(map[string]any{"burst": i})
+					encode(map[string]any{"burst": i})
 				}
 				_ = os.WriteFile(filepath.Join(dir, "burst-sent"), []byte("done"), 0600)
 				continue
 			}
 			if raw := m["echo"]; raw != nil {
-				_ = enc.Encode(map[string]any{"echo": raw, "directory": dir, "home": os.Getenv("HOME"), "private": bad, "path": os.Getenv("PATH")})
+				encode(map[string]any{"echo": raw, "directory": dir, "home": os.Getenv("HOME"), "private": bad, "path": os.Getenv("PATH")})
 				continue
 			}
 			var kind, method, session string
@@ -130,25 +138,25 @@ func TestBridgeProcessFixture(t *testing.T) {
 			_ = json.Unmarshal(m["method"], &method)
 			_ = json.Unmarshal(m["session_id"], &session)
 			if kind == "control_request" {
-				_ = enc.Encode(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": m["request_id"], "response": map[string]any{}}})
-				_ = enc.Encode(map[string]any{"type": "system", "subtype": "init", "session_id": os.Getenv("SOVRA_T029_SESSION"), "claude_code_version": provider.ClaudeProtocolVersion, "apiKeySource": "none", "permissionMode": "default"})
+				encode(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": m["request_id"], "response": map[string]any{}}})
+				encode(map[string]any{"type": "system", "subtype": "init", "session_id": os.Getenv("SOVRA_T029_SESSION"), "claude_code_version": provider.ClaudeProtocolVersion, "apiKeySource": "none", "permissionMode": "default"})
 			} else if kind == "user" {
 				received++
 				_ = os.WriteFile(filepath.Join(dir, "input-count"), []byte(fmt.Sprint(received)), 0600)
 				_ = os.WriteFile(filepath.Join(dir, "input-received"), m["uuid"], 0600)
 				if accept {
-					_ = enc.Encode(m)
+					encode(m)
 				} // 默认故意不回显，实际写入管道不确认原输入接收。
 			} else if method == "initialize" {
-				_ = enc.Encode(map[string]any{"id": m["id"], "result": map[string]any{"userAgent": "fixture", "platformFamily": "unix", "platformOs": "linux"}})
+				encode(map[string]any{"id": m["id"], "result": map[string]any{"userAgent": "fixture", "platformFamily": "unix", "platformOs": "linux"}})
 			} else if method == "thread/resume" || method == "thread/start" {
-				_ = enc.Encode(map[string]any{"id": m["id"], "result": map[string]any{"thread": map[string]any{"id": "thread-a", "status": map[string]any{"type": "idle"}, "turns": []any{}}}})
+				encode(map[string]any{"id": m["id"], "result": map[string]any{"thread": map[string]any{"id": "thread-a", "status": map[string]any{"type": "idle"}, "turns": []any{}}}})
 			} else if method == "turn/start" {
 				received++
 				_ = os.WriteFile(filepath.Join(dir, "input-count"), []byte(fmt.Sprint(received)), 0600)
 				_ = os.WriteFile(filepath.Join(dir, "input-received"), []byte("codex"), 0600)
 				if accept {
-					_ = enc.Encode(map[string]any{"id": m["id"], "result": map[string]any{"turn": map[string]any{"id": "turn-new", "status": "inProgress", "items": []any{}}}})
+					encode(map[string]any{"id": m["id"], "result": map[string]any{"turn": map[string]any{"id": "turn-new", "status": "inProgress", "items": []any{}}}})
 				}
 			}
 		}
@@ -158,14 +166,18 @@ func TestBridgeProcessFixture(t *testing.T) {
 	}
 	path := os.Getenv("SOVRA_T029_STEPS_FILE")
 	if path != filepath.Join(dir, "fixture-steps.json") {
+		diag.note("script-path", -1, os.ErrInvalid)
 		os.Exit(99)
 	}
 	data, err := os.ReadFile(path)
+	diag.note("script-read", -1, err)
 	if err != nil {
 		os.Exit(99)
 	}
 	var steps []bridgeStep
-	if json.Unmarshal(data, &steps) != nil {
+	err = json.Unmarshal(data, &steps)
+	diag.note("script-decode", -1, err)
+	if err != nil {
 		os.Exit(99)
 	}
 	input := bufio.NewReader(os.Stdin)
@@ -179,12 +191,14 @@ func TestBridgeProcessFixture(t *testing.T) {
 					break
 				}
 				if time.Now().After(deadline) {
+					diag.note("gate", i, context.DeadlineExceeded)
 					os.Exit(98)
 				}
 				time.Sleep(5 * time.Millisecond)
 			}
 		}
 		if step.Exit != 0 {
+			diag.note("exit", i, nil)
 			os.Exit(step.Exit)
 		}
 		if step.Frame != "" {
@@ -195,12 +209,17 @@ func TestBridgeProcessFixture(t *testing.T) {
 			if !step.Partial {
 				frame += "\n"
 			}
-			if _, err := io.WriteString(os.Stdout, frame); err != nil {
+			diag.note("frame-writing", i, nil)
+			_, err := io.WriteString(os.Stdout, frame)
+			diag.note("frame-write", i, err)
+			if err != nil {
 				os.Exit(0)
 			}
 		}
 		if step.Reply {
+			diag.note("reply-reading", i, nil)
 			line, err := input.ReadBytes('\n')
+			diag.note("reply-read", i, err)
 			if err != nil {
 				os.Exit(0)
 			}
@@ -214,7 +233,8 @@ func TestBridgeProcessFixture(t *testing.T) {
 				} `json:"result"`
 				Error json.RawMessage `json:"error"`
 			}
-			if json.Unmarshal(line, &r) != nil {
+			if err := json.Unmarshal(line, &r); err != nil {
+				diag.note("reply-decode", i, err)
 				os.Exit(99)
 			}
 			if r.Result.Structured.CallID != "" {
@@ -230,10 +250,14 @@ func TestBridgeProcessFixture(t *testing.T) {
 		// 标记存在必须表示完整结果已发布；直接 WriteFile 会先暴露空文件，
 		// 父进程可能把尚未写入的 call_id 误当成一次真实拒绝。
 		marker := filepath.Join(dir, fmt.Sprintf("step-%d", i))
-		if err := os.WriteFile(marker+".tmp", []byte(call), 0600); err != nil {
+		err = os.WriteFile(marker+".tmp", []byte(call), 0600)
+		diag.note("marker-write", i, err)
+		if err != nil {
 			os.Exit(99)
 		}
-		if err := os.Rename(marker+".tmp", marker); err != nil {
+		err = os.Rename(marker+".tmp", marker)
+		diag.note("marker-rename", i, err)
+		if err != nil {
 			os.Exit(99)
 		}
 	}
@@ -245,10 +269,19 @@ func TestBridgeProcessFixture(t *testing.T) {
 func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *atomic.Int32) runner.ProcessLauncher {
 	t.Helper()
 	return func(ctx context.Context, launch runner.SessionLaunch) (runner.SessionProcess, error) {
+		diag := newBridgeTrace(ctx, launch)
+		bridgeCurrent.Store(launch.Directory, diag)
+		t.Cleanup(func() {
+			bridgeCurrent.CompareAndDelete(launch.Directory, diag)
+			if t.Failed() {
+				t.Log("final", diag.summary())
+			}
+		})
 		launches.Add(1)
 		// 仅清理这套夹具在隔离目录中生成的标记；原会话配置和账本保持。
 		entries, err := os.ReadDir(launch.Directory)
 		if err != nil {
+			diag.fail("directory-read", err)
 			return runner.SessionProcess{}, err
 		}
 		for _, entry := range entries {
@@ -260,6 +293,7 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 				entry.Name() == "input-accepted" || entry.Name() == "attempt-tool" || entry.Name() == "tool-started" ||
 				entry.Name() == "bridge-exit" || entry.Name() == "request-now" || entry.Name() == "execute-done" {
 				if err := os.Remove(filepath.Join(launch.Directory, entry.Name())); err != nil {
+					diag.fail("marker-clean", err)
 					return runner.SessionProcess{}, err
 				}
 			}
@@ -273,17 +307,20 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 		role.Env = append(append([]string(nil), launch.Environment...), "SOVRA_T029_FIXTURE="+mode, "SOVRA_T029_SESSION="+launch.Identity.SessionID)
 		roleIn, err := role.StdinPipe()
 		if err != nil {
+			diag.fail("role-stdin", err)
 			return runner.SessionProcess{}, err
 		}
 		roleOut, err := role.StdoutPipe()
 		if err != nil {
+			diag.fail("role-stdout", err)
 			return runner.SessionProcess{}, err
 		}
 		roleErr, err := role.StderrPipe()
 		if err != nil {
+			diag.fail("role-stderr", err)
 			return runner.SessionProcess{}, err
 		}
-		if err = role.Start(); err != nil {
+		if err = diag.start(role, "role", &diag.roleProc); err != nil {
 			return runner.SessionProcess{}, err
 		}
 		mcp := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestBridgeProcessFixture$")
@@ -291,29 +328,39 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 		b, _ := json.Marshal(steps)
 		script := filepath.Join(launch.Directory, "fixture-steps.json")
 		if err := os.WriteFile(script, b, 0600); err != nil {
-			_ = role.Process.Kill()
+			diag.fail("script-write", err)
+			diag.killed(&diag.roleProc, role.Process.Kill())
 			return runner.SessionProcess{}, err
 		}
 		mcp.Env = append(append([]string(nil), launch.Environment...), "SOVRA_T029_FIXTURE=mcp", "SOVRA_T029_STEPS_FILE="+script)
 		mcpIn, err := mcp.StdinPipe()
 		if err != nil {
-			_ = role.Process.Kill()
+			diag.fail("mcp-stdin", err)
+			diag.killed(&diag.roleProc, role.Process.Kill())
 			return runner.SessionProcess{}, err
 		}
 		mcpOut, err := mcp.StdoutPipe()
 		if err != nil {
-			_ = role.Process.Kill()
+			diag.fail("mcp-stdout", err)
+			diag.killed(&diag.roleProc, role.Process.Kill())
 			return runner.SessionProcess{}, err
 		}
-		if err = mcp.Start(); err != nil {
-			_ = role.Process.Kill()
+		if err = diag.start(mcp, "mcp", &diag.mcpProc); err != nil {
+			diag.killed(&diag.roleProc, role.Process.Kill())
 			return runner.SessionProcess{}, err
 		}
 		mcpDone := make(chan struct{})
-		go func() { _ = mcp.Wait(); close(mcpDone) }()
+		go func() {
+			err := mcp.Wait()
+			diag.waited(&diag.mcpProc, mcp.ProcessState, err)
+			close(mcpDone)
+		}()
 		var once sync.Once
 		stop := func() error {
-			once.Do(func() { _ = role.Process.Kill(); _ = mcp.Process.Kill() })
+			once.Do(func() {
+				diag.killed(&diag.roleProc, role.Process.Kill())
+				diag.killed(&diag.mcpProc, mcp.Process.Kill())
+			})
 			return nil
 		}
 		t.Cleanup(func() { _ = stop() })
@@ -321,6 +368,7 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 			Input: roleIn, Output: roleOut, Errors: roleErr, BridgeInput: mcpOut, BridgeOutput: mcpIn,
 			Stop: stop, Wait: func() (int, error) {
 				err := role.Wait()
+				diag.waited(&diag.roleProc, role.ProcessState, err)
 				_ = stop()
 				<-mcpDone
 				return role.ProcessState.ExitCode(), err
@@ -433,13 +481,18 @@ func bridgeStartWorker(t *testing.T, h bridgeHarness, steps []bridgeStep, blocke
 
 func bridgeAwait(t *testing.T, dir, marker string) string {
 	t.Helper()
+	var reads bridgeRead
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
-		if b, err := os.ReadFile(filepath.Join(dir, marker)); err == nil {
+		b, err := os.ReadFile(filepath.Join(dir, marker))
+		reads.observe(b, err)
+		if err == nil {
+			reads.record(t, dir, marker, false)
 			return string(b)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+	reads.record(t, dir, marker, true)
 	t.Fatalf("独立测试进程没有到达 %s", marker)
 	return ""
 }
@@ -835,7 +888,17 @@ func bridgeClosed(t *testing.T, session *runner.Session) {
 
 func bridgeCleanup(t *testing.T, session *runner.Session) {
 	t.Helper()
+	trace, _ := bridgeCurrent.Load(session.Directory())
+	if trace != nil {
+		d := trace.(*bridgeTrace)
+		d.mu.Lock()
+		d.bridge = session.Bridge()
+		d.mu.Unlock()
+	}
 	t.Cleanup(func() {
+		if t.Failed() && trace != nil {
+			t.Log("before-close", trace.(*bridgeTrace).summary())
+		}
 		_ = session.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

@@ -119,8 +119,9 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 - [X] T035 [US2] 在 `internal/engine/switch.go` 冻结原出口，核在途后按修订切指定角色；验：`tests/integration/switch_test.go` 甲留 A、乙继承 B，合法池内轮换，无法隔离或切换失败则暂停，未改选角色、全局配置和旧用量不变。〔US-016；FR-003、FR-004、FR-006；SC-003、SC-004；EX-09；依赖：T034；隔离〕
   - 2026-12-14：[指定角色改选的双端隔离验证](quickstart.md#go-指定角色改选)通过。先反例后实现，迁移 017 按修订保留原绑定与旧外键；先冻结、核在途及当前权限，再只追加指定角色。未知不重发、不释放，失败或中断持久暂停，旧会话失效，迟到费用归旧修订。两端专项、304 项回归、vet、全量普通及 race 各 344 项、并发重复、各 124 项 Python 和 SDD 通过。Windows 全量 race 首次包总超时，保持源码与断言以 600 秒重跑通过，失败证据保留。仅勾选 T035，T036 未实施，真实客户端、管理身份、订阅、费用及跨机未验收。
 
-- [ ] T036 [US2] 在 `internal/engine/handoff.go` 生成目标限定的结构化交接，按引用重新核权；验：`internal/engine/handoff_test.go` 对照目标、指令、进展、待办和原测试 ID，不附整段历史，撤权后原文与派生摘要均不可读，缺证只阻断依赖步骤。〔US-016；FR-004、FR-006；SC-004；EX-09；依赖：T035；隔离〕
+- [X] T036 [US2] 在 `internal/engine/handoff.go` 生成目标限定的结构化交接，按引用重新核权；验：`internal/engine/handoff_test.go` 对照目标、指令、进展、待办和原测试 ID，不附整段历史，撤权后原文与派生摘要均不可读，缺证只阻断依赖步骤。〔US-016；FR-004、FR-006；SC-004；EX-09；依赖：T035；隔离〕
   - 按 [data-model.md](data-model.md)：`Handoff.work_id`、`Handoff.revisions`、`Handoff.progress`、`Handoff.tools`、`Handoff.scope`、`Handoff.refs`。
+  - 2026-12-14 [交接验证](quickstart.md#go-目标限定结构化交接)与[许可时刻回归](quickstart.md#t036-费用许可时刻回归)通过。双端交接 23 项、跨包 332 项、普通及 race 各 372 项顶层通过。历史桥两处失败未复现，保留诊断，未断言历史根因。真实客户端、订阅、费用、跨机及完整 US-016 未验收。
 
 - [ ] T037 [US2] 在 `internal/engine/provider_recovery.go` 按原操作、输入游标和绑定复核后接续；验：`tests/integration/provider_recovery_test.go` 无可用 Router 三投恢复仅一单，Worker 不可用只答已知事实，停止不复活、旧调用只补账。〔US-016；FR-004、FR-006；SC-004；AC-06、EX-09；依赖：T036、F03:T043；隔离〕
 

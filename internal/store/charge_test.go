@@ -26,12 +26,17 @@ type chargeCase struct {
 	now     time.Time
 }
 
+// 父子进程从同一持久许可推导合成账期，不依赖固定年份。
+func chargeTestTime(g provider.PaidGrant) time.Time {
+	return g.EffectiveAt.UTC().Truncate(24 * time.Hour).Add(36 * time.Hour)
+}
+
 func chargeFixture(t *testing.T, mode string) *chargeCase {
 	t.Helper()
 	s, loc, ref, p, c := grantStoreFixture(t)
 	c.Scope = append(c.Scope, provider.GrantScope{Role: "router", Project: event().Key.Repository, Purpose: "repair"})
-	grantMust(t, s, p, c)
-	x := &chargeCase{s: s, loc: loc, ref: ref, profile: p, now: time.Date(2032, 3, 14, 12, 0, 0, 0, time.UTC)}
+	g := grantMust(t, s, p, c)
+	x := &chargeCase{s: s, loc: loc, ref: ref, profile: p, now: chargeTestTime(g)}
 	x.rule = provider.BudgetPolicy{ProfileID: p.ID, BudgetRule: provider.BudgetRule{Mode: "off"}}
 	if mode != "off" {
 		x.change(t, mode, nil)
@@ -276,6 +281,25 @@ func TestChargeModeChangeAndRelease(t *testing.T) {
 	}
 }
 
+func TestChargeGrantEffectiveAtRestart(t *testing.T) {
+	x := chargeFixture(t, "strict")
+	r := x.request(t, "b")
+	x.restart(t)
+	g, err := x.s.PaidGrant(t.Context(), "grant-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.now = g.EffectiveAt.Add(-time.Nanosecond)
+	if d, err := x.reserve(t.Context(), x.facts(t, r, 300)); !errors.Is(err, provider.ErrGrantDenied) || d.Reserved != 0 {
+		t.Fatalf("许可生效前必须拒绝且不占额度，得到 %+v %v", d, err)
+	}
+	usageCount(t, x.s, "provider_charges", 0)
+	usageCount(t, x.s, "provider_budget_windows", 0)
+	x.now = g.EffectiveAt
+	x.check(t, x.facts(t, r, 300), "prepared", 300)
+	usageCount(t, x.s, "provider_charges", 1)
+}
+
 func TestChargeHardLimitCannotMintBalance(t *testing.T) {
 	x := chargeFixture(t, "strict")
 	a, b := x.request(t, "a"), x.request(t, "b")
@@ -387,7 +411,11 @@ func TestChargeProcessBoundaries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		x := chargeCase{s: s, ref: WorkRef{TriggerID: 1}, profile: u.Request.Binding.Profile, rule: p, now: time.Date(2032, 3, 14, 12, 0, 0, 0, time.UTC)}
+		g, err := s.PaidGrant(t.Context(), "grant-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := chargeCase{s: s, ref: WorkRef{TriggerID: 1}, profile: u.Request.Binding.Profile, rule: p, now: chargeTestTime(g)}
 		f := x.facts(t, u.Request, 200)
 		err = s.write(t.Context(), func(tx *sql.Tx) error {
 			d, err := s.reserveCharge(t.Context(), tx, x.ref, "repair", f, x.now)
