@@ -69,6 +69,14 @@ US-003 的 FR-001、SC-001 本轮只核对执行隔离。F01:T021 已提供单�
 - `internal/store/attempt.go`、`worker.go` 和 `evidence.go` 共用派工、核权与结束路径。由 Engine 按原尝试换代，在同单交付锁和写事务内作废旧尝试、沿用绑定并递增代次。`internal/store/migrations/018_attempt.sql` 扩展原 assignments，保护代次。Store、`internal/engine/prepare_test.go` 和 `tests/integration/` 的旧版迁移夹具同步还原原表。
 - `internal/store/attempt_test.go` 先验证并发首派、迟到报告、代次回退和两单同名文件，再覆盖并发换代、回滚、重开和未明调用。T032 输入、T033 名额分配、控制与自动恢复另验，完整 AC-18 仍待联验。
 
+### B01 满载时在原会话中途改令 · 2026-12-14
+
+- T032 在 `internal/store/accept.go` 提交原对话归属。迁移 `019_input.sql` 以原 Trigger 引用保存工单内顺序。`internal/store/checkpoint.go` 与 `internal/engine/input.go` 在接收前记未知，原会话查证后才能补投。按连续消费位置提交进展，未决调用从原账本的同一快照读取。`internal/store/evidence.go` 拒绝跨过未读追问结束工作。
+- T033 在 `internal/engine/scheduler.go` 由单个活动 Engine 管理普通队列和人工优先顺序。`internal/store/attempt.go` 在写事务复核原尝试与额外名额。名额和指令会变化，`internal/engine/worker.go`、`dispatch.go`、`report.go` 使用同一 Worker 的同步快照，最终执行仍由账本复核。
+- T034 在 `internal/runner/background.go` 通过有界启动回调交接独占只读检查，后台等退出。迁移 `020_background.sql` 和 `internal/store/background.go` 记录目标、取消及终态。`internal/store/worker.go` 继续按原业务键去重，未知仍拦截冲突写入。仅模拟协作退出，未引入系统进程树控制。
+- T035 在 `internal/engine/redirect.go` 提交原执行者的结构化改令。迁移 `021_redirect.sql` 与 `internal/store/redirect.go` 关联原调用、输入、策略修订、主会话通知及新验证。先原子提交，再在同单锁内向原设备请求退出。F01 报告可沿用同一尝试的基线和编辑，验证必须来自本次指定调用，补丁与工作版本仍须核验。
+- 三份迁移位于 `internal/store/migrations/`，旧版账本测试按逆序还原。定向反例在 `internal/engine/input_test.go`、`internal/engine/scheduler_test.go`、`internal/runner/background_test.go` 和 `tests/integration/redirect_test.go`。F02 交接夹具补齐已消费进展。离线复核和限制见[验证指南](quickstart.md#b01-满载时在原会话中途改令)。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

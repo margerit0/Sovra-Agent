@@ -453,7 +453,7 @@ func TestChargeProcessBoundaries(t *testing.T) {
 	x.check(t, x.facts(t, x.request(t, "b"), 200), "paused", 0)
 }
 
-const dropAttemptSchema = `DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
+const dropAttemptSchema = `DROP TABLE redirects; DROP TABLE background_checks; DROP TABLE worker_inputs; DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
 ALTER TABLE assignments DROP COLUMN slot;
 ALTER TABLE assignments DROP COLUMN runner_id;
 ALTER TABLE assignments DROP COLUMN session_ref;`

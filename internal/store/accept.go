@@ -48,7 +48,7 @@ type Outcome struct {
 func outcome(ctx context.Context, db rowReader, id int64) (Outcome, error) {
 	var o Outcome
 	err := db.QueryRowContext(ctx, `SELECT r.id,r.state,r.reason,coalesce(d.policy_rev,a.policy_rev,0),coalesce(d.id,0),
- coalesce(t.id,0),coalesce(m.id,0),coalesce(c.id,0) FROM triggers r
+ coalesce(t.id,(SELECT ticket_id FROM worker_inputs WHERE trigger_id=r.id),0),coalesce(m.id,0),coalesce(c.id,0) FROM triggers r
  LEFT JOIN evals a ON a.trigger_id=r.id AND a.status='running'
  LEFT JOIN decisions d ON d.trigger_id=r.id LEFT JOIN mandates m ON m.decision_id=d.id
  LEFT JOIN tickets t ON t.mandate_id=m.id LEFT JOIN confirmation_intents c ON c.trigger_id=r.id
@@ -214,5 +214,8 @@ func decide(ctx context.Context, tx *sql.Tx, id, rev int64, evalID, state, reaso
 		return Outcome{}, err
 	}
 	_, err = tx.ExecContext(ctx, "UPDATE triggers SET state=?,reason=? WHERE id=?", state, reason, id)
+	if err == nil && state == "follow_up" && reason == "owned_thread" {
+		err = ownInput(tx, &o)
+	}
 	return o, err
 }

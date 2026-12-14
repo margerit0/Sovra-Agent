@@ -75,7 +75,7 @@ func newHandoffCase(t *testing.T, switched bool, workspaces ...protocol.Workspac
 	if len(workspaces) != 0 {
 		workspace = workspaces[0]
 	}
-	x.a, err = x.s.Assign(t.Context(), o.TicketID, workspace)
+	x.a, err = x.s.AssignAt(t.Context(), o.TicketID, workspace, domain.Placement{RunnerID: "runner", SessionRef: "original"})
 	handoffCheck(t, err)
 	x.p = provider.Profile{ID: "profile-a", Revision: 1, Client: "codex", Manager: "native", Forwarded: new(false), Routes: []provider.Route{{Service: "service-a", AccountRef: "account-a", Billing: "subscription"}, {Service: "service-a", AccountRef: "account-b", Billing: "subscription"}}}
 	_, err = x.s.Bind(t.Context(), x.ref, provider.SelectionInput{Role: "worker", RunnerID: "runner", Client: x.p.Client, External: &x.p}, handoffObservation(x.p))
@@ -92,6 +92,9 @@ func newHandoffCase(t *testing.T, switched bool, workspaces ...protocol.Workspac
 	_, err = x.db(t).Exec("UPDATE tickets SET instruction_rev=2 WHERE id=?", o.TicketID)
 	handoffCheck(t, err)
 	x.a.Instruction = 2
+	input, err := x.s.TransferInput(t.Context(), x.a, 1, time.Now(), func(store.Input, bool) store.InputResult { return store.Received })
+	handoffCheck(t, err)
+	handoffCheck(t, x.s.CommitProgress(t.Context(), x.a, store.Progress{Position: input.Position, TriggerID: x.latest, Ref: "login-plan"}))
 	x.edit = x.complete(t, "edit-original", protocol.Edit, "v1", "v2", "", protocol.Digest([]byte("改动")))
 	x.test = x.complete(t, "test-original", protocol.Verify, "v2", "v2", "passed", "")
 	if switched {

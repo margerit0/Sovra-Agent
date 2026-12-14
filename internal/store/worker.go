@@ -20,6 +20,8 @@ func (s *Store) fence(ticket int64) *sync.Mutex {
 func interruptWorkers(tx *sql.Tx) error {
 	_, err := tx.Exec(`UPDATE tool_calls SET state='unknown' WHERE state='dispatching';
  UPDATE local_receipts SET state='unknown' WHERE state='dispatching';
+ UPDATE tool_calls SET state='unconfirmed' WHERE state='running';
+ UPDATE local_receipts SET state='unconfirmed' WHERE state='running';
  UPDATE assignments SET state='interrupted' WHERE state='active';
  UPDATE tickets SET phase='reconciling',epoch=epoch+1 WHERE phase='running'`)
 	return err
@@ -58,7 +60,7 @@ func (s *Store) Revoke(ctx context.Context, id int64) error {
 		if _, err = tx.Exec(`UPDATE assignments SET state='revoked' WHERE ticket_id=? AND state='active'`, id); err != nil {
 			return err
 		}
-		_, err = tx.Exec(`UPDATE tool_calls SET state='cancelled' WHERE ticket_id=? AND state IN ('planned','recorded')`, id)
+		_, err = tx.Exec(`UPDATE tool_calls SET state='cancelled' WHERE ticket_id=? AND state IN ('planned','recorded','queued')`, id)
 		return err
 	})
 }
@@ -115,15 +117,40 @@ func (s *Store) withCall(ctx context.Context, c protocol.Call, fn func(*sql.Tx, 
 }
 
 func (s *Store) PlanCall(ctx context.Context, a protocol.Assignment, op protocol.Operation) (protocol.Call, error) {
+	return s.planCall(ctx, a, op, "")
+}
+
+func (s *Store) planCall(ctx context.Context, a protocol.Assignment, op protocol.Operation, target string) (protocol.Call, error) {
 	c := protocol.Call{Assignment: a, Operation: op}
 	fp := c.Fingerprint()
 	err := s.withCall(ctx, c, func(tx *sql.Tx, state string) error {
+		if target != "" {
+			var redirected bool
+			if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM redirects r JOIN tool_calls c ON c.call_id=r.replacement_id WHERE c.ticket_id=? AND c.instruction_rev=?)", a.TicketID, a.Instruction).Scan(&redirected); err != nil {
+				return err
+			}
+			if redirected {
+				return protocol.ErrDenied
+			}
+		}
 		if state != "" {
-			return tx.QueryRow(`SELECT call_id FROM tool_calls WHERE ticket_id=? AND operation_id=?`, a.TicketID, op.ID).Scan(&c.CallID)
+			var saved string
+			if err := tx.QueryRow(`SELECT c.call_id,coalesce(b.target,'') FROM tool_calls c LEFT JOIN background_checks b ON b.call_id=c.call_id WHERE c.ticket_id=? AND c.operation_id=?`, a.TicketID, op.ID).Scan(&c.CallID, &saved); err != nil {
+				return err
+			}
+			if target != saved {
+				return protocol.ErrConflict
+			}
+			return nil
 		}
 		c.CallID = rand.Text()
 		_, err := tx.Exec(`INSERT INTO tool_calls(call_id,ticket_id,operation_id,attempt_id,instruction_rev,action,expected_ref,parameter_ref,fingerprint,state)
  VALUES(?,?,?,?,?,?,?,?,?,'planned')`, c.CallID, a.TicketID, op.ID, a.AttemptID, a.Instruction, op.Action, op.Expected, op.Parameter, fp[:])
+		if err == nil && target != "" {
+			if _, err = tx.Exec("INSERT INTO background_checks(call_id,target) VALUES(?,?)", c.CallID, target); err == nil {
+				_, err = tx.Exec("UPDATE tool_calls SET state='queued' WHERE call_id=?", c.CallID)
+			}
+		}
 		return err
 	})
 	if err != nil {
@@ -194,8 +221,11 @@ func (s *Store) DispatchLocal(ctx context.Context, r protocol.Receipt, effect fu
 		if state == "completed" {
 			return protocol.ErrConsumed
 		}
+		if err := checkRedirect(tx, c); err != nil {
+			return err
+		}
 		var blocked bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tool_calls WHERE ticket_id=? AND state IN ('dispatching','unknown'))`, c.TicketID).Scan(&blocked); err != nil {
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tool_calls WHERE ticket_id=? AND (state IN ('dispatching','unknown','unconfirmed') OR (state='running' AND ?='edit')))`, c.TicketID, c.Operation.Action).Scan(&blocked); err != nil {
 			return err
 		}
 		if blocked {

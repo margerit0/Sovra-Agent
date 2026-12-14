@@ -25,7 +25,7 @@ func (w *Worker) Repair(ctx context.Context, b *runner.Workspace, value string) 
 	if err != nil {
 		return Report{}, err
 	}
-	r := Report{Assignment: w.assignment}
+	r := Report{Assignment: w.Assignment()}
 	r.Before, err = w.Tool(ctx, b, "baseline", protocol.Verify, read.Version, "")
 	if err != nil {
 		return Report{}, err

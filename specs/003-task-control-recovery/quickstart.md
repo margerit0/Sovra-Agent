@@ -152,3 +152,34 @@ git diff --check
 **2026-12-14 隔离实测**。Windows 与 WSL 均用 Go 1.27.5。全量和重复测试分别加 `-p 3`、`-p 2`。双端各通过 7 项 × 10 轮并发回归和跨包定向 18 项。全量普通及 race 各通过 379 个顶层测试，未报告数据竞争。Windows 仅 `TestObserveFileGuards/symlink` 因文件符号链接权限跳过，WSL 实跑通过。六套 Python 回归各 124 项，含 F03 的 66 项。7 个迁移测试文件仅规范化换行后，双端再次通过 gofmt、go vet 及 `-race -run '^Test(Attempt|.*Migration|GitHub|Github)'` 的 31 项测试。SDD 和差异检查见本轮交接。
 
 本项不处理输入位置、满载调度、自动恢复或跨机写入。未运行真实客户端、账号、外部渠道或付费调用，不能据此判定完整 AC-18 通过。
+
+### B01 满载时在原会话中途改令
+
+**2026-12-14 · F03:T032、T033、T034、T035 隔离验证**。按 T031 的双端环境准备，依赖限本地缓存。合成请求通过 Gate 和 Eval 建单，长测试由受控通道返回结果。定向验证在绑定的临时 Git 仓库中实际读取并检查登录字段。用下面的命令复现旅程和批末检查，Windows 加 `-p 3`，WSL 加 `-p 2` 到 Go 测试与 vet 命令。WSL 使用 `python3`。
+
+```sh
+go test -race -v -count=3 -timeout=600s -run '^Test(Input|Scheduler|Background|Redirect)' ./internal/engine ./internal/runner ./tests/integration
+go test -count=1 -v -timeout=600s ./...
+go test -race -count=1 -v -timeout=600s ./...
+go vet ./...
+gofmt -l internal tests
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+| 任务 | 双端旧路径实测 | 复验观察 |
+|---|---|---|
+| T032 · US-007、US-006 | 已判为原对话追问，工单号仍为 0，未消费也能提交等待报告 | 不跨未送达或未消费缺口。旧尝试、重复消费和事务回滚都不推进游标。重开保留进展和未决调用。明确未收按 2、4、8、16、32、60、60 秒重试，未知只核对原会话。 |
+| T033 · US-003 | N 为 1 和 2 时，满载后又有两张新单拿到人工名额 | 12 方并发领取仅多唤醒一张已有单，第二张优先于新单与 CI。准备、活动轮和后台占位，空闲、交人和离线未领释放。可直接答复的查询不派工。 |
+| T034 · US-007 | 同步路径在全量测试返回前挡住独立检查 | 未领取消启动零次，八方争领只启动一次。请求退出仍显示运行中，先完成保留通过结果，失联只补原事实。原设备回执与实际退出分开。 |
+| T035 · US-007 | 单独提交进展后仍为旧指令，旧计划可执行，未记录退出请求及主会话通知 | 原会话先消费改令，核对主会话和定向退出请求后才放行全量结果。未领、运行中、已完成和离线四支在可执行后各只生成一条新结果待发记录。撤销来源资格的对照不改令。无关检查继续，旧通过结果产生零条成功交付意图。 |
+
+在 `TestRedirect` 中，触发器中止改令事务时，进展、旧计划和 Router 均保持原状，设备收不到退出请求。同一事件共投递三次，原会话只收一次。六方竞争同一验证，仅一次实际返回匹配的登录验证结果。离线时重复改令仍待核对。额外检查还发现送达可跳序及运行中可误释放名额，修正后分别复验。F02 的合成交接夹具原先只设指令版本，现先登记送达并提交进展，再沿用原报告断言。
+
+本机证据位于 `.sovra/b01/windows/` 和 `.sovra/b01/linux/`。逐项反例见 `red32.log` 至 `red35.log`，定向 race 见 `final32.log`、`final33.log`、`green34.log`、`green35.log`，加测见 `riskred.log` 和 `riskfix.log`。批末 `journey.log` 两端各通过 8 项 × 3 轮，另有 21 次子测试，无跳过。命令、耗时、退出码和异常项保存在同名 JSON。
+
+**统一回归**。Windows 与 WSL 同用 Go 1.27.5。两端普通及 race 各通过 387 个顶层测试，含原 379 项和本批新增 8 项，没有竞争报告。Windows 仅 `TestObserveFileGuards/symlink` 因文件符号链接权限跳过，WSL 两轮均实跑通过。vet、gofmt、依赖校验、追踪与六套 Python 共 124 项均通过，含工具 8 项及 F03 的 66 项。见 `full-src.json`、`full-test.log`、`full-race.log`、`full-vet.log`、`full-format.log`、`full-sdd.log` 与本机 `.sovra/b01/audit.json`。
+
+**边界**。使用已分类的人工意图、合成会话和单活动 Engine。未验证真实身份、客户端中途改令、系统进程退出、跨机、费用或外部渠道。整单停止和自动恢复另验。T025–T028 仍待逐项授权，AC-09 与 AC-18 仍需真实联验。

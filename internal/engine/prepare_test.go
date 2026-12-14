@@ -31,7 +31,7 @@ type preparationCase struct {
 	in      store.Preparation
 }
 
-const dropAttemptSchema = `DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
+const dropAttemptSchema = `DROP TABLE redirects; DROP TABLE background_checks; DROP TABLE worker_inputs; DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
 ALTER TABLE assignments DROP COLUMN slot;
 ALTER TABLE assignments DROP COLUMN runner_id;
 ALTER TABLE assignments DROP COLUMN session_ref;`
@@ -441,7 +441,7 @@ func TestPrepareMigrationAndWindow(t *testing.T) {
 	checkPrep(t, db.Close())
 	x.s = open(t, x.loc)
 	db = x.db(t)
-	prepCount(t, db, "PRAGMA user_version", 18)
+	prepCount(t, db, "PRAGMA user_version", 21)
 	prepCount(t, db, "SELECT count(*) FROM provider_dispatches", 0)
 	a, _, err := x.s.BeginEval(ctx, 1)
 	checkPrep(t, err)

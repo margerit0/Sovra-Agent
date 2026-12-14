@@ -60,6 +60,10 @@ var goal = runner.Check{Key: "login", Want: "Sign in"}
 
 func worker(t *testing.T, dir string) (*engine.Worker, *runner.Workspace) {
 	t.Helper()
+	w, b, _ := workerStore(t, dir)
+	return w, b
+}
+func workerStore(t *testing.T, dir string) (*engine.Worker, *runner.Workspace, *store.Store) {
 	ctx := t.Context()
 	b, err := runner.Bind(ctx, dir, "org/repo", "labels.json", goal)
 	if err != nil {
@@ -89,7 +93,7 @@ func worker(t *testing.T, dir string) (*engine.Worker, *runner.Workspace) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return w, b
+	return w, b, s
 }
 func TestWorkspacePatch(t *testing.T) {
 	ctx := t.Context()

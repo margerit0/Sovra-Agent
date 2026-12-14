@@ -96,25 +96,27 @@ T001–T030 的证据不变。生产 [US1]–[US6] 依次对应 US-003、US-007�
 
 ### 生产 2 · 已送达不等于已处理
 
+T032–T035 的反例、双端定向及整批回归见 [B01 验证记录](quickstart.md#b01-满载时在原会话中途改令)。
+
 当前尝试提交进展或结束已消费的轮次才推进处理位置，后续控制和换机共用。
 
-- [ ] T032 在 `internal/engine/input.go`、`internal/store/checkpoint.go` 保存有序输入、追问归属、指令与未决调用；验：`internal/engine/input_test.go` 已送达不越过未处理缺口，旧尝试不能提交，失败按 2 秒倍增至 60 秒，未知先核对会话。〔US-007、US-006；FR-005；SC-002、SC-004；AC-09、EX-03；依赖：T031；隔离〕
+- [X] T032 在 `internal/engine/input.go`、`internal/store/checkpoint.go` 保存有序输入、追问归属、指令与未决调用；验：`internal/engine/input_test.go` 已送达不越过未处理缺口，旧尝试不能提交，失败按 2 秒倍增至 60 秒，未知先核对会话。〔US-007、US-006；FR-005；SC-002、SC-004；AC-09、EX-03；依赖：T031；隔离〕
   - 按 [data-model.md](data-model.md)：`Checkpoint.ticket_id`、`Checkpoint.input_cursor`、`Checkpoint.instruction_rev`、`Checkpoint.progress_ref`、`Checkpoint.pending_refs`、`Checkpoint.call_ids`。
 
 ### 生产 3 · US1 / US-003 满载仍能追问
 
 独验：N=1、2 分别满载，现有单最多多唤醒一张，下一人工唤醒优先，新单与 CI 不抢额外名额。
 
-- [ ] T033 [P] [US1] 在 `internal/engine/scheduler.go` 实现普通和唯一额外人工队列；验：`internal/engine/scheduler_test.go` 核准备、活动轮和后台占位，离线未领、交人和空闲释放，活动单复用原 Worker，可直接答复时不启动。〔US-003；FR-001；SC-001；AC-18；依赖：T032；隔离〕
+- [X] T033 [P] [US1] 在 `internal/engine/scheduler.go` 实现普通和唯一额外人工队列；验：`internal/engine/scheduler_test.go` 核准备、活动轮和后台占位，离线未领、交人和空闲释放，活动单复用原 Worker，可直接答复时不启动。〔US-003；FR-001；SC-001；AC-18；依赖：T032；隔离〕
 
 ### 生产 4 · US2 / US-007 改为只测登录
 
 独验：原会话处理改令早于全量测试返回，无关检查继续，只有一次新验证。
 
-- [ ] T034 [P] [US2] 在 `internal/runner/background.go` 扩展原调用为异步提交、领取、取消与退出分离；验：`internal/runner/background_test.go` 验证未领即取消、运行中正常退出请求、先完成保留实际结果、离线保持未知，重投不重启。〔US-007；FR-002、FR-005；SC-002；AC-09；依赖：T032；隔离〕
+- [X] T034 [P] [US2] 在 `internal/runner/background.go` 扩展原调用为异步提交、领取、取消与退出分离；验：`internal/runner/background_test.go` 验证未领即取消、运行中正常退出请求、先完成保留实际结果、离线保持未知，重投不重启。〔US-007；FR-002、FR-005；SC-002；AC-09；依赖：T032；隔离〕
   - 按 [data-model.md](data-model.md)：`ToolCall.call_id`、`ToolCall.operation_id`、`ToolCall.ticket_id`、`ToolCall.attempt_id`、`ToolCall.workspace_id`、`ToolCall.instruction_rev`、`ToolCall.execution`、`ToolCall.cancel`、`ToolCall.owner_proof`、`ToolCall.risk`、`ToolCall.deadline`、`ToolCall.result_ref`。
 
-- [ ] T035 [US2] 在 `internal/engine/redirect.go` 让范围内追问直达原 Worker 并通知 Router，更新指令、废止待发旧计划、按原调用核权取消；验：`tests/integration/redirect_test.go` 用屏障验证消费先后、重复输入、旧全量结果零成功及同会话定向测试，取消不结束工单。〔US-007；FR-002、FR-003、FR-005；SC-002；AC-09；依赖：T033、T034、F01:T024；隔离〕
+- [X] T035 [US2] 在 `internal/engine/redirect.go` 让范围内追问直达原 Worker 并通知 Router，更新指令、废止待发旧计划、按原调用核权取消；验：`tests/integration/redirect_test.go` 用屏障验证消费先后、重复输入、旧全量结果零成功及同会话定向测试，取消不结束工单。〔US-007；FR-002、FR-003、FR-005；SC-002；AC-09；依赖：T033、T034、F01:T024；隔离〕
 
 ### 生产 5 · US3 / US-005 撤权先于收尾
 

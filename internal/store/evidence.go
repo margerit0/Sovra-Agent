@@ -30,6 +30,13 @@ func (r Report) check(tx *sql.Tx) error {
 	if err := settledWorker(tx, r.Assignment); err != nil {
 		return err
 	}
+	var unread bool
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM worker_inputs WHERE ticket_id=? AND consumed_by IS NULL)", r.Assignment.TicketID).Scan(&unread); err != nil {
+		return err
+	}
+	if unread {
+		return protocol.ErrDenied
+	}
 	empty := protocol.Fact{DataDigest: protocol.Digest(nil)}
 	if r.Status == "waiting" {
 		if r.Before != empty || r.Edit != empty || r.Verification != empty || r.Patch != empty {
@@ -57,9 +64,23 @@ func (r Report) check(tx *sql.Tx) error {
 	default:
 		return ErrEvidence
 	}
-	for _, fact := range facts {
+	var replacement string
+	err := tx.QueryRow(`SELECT n.call_id FROM redirects r JOIN tool_calls n ON n.call_id=r.replacement_id
+ WHERE n.ticket_id=? AND n.instruction_rev=?`, r.Assignment.TicketID, r.Assignment.Instruction).Scan(&replacement)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if replacement != "" && verify.Call.CallID != replacement {
+		return ErrEvidence
+	}
+	for i, fact := range facts {
 		c := fact.Call
-		if c.Assignment != r.Assignment {
+		// 仅基线和编辑可沿用同一尝试改令前的原事实。新验证和补丁仍严格绑定当前指令。
+		expected := r.Assignment
+		if replacement != "" && i < 2 && c.Instruction < expected.Instruction {
+			expected.Instruction = c.Instruction
+		}
+		if c.Assignment != expected {
 			return ErrEvidence
 		}
 		fp, ref := c.Fingerprint(), fact.Ref()
