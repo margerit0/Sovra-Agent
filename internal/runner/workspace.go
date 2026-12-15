@@ -18,6 +18,7 @@ type Workspace struct {
 	dir   string
 	ref   protocol.Workspace
 	check Check
+	rule  string
 }
 
 func (w *Workspace) Ref() protocol.Workspace { return w.ref }
@@ -104,7 +105,7 @@ func (w *Workspace) snapshot(ctx context.Context, root *os.Root) ([]byte, string
 	return data, file, st.Mode().Perm(), nil
 }
 
-func (w *Workspace) write(ctx context.Context, root *os.Root, old, next []byte, id string, mode os.FileMode) error {
+func (w *Workspace) write(ctx context.Context, root *os.Root, old, next []byte, id, version string, mode os.FileMode) error {
 	name := ".sovra-" + rand.Text()
 	f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
@@ -124,6 +125,9 @@ func (w *Workspace) write(ctx context.Context, root *os.Root, old, next []byte, 
 	}
 	current, file, perm, err := w.snapshot(ctx, root)
 	if err != nil || file != id || perm != mode || !bytes.Equal(current, old) || ctx.Err() != nil {
+		return ErrChanged
+	}
+	if currentVersion, err := w.version(root, current); err != nil || currentVersion != version {
 		return ErrChanged
 	}
 	return root.Rename(name, w.ref.Scope)
@@ -149,7 +153,11 @@ func (w *Workspace) CheckVersion(ctx context.Context, version string) error {
 	}
 	defer root.Close()
 	data, _, _, err := w.snapshot(ctx, root)
-	if err != nil || Digest(data) != version {
+	if err != nil {
+		return err
+	}
+	current, err := w.version(root, data)
+	if err != nil || current != version {
 		return ErrChanged
 	}
 	return nil
@@ -177,7 +185,10 @@ func (w *Workspace) Run(ctx context.Context, worker LocalExecutor, r protocol.Re
 		if err != nil {
 			return "", err
 		}
-		result.Version = Digest(data)
+		result.Version, err = w.version(root, data)
+		if err != nil {
+			return "", err
+		}
 		if op.Expected != result.Version && !(op.Action == protocol.Read && op.Expected == w.ref.Base) {
 			return "", ErrChanged
 		}
@@ -209,10 +220,13 @@ func (w *Workspace) Run(ctx context.Context, worker LocalExecutor, r protocol.Re
 			if err != nil {
 				return "", err
 			}
-			if err = w.write(ctx, root, data, next, file, perm); err != nil {
+			if err = w.write(ctx, root, data, next, file, result.Version, perm); err != nil {
 				return "", err
 			}
-			result.Version = Digest(next)
+			result.Version, err = w.version(root, next)
+			if err != nil {
+				return "", err
+			}
 		case protocol.Patch:
 			if got != w.check.Want {
 				return "", ErrChanged

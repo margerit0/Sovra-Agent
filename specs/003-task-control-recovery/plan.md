@@ -94,6 +94,8 @@ F03:T038 对应 US3（US-005、US-006，P0），以 T036 的人工主体为边�
 
 T040 对应 US4（US-006）。`internal/engine/pause.go` 处理明确请求，`internal/store/pause.go` 与迁移 `024_pause.sql` 保存本次暂停和原阶段。原进展、阻塞原因与在途事实留在原表。冻结和换代一次提交，优先保留已接收事实。首派、输入、工作区、模型、改选与回复在最终放行处核对暂停。`internal/runner/background.go` 只接入原账本的协作退出。反例在 `internal/engine/pause_test.go` 和 `tests/integration/pause_test.go`。
 
+T041 在 `internal/runner/review.go` 对照目录和 Git 身份、目标字段与未提交版本。受信项目可在首派前加入一个另获只读许可的规则文件，规则名进入工作区绑定，规则内容进入证据版本。`workspace.go` 在替换前核对文件、字节、权限与依赖。`review_test.go` 和 `workspace_test.go` 使用独立临时仓库验证。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。
