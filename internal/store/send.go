@@ -64,12 +64,18 @@ func canDispatch(u provider.Usage, sending string) bool {
 }
 
 // 只把受信本机观察到的交付事实追加到原用量历史。订阅交接不制造费用缺口。
-func recordDelivery(ctx context.Context, tx *sql.Tx, u provider.Usage, d Dispatch, state string, at time.Time) error {
+func recordDelivery(ctx context.Context, tx *sql.Tx, u provider.Usage, d Dispatch, state string, at time.Time, receiver provider.Route) error {
 	e := provider.UsageEvidence{Trusted: true, Source: "model_exit", ID: state + ":" + d.PreparationID, Ref: d.PreparationID,
 		Target: d.Target, Kind: "delivery", Delivery: state, Time: at}
 	next, err := provider.Reconcile(u.Request, &u, &e)
 	if err != nil {
 		return err
+	}
+	// 用量可能先于发送回执落账。两种到达顺序都须核对固定接收方。
+	if state == "sent" && next.ActualRoute != nil {
+		if err = next.CheckReceiver(receiver); err != nil {
+			return err
+		}
 	}
 	if d.Grant.Required && state != "possible" {
 		if err = reconcileCharge(ctx, tx, &next, e); err != nil {
@@ -116,7 +122,7 @@ func (s *Store) beginSend(ctx context.Context, t provider.UsageTarget, id string
 			return ErrUsageConflict
 		}
 		at := time.Now().UTC()
-		if err = recordDelivery(ctx, tx, u, d, "possible", at); err != nil {
+		if err = recordDelivery(ctx, tx, u, d, "possible", at, provider.Route{}); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO provider_sends(preparation_id,request_id,state,prepared,started_utc,intent_check)
@@ -267,7 +273,7 @@ func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string
 			}
 		}
 		if result.State != "unknown" {
-			if err = recordDelivery(ctx, tx, u, old, result.State, at); err != nil {
+			if err = recordDelivery(ctx, tx, u, old, result.State, at, receiver.route); err != nil {
 				return err
 			}
 		}

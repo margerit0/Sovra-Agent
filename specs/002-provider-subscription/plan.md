@@ -198,6 +198,15 @@ T037 对应 US2 / US-016（P0）、FR-004、FR-006、SC-004、AC-06、EX-09。�
 - `internal/store/binding.go` 以预期修订限制恢复复核，`preference.go` 保持原管理入口语义。`dispatch.go` 在既有派工记录保存已消费位置、末位、送达与未知数量，`send.go` 在最终写事务重新取值。不拷贝原文，不增加表或迁移。
 - `tests/integration/provider_recovery_test.go` 覆盖三投、竞争接续、游标变化、未知收件、重启、停止与迟到账单。已知进度与待办分别核实，缺少结果时不产生成功结论。
 
+### B07 双角色接续
+
+T039 对应 US-002、US-016（P0），覆盖 FR-001、FR-003–007、SC-001、SC-003–005、AC-01、AC-02、AC-06、EX-09、EX-10 的隔离部分。直接前置为 T037、T038 与 F03:T035。
+
+- `internal/runner/roles.go` 在受信 Session 上按原角色选择适配器。OpenSyntheticRole 只初始化双向协议并核对会话。Dispatch 通过 T034 在最终事务提交后同步交接给固定的进程内接收方。仅在原发送已确认时，才在无账号测试进程中回放同一输入。进程读写、回显与工具不占用交付写连接。回放失败保留已发事实，不能以补证为由重放。
+- RoleInput 按原工单、位置、触发事件、设备和会话核对检查点。缺回执保持未知。只有当前 Worker 单独提交进展才推进消费位置。工具沿用 MCP 原调用键。角色切换不发起工具或重放已发请求。
+- `internal/provider/reconcile.go` 核对固定接收方与独立来源证据，`internal/store/usage.go` 和 `send.go` 分别处理账单后到和先到。接收记录不能填补缺失的来源。即使池内两个账户均已授权，证据冲突也冻结原修订。
+- `tests/integration/roles_test.go` 验证两类真实测试进程、四种角色搭配、未知与并发、撤权和切换。`internal/store/usage_test.go` 在回执事务重建费用先到顺序。未新增真实启动器、CLI、远端通道或数据库迁移。
+
 ### 规划与既有实验
 
 ```text

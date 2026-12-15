@@ -389,3 +389,47 @@ func TestUsageConcurrentEvidenceIsRecordedOnce(t *testing.T) {
 	usageCount(t, s, "provider_usage_checks", 3)
 	usageCount(t, s, "provider_usage_freezes", 0)
 }
+
+// 在实际交接与回执提交之间收到另一池内账户的账单。
+func TestB07RoleBillFirst(t *testing.T) {
+	ctx := t.Context()
+	s := mustOpen(t, location(t))
+	rec, err := s.Record(ctx, event(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := WorkRef{TriggerID: rec.ID}
+	in, ob := bindingInput("pool")
+	actual := in.External.Routes[0]
+	other := actual
+	other.AccountRef = "account-2"
+	in.External.Routes = append(in.External.Routes, other)
+	ob.PossibleRoutes = in.External.Routes
+	if _, err = s.Bind(ctx, ref, in, &ob); err != nil {
+		t.Fatal(err)
+	}
+	req, err := s.RecordUsageRequest(ctx, ref, provider.UsageRequestInput{RequestID: "pool", Role: in.Role, RunnerID: in.RunnerID, BindingRevision: 1, OperationID: "assess", Fingerprint: strings.Repeat("a", 64)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	delivery := usageFact(req, "intent", "delivery")
+	delivery.Delivery = "possible"
+	usageApply(t, s, req, delivery)
+	bill := usageFact(req, "early", "usage")
+	bill.ActualRoute = &other
+	bill.Scope = "request"
+	u := usageApply(t, s, req, bill)
+	if u.Frozen || u.SourceState != "pending" {
+		t.Fatal(u)
+	}
+	d := Dispatch{PreparationID: "round", Target: req.Target}
+	err = s.write(ctx, func(tx *sql.Tx) error { return recordDelivery(ctx, tx, u, d, "sent", time.Now(), actual) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err = s.Usage(ctx, "pool")
+	if err != nil || !u.Frozen || u.SourceState != "mismatch" {
+		t.Fatal("先到账单漏核固定接收方", u.SourceState, err)
+	}
+	usageCount(t, s, "provider_usage_freezes", 1)
+}

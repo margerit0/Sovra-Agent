@@ -1274,8 +1274,44 @@ go test -race -v -timeout=600s -count=1 -run '^TestB07Provider|^TestModelExit|^T
 
 本机证据位于 `.sovra/b07/{windows,linux}/` 的同名 JSON 和日志。这里只验证受信控制面的进展引用与固定合成接收，不代表真实账号、模型、渠道、跨机或订阅验收。
 
+## B07 双角色接续
+
+2026-12-15，F02:T039。沿用上节的双端环境，使用两个无账号进程分别播放角色与 MCP 事件。模型接收计数来自固定合成接收方，进程另写独立计数。协议检查点、消费位置和费用分别查原账本。
+
+```text
+go test -race -count=1 -v -timeout=600s -run '^TestB07Role|^TestUsage|^TestReconcile' ./tests/integration ./internal/provider
+go test -race -count=1 -v -timeout=600s -run '^TestB07RoleBillFirst|^TestB07RolePaidBarrier|^TestModelExitAdditionalEvidence' ./internal/store ./tests/integration
+```
+
+- 两端 `red39run` 各命中 6 个反例。直接调用协议时，禁用和未授权组合的角色进程均实收一次。正常路径协议收件一次，固定接收方却为零，账本仍为未调用。`green39` 验证上述路径。`final39` 各通过 22 项、24 个子例。四种组合并发争用每轮只交接一次。进程收到输入后，协议确认仍须独立读取。确认时消费位置为零，提交处理后为一。禁用、错误账户、停止及撤销先到均零新增。未知回执重开原会话不重发，Codex 换到 Claude 后原读取工具仍只执行一次。
+- `billRed` 在两端复现池内另一账户账单先到时被误认已核实。`billFix` 各通过 3 项、6 个子例。两个顺序都保留差异并冻结原路径。许可撤销后原调用重复补账只结算一次。未知用量保持待核，不据进程事件推断费用。
+- 排查记录见本机 `.sovra/b07/first-error.md`。首次编译缺空间、夹具多余导入、未显式指定 Worker 客户端、冻结前的旧观测、验证脚本变量顺序及不受支持的临时目录均单独处理。这些失败不计入行为反例。历史偶发故障不据此认定修复。
+
+### B07 批末回归
+
+以下共同结果覆盖 T037、T039 的最终版本。双端使用 `GOMAXPROCS=2`、`GOMEMLIMIT=512MiB`，Windows 旅程和普通测试用 `-p 1`，WSL 用 `-p 2`，两端竞态全量按平台错峰用 `-p 1`。Go 测试均加 `-v -timeout=600s`。
+
+```text
+go mod verify
+go test -race -count=1 -run '^TestB07|^TestSwitchSentAndLateOldFacts|^TestRecoveryJourney|^TestModelExitLostReceipt|^TestBridgeActualSessionStreams|^TestRedirect$|^TestHandoff|^TestPrepareUnavailable' ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+go vet ./...
+gofmt -l internal tests
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+两端旅程各 39 项、101 子例，普通和 race 全量各 467 项、727 子例，顶层名称一致。Windows 两轮仅 TestObserveFileGuards/symlink 因符号链接权限跳过，WSL 两轮通过该子例。模块、vet、格式、SDD 和 Git 差异检查通过。204 份文件摘要一致，汇总 SHA-256 为 0b6d094c705355f5c9394e935c9a813bb8cf8bb3aeceb09372c3d1aaa2191f7a。仓库工具各 8 项。用同一 unittest 命令将目录分别换为 `spikes/` 下的 `issue_to_result`、`provider_subscription`、`task_control_recovery`、`client_protocol` 和 `sqlite_stop`，各端合计 116 项。证据见 `.sovra/b07/audit.json` 和两端 `fullB07-*`。Windows 普通全量第一次编译因 D 盘空间不足退出 1，零命中。将编译缓存、构建和测试临时目录分配到 C 盘后，`tempC-test` 原命令和同一源码通过。较早的 `fullFinal` 因补充账单顺序反例触发源码变化保护，未采用。
+
+首次 `fullB07-race` 两端退出 1。Windows 两组桥测试的角色和 MCP 子进程在入口记录出现前退出 66。隔离子进程单独限制为 64 和 128 MiB 时，竞态检测器分配失败，系统错误 1455，退出 66 且无入口记录。256、512 MiB 和不加限制时均进入并退出 0。首次专项复验 `isolatedBridge` 编译也见 1455 和空间不足。恢复原模块路径、核验依赖、资源回升后 `isolatedRoom` 两项通过。WSL 的许可提交中断测试在 revoke/before 重开后报变更无效。只在临时诊断覆盖层复核原许可，生效前 1 纳秒拒绝、生效点允许撤销。WSL 串行复验的相邻采样中，墙钟曾倒退约 0.501 秒，单调时钟仍前进。首错没有同次采样。去掉覆盖层的 `isolatedGrant` 八组中断顺序均通过。两端保留首错，原失败没有同时刻完整的分配或取时证据，不能断定根因或声称历史故障已修复。采用 `serial-race` 同一源码全量结果，记录内存与时钟，不改变断言、许可、超时或跳过条件。
+
+受信本机回放进程没有真实模型出口。只证明固定合成接收与控制提交可排序，未证明外部进程、网络或真实计费具有同等保证。WSL 不等同自有云。真实准入、订阅、账户、费用、跨机、渠道、CLI 与 MVP 均未验收。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T036–T038 已通过隔离验证。T039 的角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T036–T039 已通过隔离验证。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 按[分层验证](../../docs/mvp-delivery.md#分层验证)执行。逐项在 Windows 与 WSL 实测反例、定向回归和相关风险，核对实际接收数与状态顺序。批末集中记录同一版本的双端全量结果，各项分别列出证据与缺口。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

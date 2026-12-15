@@ -40,6 +40,8 @@ F02:T038 从同一入口提供[供应商管理](specs/002-provider-subscription/
 
 F02:T037 在原请求上复核角色绑定和输入位置。运行 `go test -race -v -count=1 -run "^TestB07Provider" ./tests/integration` 可检查[三次投递、恢复与停止](specs/002-provider-subscription/quickstart.md#b07-原配置恢复)。
 
+F02:T039 用无账号进程回放 Codex 和 Claude 两种协议。运行 `go test -race -v -count=1 -run "^TestB07Role" ./tests/integration ./internal/store` 可检查[角色接续与用量核对](specs/002-provider-subscription/quickstart.md#b07-双角色接续)。真实客户端启动器仍禁用。
+
 F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/quickstart.md#go-目标限定结构化交接)的双端隔离验证。切换供应商时只给出获准的摘要与引用，展开时重新核权，原测试按原 ID 跟踪。运行 `go test -count=1 -v -timeout=180s -run '^TestHandoff' ./internal/engine` 复现。另见[许可生效边界修复与历史故障记录](specs/002-provider-subscription/quickstart.md#t036-费用许可时刻回归)。真实账号、费用和跨机尚未验收。
 
 `go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。这条重启用例的来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。

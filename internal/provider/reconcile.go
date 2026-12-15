@@ -515,3 +515,15 @@ func (u Usage) Validate() error {
 	}
 	return nil
 }
+
+// CheckReceiver 用固定接收方排除矛盾，不据此补全来源或费用证据。
+func (u *Usage) CheckReceiver(receiver Route) error {
+	if u.Delivery != "sent" || !completeRoute(receiver) {
+		return ErrUsage
+	}
+	if u.ActualRoute != nil && !compatibleRoute(receiver, *u.ActualRoute) {
+		u.mismatch("route_conflict", u.OriginProof, u.DeliveryProof)
+		u.finish()
+	}
+	return u.Validate()
+}

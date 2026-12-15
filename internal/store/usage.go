@@ -213,6 +213,19 @@ func (s *Store) ReconcileUsage(ctx context.Context, id string, evidence *provide
 		if err = reconcileSend(ctx, tx, prior, result, *e); err != nil {
 			return err
 		}
+		if result.Delivery == "sent" && result.ActualRoute != nil {
+			var data string
+			err = tx.QueryRowContext(ctx, "SELECT coalesce((SELECT route FROM provider_sends WHERE request_id=? AND state='sent'),'')", id).Scan(&data)
+			if err != nil {
+				return err
+			}
+			if data != "" {
+				var receiver provider.Route
+				if json.Unmarshal([]byte(data), &receiver) != nil || result.CheckReceiver(receiver) != nil {
+					return provider.ErrUsage
+				}
+			}
+		}
 		if err = reconcileCharge(ctx, tx, &result, *e); err != nil {
 			return err
 		}
