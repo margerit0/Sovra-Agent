@@ -93,6 +93,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 				return err
 			}
 		}
+		if err := checkContinuity(tx); err != nil {
+			return err
+		}
 		if err := interruptWorkers(tx); err != nil {
 			return err
 		}

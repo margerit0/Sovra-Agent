@@ -98,6 +98,8 @@ T041 在 `internal/runner/review.go` 对照目录和 Git 身份、目标字段�
 
 T042 由 `internal/engine/resume.go` 先核读取许可，在写事务外复核工作区。`internal/store/resume.go` 和 `025_review.sql` 关联原暂停、工作版本、目标、追问、证明和新尝试。落账时复核控制许可、授权、全局暂停、最新输入、执行位置、名额及在途事实。`worker.go` 对恢复后的工具按复核版本与指令放行。`tests/integration/resume_test.go` 覆盖并发重投与撤权交错。两次新增迁移分别同步 Engine、Store 和集成测试的逆向夹具。
 
+T043 在 `internal/store/open.go` 和 `recover.go` 先核对账本关联，再废止旧尝试。`internal/engine/recover.go` 按原单核对送达、调用与回复，最后在调度锁和单工单锁内重核代次与控制。未读输入仍须在工具启动前处理。`tests/integration/recovery_test.go` 复用 F01 的非去重收件端，进程中断与连续旅程见[隔离记录](quickstart.md#b04-暂停人工修改与重启)。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

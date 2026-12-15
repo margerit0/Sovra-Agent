@@ -254,3 +254,36 @@ US-006，FR-010，SC-007，EX-13。执行 `go test -race -v -count=1 -timeout=60
 US-006，FR-003、FR-005、FR-010，SC-007、SC-008，EX-12 至 EX-14。执行 `go test -race -v -count=2 -timeout=600s -run 'TestResume|TestPausePaidBarrier|TestStopRace' ./tests/integration`。直接交回旧 Worker 的对照在三投下重复返回执行对象。正式路径只有一个新尝试。旧暂停、他人暂停、撤权、永久停止、错误目录、指令已变和未明写入均不放行，全局暂停保持。已获读取许可后撤销控制权也不能提交。争议只返回一次问题，未向外发送。定向验证沿用原会话，不重开全量。见 red42、green42、risk42，末项各 8 项次、22 子例通过。目标和最新要求由可信入口结构化提供。
 
 补验 TestResumeWaiting 时，等待和排队工单解除暂停后执行代次未增加。隔离导出 T042，在两端复现 waiting 3→3、queued 1→1。修正后分别为 3→4、1→2，均保留原阶段，不自动派工，后续首派正常。见 epochRed、epochFix。
+
+### T043 进程中断与原单接续
+
+US-006、US-017，FR-005、FR-006、FR-010，SC-004、SC-007，AC-20、EX-03、EX-12。执行 `go test -race -v -count=2 -timeout=600s -run 'TestRecovery|TestIssueRestart|TestResumeInterleaving' ./tests/integration`。
+
+| 子进程退出位置 | 双端观察 |
+|---|---|
+| 81，原会话已收到，尚未回写 | 查询不明时无尝试，查实后不重复投递。处理前游标为零，提交一次后拒绝旧进展和重复消费 |
+| 82，进展已提交 | 新尝试沿用原工作区和会话位置，保留游标、进展和待办 |
+| 83，设备已收工具 | 按原调用查证，未明时不启动冲突工作。确认后同业务键重放被拒绝 |
+| 72，渠道已收成果 | 父进程只追加收件。查询不可用时不重发，恢复查询后只补回执。共一条确认和一条成果，另由 F01 退出 71 覆盖明确未收 |
+
+仅取检查点的对照无法接续或核对渠道。首次休眠阶段夹具跳过来源位置 2，修正为连续位置后复现错误的统一恢复原因。正式路径保留等待、待审查、失败、受阻、单独与全局暂停，不因机器人事件唤醒。追加反例发现恢复后未消费输入即可登记写入，已在工具入口阻断。连续旅程中，暂停后用户改动并改令，重启时保持暂停。收到原调用退出事实后才主动恢复，旧验证通过不能取代新验证失败。再次重启不重放。见 red43、red43b、green43、redUnread、risk43，末项两端各 12 项次、22 子例通过。
+
+### B04 统一回归
+
+在两端从仓库根执行，Windows 使用 `-p 3`，WSL 使用 `-p 2`。全量 Go 测试另加 `-v -timeout=600s`。
+
+```text
+go mod verify
+go test -race -v -count=1 -timeout=600s -run '^TestPause|^TestReview|^TestResume|^TestRecovery|^TestIssueRestart|^TestStopPaidBarrier' ./internal/engine ./internal/runner ./tests/integration
+go test -race -count=1 ./...
+go test -count=1 ./...
+go vet ./...
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+同版 177 个源码和依赖文件，摘要 `91ef1bef1b32f5208babe84e10251b44b82eb92e31371282e892c9e9c3dc3e08`。两端旅程各通过 14 项、32 子例。普通与 race 各 424 个顶层通过，无竞争报告。Windows 仅 TestObserveFileGuards/symlink 因无创建文件符号链接权限跳过，WSL 两轮实测通过。对所有 Go 文件执行 `gofmt -l` 无输出，vet、模块校验和 SDD 均通过。另将 unittest 的 tools 换成 spikes/ 下的 issue_to_result、provider_subscription、task_control_recovery、client_protocol、sqlite_stop，六套共 124 项。最终证据见本机 `.sovra/b04/audit.json`、两平台 fullFinal 系列与 first-error.md。
+
+仅验证隔离单机与合成接收端。未验证真实身份、模型和订阅、真实费用、外部渠道、跨机、断电或任意代码融合。恢复问题仅产出待问内容，完整受众投递与含糊停止留给 T044、T045。

@@ -197,9 +197,17 @@ func saveReview(tx *sql.Tx, c domain.Control, v ResumeCheck, ask bool, attempt s
 // 恢复后的写入限于复核版本。未处理输入优先于新操作，定向验证不重开后台全量。
 func reviewedOperation(tx *sql.Tx, c protocol.Call, background bool) error {
 	var only, unread bool
+	// 重启后也可能没有人工暂停记录。必须先处理已归属的输入。
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM worker_inputs WHERE ticket_id=? AND consumed_by IS NULL)
+ AND EXISTS(SELECT 1 FROM assignments WHERE ticket_id=? AND state='interrupted')`, c.TicketID, c.TicketID).Scan(&unread); err != nil {
+		return err
+	}
+	if unread {
+		return protocol.ErrDenied
+	}
 	var version string
-	err := tx.QueryRow(`SELECT r.verify_only,r.version,EXISTS(SELECT 1 FROM worker_inputs WHERE ticket_id=p.ticket_id AND consumed_by IS NULL)
- FROM resume_reviews r JOIN pauses p USING(pause_id) WHERE p.ticket_id=? AND r.attempt_id IS NOT NULL ORDER BY r.rowid DESC LIMIT 1`, c.TicketID).Scan(&only, &version, &unread)
+	err := tx.QueryRow(`SELECT r.verify_only,r.version
+ FROM resume_reviews r JOIN pauses p USING(pause_id) WHERE p.ticket_id=? AND r.attempt_id IS NOT NULL ORDER BY r.rowid DESC LIMIT 1`, c.TicketID).Scan(&only, &version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -207,7 +215,7 @@ func reviewedOperation(tx *sql.Tx, c protocol.Call, background bool) error {
 		return err
 	}
 	op := c.Operation
-	if unread || only && (background || op.Action != protocol.Read && op.Action != protocol.Verify) || op.Action == protocol.Edit && op.Expected != version {
+	if only && (background || op.Action != protocol.Read && op.Action != protocol.Verify) || op.Action == protocol.Edit && op.Expected != version {
 		return protocol.ErrDenied
 	}
 	return nil
