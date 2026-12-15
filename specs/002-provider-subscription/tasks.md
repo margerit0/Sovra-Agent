@@ -127,9 +127,9 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 
 ### 生产 5 · 维护者检查与两角色联装
 
-只注册维护动作，不另建 CLI、凭据存储或管理通道。
+只注册维护动作，不另建 CLI、凭据存储或管理通道。见 [B03 供应商管理](quickstart.md#b03-供应商管理)。
 
-- [ ] T038 在 `internal/control/provider.go` 提供只读核对、配置指定/切换、费用许可及预算管理；验：`internal/control/provider_test.go` 错主体、旧修订、同键异义、仅有工单权限都不能变更或读取敏感明细。〔US-002、US-016；FR-001、FR-002、FR-003、FR-004、FR-005、FR-007；SC-002、SC-003、SC-005；EX-08、EX-09、EX-10；依赖：T036、F03:T038；隔离〕
+- [X] T038 在 `internal/control/provider.go` 提供只读核对、配置指定/切换、费用许可及预算管理；验：`internal/control/provider_test.go` 错主体、旧修订、同键异义、仅有工单权限都不能变更或读取敏感明细。〔US-002、US-016；FR-001、FR-002、FR-003、FR-004、FR-005、FR-007；SC-002、SC-003、SC-005；EX-08、EX-09、EX-10；依赖：T036、F03:T038；隔离〕
 
 - [ ] T039 在 `internal/runner/roles.go` 将两款适配器接入评估、派工、输入、恢复和用量核对；验：`tests/integration/roles_test.go` 以隔离进程播放双向事件，确认接收与处理分离、非预期接收方零次、单次工具不受换会话影响，未核实出口一律禁用。〔US-002、US-016；FR-001、FR-003、FR-004、FR-005、FR-006、FR-007；SC-001、SC-003、SC-004、SC-005；AC-01、AC-02、AC-06、EX-09、EX-10；依赖：T037、T038、F03:T035；隔离〕
 

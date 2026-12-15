@@ -218,7 +218,15 @@ func (o *ConfigObserver) Bind(ctx context.Context, ledger *store.Store, ref stor
 		}
 		workID = work.ID
 	}
-	chosen, err := provider.Select(workID, input, old, nil)
+	observing := input
+	if old == nil && input.Task == nil {
+		observing, err = ledger.WithPreference(ctx, input)
+		if err != nil {
+			return provider.Selection{}, err
+		}
+	}
+	// 最终 Bind 仍传原输入，写事务重读偏好。并发变更不能沿用旧观测。
+	chosen, err := provider.Select(workID, observing, old, nil)
 	if err != nil {
 		return provider.Selection{}, err
 	}

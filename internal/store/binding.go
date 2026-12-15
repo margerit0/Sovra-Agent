@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"time"
 
 	"sovra/internal/provider"
 )
@@ -117,6 +118,10 @@ func (s *Store) Binding(ctx context.Context, ref WorkRef, role string) (provider
 // 输入来自 Engine/受信接入端；不在事务里做配置发现、网络、模型或身份刷新。
 // 并发请求以首个提交为准，后来的偏好不能覆盖已有绑定。失败不返回半份记录。
 func (s *Store) Bind(ctx context.Context, ref WorkRef, input provider.SelectionInput, observation *provider.Observation) (provider.Selection, error) {
+	return s.bind(ctx, ref, input, observation, "")
+}
+
+func (s *Store) bind(ctx context.Context, ref WorkRef, input provider.SelectionInput, observation *provider.Observation, operation string) (provider.Selection, error) {
 	var result provider.Selection
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		w, denied, err := s.work(ctx, tx, ref)
@@ -130,6 +135,38 @@ func (s *Store) Bind(ctx context.Context, ref WorkRef, input provider.SelectionI
 		var existing *provider.Binding
 		if err == nil {
 			existing = &old.Binding
+		}
+		if operation != "" {
+			op, err := preferenceOperation(ctx, operation, "assign", w.ID+":"+input.Role, 0, input.RunnerID, input.Task)
+			if err != nil {
+				return err
+			}
+			known, err := knownManagementOperation(ctx, tx, op)
+			if err != nil {
+				return err
+			}
+			if known > 0 {
+				if existing == nil {
+					return provider.ErrIDConflict
+				}
+				result = old
+				return nil
+			}
+			if denied {
+				return ErrUsageDenied
+			}
+			if existing != nil {
+				return provider.ErrStaleRevision
+			}
+			if err = recordManagementOperation(ctx, tx, op, 1, time.Now().UTC()); err != nil {
+				return err
+			}
+		}
+		if existing == nil && input.Task == nil {
+			input, err = withPreference(ctx, tx, input)
+			if err != nil {
+				return err
+			}
 		}
 		result, err = provider.Select(w.ID, input, existing, observation)
 		if err != nil {

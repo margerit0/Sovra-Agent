@@ -235,3 +235,9 @@ BudgetPolicy 的修订 0、mode=off、金额/精度为空表示尚未设置；�
 | UsageEvidence | `UsageEvidence.source`、`UsageEvidence.evidence_id`、`UsageEvidence.request_id`、`UsageEvidence.actual_route`、`UsageEvidence.amount`、`UsageEvidence.state`、`UsageEvidence.time`、`UsageEvidence.ref` |
 | Window | `Window.profile_id`、`Window.start_utc`、`Window.end_utc` |
 | Charge | `Charge.request_id`、`Charge.window`、`Charge.upper`、`Charge.hold`、`Charge.estimate`、`Charge.actual`、`Charge.evidence_ref` |
+
+### T038 角色偏好和首次指定
+
+迁移 023 在原管理操作表增加 assign 和 preference，重建后按原迁移流程核对外键。provider_preferences 以设备、角色为联合主键，保存当前偏好修订、脱敏 Profile 和最新操作号。取消指定存 JSON null 且修订递增。未设置的偏好为修订 0。单项指定只在原绑定不存在时与首版、检查记录和操作号一起提交。已有工作不跟随偏好变化，改选必须走冻结流程。
+
+直接入口的操作摘要同时包含受信主体、原请求指纹及规范化意图，旧内部操作保持原摘要。读请求使用按查询内容计算的独立编号，不建操作记录。撤销和收窄只依赖原许可身份，即使当前配置不可读也能执行。

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -54,7 +55,13 @@ func (x *chargeCase) change(t *testing.T, mode string, edit func(*provider.Budge
 		edit(&b.Rule)
 	}
 	var err error
-	x.rule, err = x.s.SetBudgetPolicy(management(t, "owner"), x.profile, b)
+	// 首版沿用公开入口，后续模式变更在同一合成时序推进，不依赖宿主跨事务校时。
+	if x.rule.Revision == 0 {
+		x.rule, err = x.s.SetBudgetPolicy(management(t, "owner"), x.profile, b)
+	} else {
+		next := x.rule.EffectiveAt.Add(time.Nanosecond)
+		x.rule, err = x.s.setBudgetPolicy(management(t, "owner"), x.profile, b, func() time.Time { return next })
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,6 +281,19 @@ func TestChargeModeChangeAndRelease(t *testing.T) {
 			x.restart(t)
 			x.delivery(t, a, "not_sent")
 			x.check(t, x.facts(t, b, 300), "prepared", 300)
+			// 独立验证跨事务回拨：重启后不能以更早的时刻关闭严格预算。
+			off := provider.BudgetChange{OperationID: "backward", ProfileID: x.profile.ID, ExpectedRevision: x.rule.Revision, Rule: provider.BudgetRule{Mode: "off"}}
+			at := x.rule.EffectiveAt.Add(-time.Nanosecond)
+			_, err := x.s.setBudgetPolicy(management(t, "owner"), x.profile, off, func() time.Time { return at })
+			if !errors.Is(err, provider.ErrBudgetRule) {
+				t.Fatal("回拨时未拒绝", err)
+			}
+			current, err := x.s.BudgetPolicy(t.Context(), x.profile.ID)
+			if err != nil || !reflect.DeepEqual(current, x.rule) {
+				t.Fatal("回拨改变当前预算", err)
+			}
+			usageCount(t, x.s, "provider_budget_history", int(x.rule.Revision))
+			usageCount(t, x.s, "provider_management_operations", int(x.rule.Revision)+1)
 			x.change(t, "off", nil)
 			x.change(t, "strict", nil)
 			x.check(t, x.facts(t, x.request(t, "c"), 0), "paused", 0)
@@ -453,7 +473,7 @@ func TestChargeProcessBoundaries(t *testing.T) {
 	x.check(t, x.facts(t, x.request(t, "b"), 200), "paused", 0)
 }
 
-const dropAttemptSchema = `DROP TABLE stop_calls; DROP TABLE control_conflicts; DROP TABLE control_events; DROP TABLE control_rules;
+const dropAttemptSchema = `DROP TABLE provider_preferences; DROP TABLE stop_calls; DROP TABLE control_conflicts; DROP TABLE control_events; DROP TABLE control_rules;
 ALTER TABLE tickets DROP COLUMN pause_id; ALTER TABLE tickets DROP COLUMN paused_by;
 DROP TABLE redirects; DROP TABLE background_checks; DROP TABLE worker_inputs; DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
 ALTER TABLE assignments DROP COLUMN slot;

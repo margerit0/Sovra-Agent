@@ -293,3 +293,6 @@ func completeRoutes(routes []Route) bool {
 	}
 	return true
 }
+
+// ValidAlias 供管理入口核对脱敏的设备和操作代号。
+func ValidAlias(s string) bool { return validAlias(s) }

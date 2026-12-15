@@ -1215,8 +1215,54 @@ go test -race -count=1 -v -timeout=180s -run '^TestCharge(ModeChangeAndRelease|G
 | 并发与进程交错 | 改选与模型出口、交接各 5 个用例，每例 race 重复 10 次，两组各 50 次通过 |
 | 辅助检查 | 模块校验、格式、vet、六套 Python 共 124 项、SDD 和只读前置通过 |
 
+## B03 供应商管理
+
+2026-12-15，F02:T038，US-002、US-016，FR-001–005、FR-007，SC-002、SC-003、SC-005，EX-08–10。先复现 [F03:T038 同机管理身份](../003-task-control-recovery/quickstart.md#b03-同机管理身份)，再用同一通道、合成配置与内存证书访问临时 SQLite。Go 1.27.5，Windows 使用 clang，WSL 使用 gcc，禁用外部模块获取和全局 Git 配置。
+
+```text
+go test -race -v -count=1 -timeout=600s -run 'Migration|TestBinding|TestObserve|TestSwitch' ./internal/store ./internal/runner ./tests/integration
+go test -race -v -count=3 -timeout=600s -run TestProvider ./internal/control
+go test -race -v -count=1 -timeout=600s -run TestPrepareMigrationAndWindow ./internal/engine
+go test -race -v -count=3 -timeout=600s -run 'TestChargeModeChangeAndRelease|TestProviderPaidBoundary|TestProviderRace' ./internal/store ./internal/control
+```
+
+**双端反例**。基线没有供应商管理入口。用错误的接入映射把单项控制权当作维护权，内部审计接口向错主体和仅有暂停权的主体返回了费用明细，后者还能撤销许可。已有事务能拒绝旧修订与操作号冲突，仍须在调用前核实维护者。反例源码保存在本机 `.sovra/b03/red02.go.txt`。
+
+| 专项 | 两端实际观察 |
+|---|---|
+| TestProviderMissingGate | 独立登记维护者，另给一人只授本单暂停。错主体及仅有暂停权者均未获得详情，触发观测零次。自报身份、操作号改义、跨动作复用、错误读写修订均被拒。授权、收窄、撤销共三条历史，预算只有一条，重开后重投旧授权仍为已撤销。 |
+| TestProviderSelection、TestProviderPreferenceObserver | 角色偏好优先于外部来源，未登记文件时固定并暂停。清空或改偏好不覆盖已绑定工作。单项指定后只切换 Worker，重投未再次检查目标。迟到用量只按原角色和原修订可查。 |
+| TestProviderRace、TestProviderPaidBoundary | 仅提醒缺本次主动选择被拒。两条连接按同一旧修订竞争撤销，一条成功，另一条拒绝。只设预算不产生费用许可。授权后原工作可匹配，配置目录失联仍能撤销，此后再核不放行。 |
+
+**迁移与回归**。两端迁移、绑定、观测和改选专项各 44 个顶层，管理专项各 5 项 × 3 轮。首次全量 race 在两端发现 Engine 的 TestPrepareMigrationAndWindow 将当前库回降至 014 时遗留 provider_preferences，升级遇同名表。单测复现后仅修改该夹具，回降时删除新增表、预期版本更新到 23。保留原跨期预留和重复准备断言，双端原例通过。初轮结果作废，使用修正后的相同源码从批次旅程重新验证。
+
+### B03 批末回归
+
+在两端仓库根执行下列命令。Go 的包并行上限 Windows 为 3，WSL 为 2。另对全部 Go 源文件逐个传入 `gofmt -l`，并将下列 unittest 的目录依次替换成 `spikes/` 下的 issue_to_result、provider_subscription、task_control_recovery、client_protocol、sqlite_stop。
+
+```text
+go test -race -count=1 -v -timeout=600s -run '^TestIdentity|^TestProvider|^TestModelExitConcurrentControl|^TestStopPaidBarrier|^TestSwitchIntentInterleaving' ./internal/control ./tests/integration
+go test -race -count=1 -v -timeout=600s ./...
+go test -count=1 -v -timeout=600s ./...
+go vet ./...
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+**本机证据**。查看 `.sovra/b03/windows/` 和 `.sovra/b03/linux/` 下的日志与同名 JSON。red02、migration02、focus02 分别记录反例与两组专项，full-race、redMigration、fixMigration 记录首错、复现和修正。fullFinal 的普通与 race 测试均通过，但 gofmt 列出了 7 个迁移夹具。逐文件比较确认只有 CRLF 与 LF 差异，见 format.json。统一换行后的 fullClean 在 WSL 普通回归触发下述预算边界，保留该轮记录。stage03 另在不含 F02 增量的临时源码副本运行通道 race 用例。
+
+**预算时间反例**。WSL 的 fullClean-test 日志显示 TestChargeModeChangeAndRelease/off 在重启后按原修订关闭严格预算时收到 ErrBudgetRule。原例预留用合成账期，预算修订取系统时间。两端用本机 overlay 将第二次修订时刻设为上次生效前 1 纳秒，均在同一行复现拒绝，见 redClock。事后独立采样在 linux/clock.log 记录到系统时间倒退，但首次失败没有同步时钟证据，不能断定现场原因。它与旧的首次预留许可失败分别记录。
+
+公开入口仍在写事务内读取系统时间，早于上次生效时间仍拒绝。仅包内模式切换夹具让后续成功路径按合成时序推进。新增重启后回拨 1 纳秒的断言，核对拒绝且当前预算、历史和操作数不变，保留原跨模式占用和释放检查。clockFix 在两端各 9 项次、6 个子例通过。最终同版回归使用 fullClock 前缀。
+
+**最终结果**。两端同版 163 个文件，旅程各 12 个顶层测试和 2 个子例。普通与 race 各通过 411 个顶层测试，含原 402 个和新增 9 个。未发现数据竞争。Windows 仅 TestObserveFileGuards/symlink 因无创建文件符号链接权限跳过，WSL 普通和 race 均实跑通过。vet、gofmt、依赖、SDD、Git 差异检查和六套 Python 各 124 项通过。两项共用结果见本机 `.sovra/b03/audit.json` 和两端 fullClock 日志与摘要。
+
+**限制**。管理读写只涉及脱敏引用、规则和账本事实。未操作真实账户或外部仓库，未启动客户端、模型或付费出口，未接入 CLI、跨机、T037 恢复与 T039 联装。真实身份隔离、真实费用、订阅和完整验收场景仍待另行授权。
+
 ## 后续 Go 生产验证入口
 
-[生产任务](tasks.md#go-生产任务) T036 已通过隔离验证，下一步是 F03:T031；T037–T039 的恢复、管理入口和角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
+[生产任务](tasks.md#go-生产任务) T036 和 T038 已通过隔离验证。T037 的恢复、T039 的角色联装尚未实施。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 按[分层验证](../../docs/mvp-delivery.md#分层验证)执行。逐项在 Windows 与 WSL 实测反例、定向回归和相关风险，核对实际接收数与状态顺序。批末集中记录同一版本的双端全量结果，各项分别列出证据与缺口。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。

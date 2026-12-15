@@ -61,7 +61,21 @@ type managementOperation struct {
 	ExpectedRevision                                int64
 }
 
-func managementFingerprint(actor string, change any) (string, error) {
+type managementKey struct{}
+
+// WithManagementFingerprint 将直接入口的原始意图与规范化领域意图一起查重。
+// 原内部调用保持原摘要，迁移不重新解释历史操作。
+func WithManagementFingerprint(ctx context.Context, digest [32]byte) context.Context {
+	return context.WithValue(ctx, managementKey{}, digest)
+}
+
+func managementFingerprint(ctx context.Context, actor string, change any) (string, error) {
+	if fp, ok := ctx.Value(managementKey{}).([32]byte); ok {
+		change = struct {
+			Request [32]byte
+			Intent  any
+		}{fp, change}
+	}
 	data, err := json.Marshal(struct {
 		Actor  string
 		Change any
@@ -73,7 +87,7 @@ func managementFingerprint(actor string, change any) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// 同一操作号跨两类管理记录唯一。重复只能返回当前修订，不兑现历史许可。
+// 同一操作号跨管理动作唯一。重复只能返回当前修订，不兑现历史许可。
 func knownManagementOperation(ctx context.Context, tx *sql.Tx, op managementOperation) (int64, error) {
 	var old managementOperation
 	var applied int64
@@ -111,7 +125,7 @@ func (s *Store) ChangePaidGrant(ctx context.Context, profile provider.Profile, i
 	if err != nil {
 		return provider.PaidGrant{}, err
 	}
-	digest, err := managementFingerprint(actor, change)
+	digest, err := managementFingerprint(ctx, actor, change)
 	if err != nil {
 		return provider.PaidGrant{}, err
 	}
@@ -180,6 +194,11 @@ func (s *Store) ChangePaidGrant(ctx context.Context, profile provider.Profile, i
 // SetBudgetPolicy 只维护规则，不能重置用量、在途或未知费用。未选模式默认严格；
 // 仅提醒每次修订都要有本次明确选择，不能从旧规则继承。没有窗口、预留或发送。
 func (s *Store) SetBudgetPolicy(ctx context.Context, profile provider.Profile, input provider.BudgetChange) (provider.BudgetPolicy, error) {
+	return s.setBudgetPolicy(ctx, profile, input, time.Now)
+}
+
+// 仅包内测试可替换时钟。公开入口始终在取得写锁、重读当前修订后取系统时间。
+func (s *Store) setBudgetPolicy(ctx context.Context, profile provider.Profile, input provider.BudgetChange, now func() time.Time) (provider.BudgetPolicy, error) {
 	actor, err := provider.ManagementActor(ctx)
 	if err != nil {
 		return provider.BudgetPolicy{}, err
@@ -188,7 +207,7 @@ func (s *Store) SetBudgetPolicy(ctx context.Context, profile provider.Profile, i
 	if err != nil {
 		return provider.BudgetPolicy{}, err
 	}
-	digest, err := managementFingerprint(actor, change)
+	digest, err := managementFingerprint(ctx, actor, change)
 	if err != nil {
 		return provider.BudgetPolicy{}, err
 	}
@@ -211,7 +230,7 @@ func (s *Store) SetBudgetPolicy(ctx context.Context, profile provider.Profile, i
 			result = old.Clone()
 			return nil
 		}
-		result, err = provider.ReviseBudgetPolicy(p, change, &old, actor, time.Now().UTC())
+		result, err = provider.ReviseBudgetPolicy(p, change, &old, actor, now().UTC())
 		if err != nil {
 			return err
 		}

@@ -162,7 +162,7 @@ func (s *Store) BeginSwitch(ctx context.Context, in SwitchChange) (SwitchResult,
 		if err != nil {
 			return err
 		}
-		digest, err := managementFingerprint(actor, struct {
+		digest, err := managementFingerprint(ctx, actor, struct {
 			WorkID string
 			Target provider.SwitchTarget
 		}{w.ID, target})
