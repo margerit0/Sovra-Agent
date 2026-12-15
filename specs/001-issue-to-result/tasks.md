@@ -86,7 +86,9 @@ T026 是首个可交付的生产代码切片，不是 AC-01；后续仍只使用
 
 - [X] T028 [P] 在 `internal/source/github/poll.go`、`internal/source/github/comment.go` 接入 Issue 与评论只读补收、授权发送与原回复查询，通知只唤醒；验：`tests/integration/github_test.go` 用本机假服务测分页、断点、权限撤回、延迟可见、目标不匹配和丢回执，空查询非未送达，不推送或开 PR。〔US-013、US-015、US-001；FR-001、FR-002、FR-005、FR-006、FR-007；SC-002、SC-004、SC-001；EX-01、EX-03、AC-01；依赖：T026；隔离〕
 
-- [ ] T029 在 `cmd/sovra/main.go`、`cmd/sovra/local.go` 解析受信来源、仓库范围和角色配置引用，装配唯一 Engine、本地 Runner、角色、控制与原对话；验：`tests/integration/local_test.go` 禁用外部出口，以两角色替身跑四组合、无身份、撤权和失败样例，核对每次实际接收，生产配置不能选择替身；同步 `README.md` 与 `specs/001-issue-to-result/quickstart.md`。〔US-001、US-014；FR-003、FR-004、FR-005；SC-001、SC-003；AC-01、EX-02；依赖：T027、T028、F02:T039、F03:T049；隔离〕
+- [X] T029 在 `cmd/sovra/main.go`、`cmd/sovra/local.go` 解析受信来源、仓库范围和角色配置引用，装配唯一 Engine、本地 Runner、角色、控制与原对话；验：`tests/integration/local_test.go` 禁用外部出口，以两角色替身跑四组合、无身份、撤权和失败样例，核对每次实际接收，生产配置不能选择替身；同步 `README.md` 与 `specs/001-issue-to-result/quickstart.md`。〔US-001、US-014；FR-003、FR-004、FR-005；SC-001、SC-003；AC-01、EX-02；依赖：T027、T028、F02:T039、F03:T049；隔离〕
+
+F01:T029 的反例、双端最终回归与入口边界见 [B09 本机装配](quickstart.md#b09-本机装配)。
 
 ### 原联验的依赖与取证（不另建任务）
 

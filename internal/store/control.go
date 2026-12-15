@@ -111,11 +111,13 @@ func evaluateControl(ctx context.Context, db rowReader, c domain.Control) (Contr
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return ControlDecision{}, err
 	}
+	// 正常结单仍可能有尚未实收的成果；有效原授权可被永久撤回。
+	// 此例外只适用于 stop，不能借结单执行暂停、恢复或取消。
 	err = db.QueryRowContext(ctx, `SELECT m.source,m.repository,r.thread,m.scope,m.requester,m.strength,t.pause_id,t.paused_by,
- m.status IN ('valid','stop_pending') AND t.phase NOT IN ('closed','stopped'),
+ m.status IN ('valid','stop_pending') AND t.phase<>'stopped' AND (t.phase<>'closed' OR ?='stop'),
  EXISTS(SELECT 1 FROM tool_calls WHERE ticket_id=t.id AND call_id=?)
  FROM tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
- JOIN triggers r ON r.id=d.trigger_id WHERE t.id=?`, c.CallID, c.Ticket).Scan(&scope.Source, &scope.Repository, &scope.Thread, &scope.Scope, &scope.Requester, &scope.Strength, &scope.PauseID, &scope.PausedBy, &scope.Active, &scope.CallOwned)
+ JOIN triggers r ON r.id=d.trigger_id WHERE t.id=?`, c.Action, c.CallID, c.Ticket).Scan(&scope.Source, &scope.Repository, &scope.Thread, &scope.Scope, &scope.Requester, &scope.Strength, &scope.PauseID, &scope.PausedBy, &scope.Active, &scope.CallOwned)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return ControlDecision{}, err
 	}

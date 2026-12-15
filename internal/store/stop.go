@@ -176,7 +176,7 @@ func (s *Store) stopQuestion(ctx context.Context, c domain.Control, question, pa
 func withdraw(tx *sql.Tx, id int64) error {
 	var mandate int64
 	err := tx.QueryRow(`UPDATE tickets SET phase='stopped',epoch=epoch+1,pause_id='',paused_by=''
- WHERE id=? AND phase NOT IN ('closed','stopped') RETURNING mandate_id`, id).Scan(&mandate)
+ WHERE id=? AND phase<>'stopped' RETURNING mandate_id`, id).Scan(&mandate)
 	if err != nil {
 		return err
 	}

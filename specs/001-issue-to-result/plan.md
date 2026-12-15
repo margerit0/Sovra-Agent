@@ -84,3 +84,15 @@ F03 在这些记录上增加调度、控制与恢复，F02 接入真实角色，
 ### 既有实验
 
 `spikes/issue_to_result/` 中的 `flow.py` 负责离线记录及交付，`demo.py` 提供受控输入、补丁和验证，`test_flow.py` 复现实验。运行方式见[快速验证](quickstart.md)。
+
+### B09 本机装配与文件归属
+
+F01:T029 的直接前置 T027、T028、F02:T039、F03:T049 已通过隔离验证。对应 US-001、US-014（P0），沿用 FR-003–005、SC-001/003、AC-01、EX-02。Windows 与 WSL 先运行旧 IssueFlow 的反例：两个独立无账号角色接收端均为零，原对话却已收到确认与成功结果。此反例证明缺少角色装配，不能据旧有界字段建议认定两角色已经执行。
+
+`internal/local/config.go` 只解析版本、账本/来源/项目/控制引用、仓库和单文件范围、两角色的客户端与配置引用、并发上限。拒绝未知字段、大小写别名、重复键、尾随值和替身/程序/环境/凭据/出口选项。`internal/local/local.go` 从受信 Go 宿主独立核对这些引用，装配一个 Store、Scheduler、SessionSupervisor、控制端点与原对话；配置只选择已登记对象，不提供信任、身份或启动能力。`cmd/sovra/main.go` 为唯一 main，`local.go` 处理显式配置路径，原 `ctl.go` 保留同机命令转交。独立程序没有原版启动器、人工绑定或可排序的外部出口，保持禁用。
+
+来源每次提供经核验的 Issue 元数据，接单走原 ProviderEval；Router 与 Worker 的原请求、配置绑定、准备和协议收件分别核对。Worker 只能提交带两端工具事实的结构化报告，Router 再经原报告与 Outbox 交付。本机控制复用 Tickets、Intent、查看权及原账本；原对话控制可在业务输入等待时独立核权。重启不覆盖已有 Policy、控制许可或并发修订，不新建账本，不自动重跑已接受的工作。未知模型或渠道收件只核对。
+
+`tests/integration/local_test.go` 使用两类无账号协议进程、受限 MCP、临时 Git 和独立不去重收件箱验证四搭配；逐一核对接单、角色实收、协议、原工具、原对话和同基准补丁。配置和身份拒绝、第二 Engine、两个控制入口、撤权最终屏障、失败/未知及接收后回执丢失另有反例与定向 race。源码、入口、测试及 README、tasks、quickstart、生产索引增量只归 T029，不改迁移、依赖、其他任务或真实验收状态。批末冻结同一源码进行双端全量，全部通过后只做一个中文本地提交。
+
+装配专项另实证报告正常结单与成果实收之间的撤权缺口。`internal/store/control.go` 只让仍有有效原授权的 closed 工单接受 stop；暂停、恢复、取消仍按在办条件拒绝。`stop.go` 在原同单锁和优先事务中撤回授权、废止代次并取消尚未发送的原回复，保留已执行和已接收事实。此最小增量归 T029，不改变其他任务的完成记录。`App.Flush` 跳过 cancelled，unknown 保持原键核对。`tests/integration/local_fixture_test.go` 在原期限内等待标记完整发布；`local_fixture_windows_test.go` 用真实排他句柄验证 Windows 共享冲突的等待，不把该夹具现象归因于生产进程启动。

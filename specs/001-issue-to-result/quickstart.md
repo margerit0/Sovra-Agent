@@ -166,3 +166,79 @@ go test -race -count=3 -timeout=240s -run 'TestGitHub|TestRestore|TestIssueResta
 
 - Windows 首次 race 构建时系统盘空间不足；将本次进程的 `TEMP`、`TMP`、`GOTMPDIR`、`GOCACHE` 指向项目外独立临时目录，race 命令加 `-p 3` 后通过。没有关闭检测或改动全局配置。
 - WSL 第一次全量 race 通过，随后 3 轮专项曾在 `TestGitHubNoWorkAfterAccessLoss` 初始化账本的迁移阶段报一次竞态。两处写入同属 goroutine 2901，栈在 `modernc.org/libc.Xfree` 与 `modernc.org/sqlite/lib._exprIsConst`。保持同一代码和工具链，另跑 GitHub race 8 次、混合专项 5 次，再按上列命令复跑全量和 3 轮专项，均未复现。根因未确认，保留观察，不据重跑将该报告判作误报。
+
+## B09 本机装配
+
+F01:T029，2026-12-15。直接前置为 T027、T028、F02:T039、F03:T049。以下只用合成身份、两类无账号协议进程、独立不去重收件端与临时 Git，覆盖 US-001、US-014，FR-003–005，SC-001/003，AC-01、EX-02 的隔离部分。真实身份、原版客户端、订阅、费用、渠道和跨机仍需逐项授权验收。
+
+### 配置与启动边界
+
+`cmd/sovra/main.go` 为唯一入口，`local.go` 接收显式非敏感配置路径，`ctl.go` 转交同机控制。配置格式示例：
+
+```json
+{
+  "version": 1,
+  "ledger_ref": "ledger",
+  "source_ref": "source",
+  "project_ref": "project",
+  "control_ref": "control",
+  "repository": "owner/demo",
+  "scope": "labels.json",
+  "router": {"client": "codex", "config_ref": "router-profile"},
+  "worker": {"client": "claude", "config_ref": "worker-profile"},
+  "slots": 1
+}
+```
+
+`sovra local --help` 显示用法；`sovra local --config <文件>` 只解析引用，不发现账号或配置目录。受信 Go 宿主须独立提供来源、受保护的账本位置、项目、角色能力、证书登记、查看权和同步接收端。无宿主、未登记维护者、角色或引用不符时，在创建账本之前拒绝。JSON 不能构造 Host、来源身份、程序、环境、出口或测试模式；未知字段、别名、重复键、尾随值和超长输入均拒绝。独立程序使用空宿主并返回非零，生产配置不能选择替身。
+
+`internal/local/` 建立一个 Store、Scheduler 和 SessionSupervisor。来源输入经原 Record→ProviderEval 接单，Router 角色完成原请求之后才能接单确认，Worker 通过绑定工作区与 MCP 原工具事实提交报告，Router 在原对话交付。两角色的实际模型接收、协议输入、业务结果和用量各自记录。原对话停止由接收循环直接提交；业务队列与控制共用账本，控制不等模型或名额。Windows 每次请求后按同一身份重新监听，空闲超时和关闭仍核对连接生命周期。
+
+### 反例与定向复验
+
+```text
+go test -p 1 -race -count=1 -v -timeout=900s -run '^TestB09|^TestIdentity' ./internal/local ./cmd/sovra ./internal/control ./tests/integration
+go test -p 1 -race -count=1 -v -timeout=900s -run '^TestB09LocalRevocation$|^TestB09LocalClosedStopOnly$|^TestB09LocalReceiptLoss$|^TestB09MarkerSharingWindow$' ./tests/integration
+```
+
+旧 IssueFlow 反例先在两端实测四组合：Router 0、Worker 0，文件却已改为 Sign in，原对话实收 2 条。证据为本机 `.sovra/b09/windows/red09` 与 `linux/redFixed09` 的 JSON/log，原反例源码为 `red-test.go.txt`。准备时的临时目录和夹具失败不计行为反例。
+
+| 装配路径 | 接收与事实判据 |
+|---|---|
+| 四种角色搭配、原请求三投 | 各 Router/Worker 模型接收 1、协议输入 1，原工具 5，确认和结果共 2；独立只读连接核单张工单、两请求及匹配原工具事实。同基准副本仅应用原对话补丁，login 由 Sing in 变为 Sign in。 |
+| 缺身份、配置篡改、错源/仓库/范围、机器人或未知请求人 | 两角色、工具与原对话实收均 0，文件保持原值；缺宿主或未登记身份时账本目录也不存在。第二 App 被原 Engine 锁拒绝。 |
+| Router 不可用、Worker 不可用、未知输入、无业务完成、未验证、验证失败或错版 | 每种搭配分别核模型与进程实收；失败不建成功报告，不发送结果。未知重开后不增加输入、工具或确认。 |
+| 四搭配 × 两入口 × 三个最终屏障 | worker-send 前撤权时 Worker/工具为 0；worker-edit 前撤权时工具只有原读取与失败基线 2 次、文件未改；channel-query 前撤权时已完成工具 5 次，原对话仍只有确认 1 条。重投和重开均不增加。 |
+| 正常结单、成果尚未实收 | 两入口仍可永久撤回有效原授权，取消尚未发送回复；已执行事实保留。pause/resume/cancel 和无停止权者仍拒绝，已收结果之后撤权也不重做或恢复。 |
+| 渠道收下后丢回执 | 实收 2 条，未知查询不重发；按原地址出现正向收件证据后只补记。Router 离线时仍能核对原结果。 |
+| 模型收下后回执事务失败 | 原模型实际接收 1，进程协议输入 0，工具 0；撤权和重开后只补记原收件，业务仍 unknown，不补投协议。 |
+| 非同步出口、控制连接与配置修订 | 只有查询能力的渠道不能装配；连续认证请求、未知证书、撤销和跨十秒空闲关闭分别实测。重开保留 Policy 2、控制 2、并发 2，不重新启用来源。 |
+
+`boundRed09`、`closePendingRed09`、`runRed09` 分别实证未登记维护者被误放行、Windows 空闲关闭阻塞和主循环被 Worker 阻塞。修复后由身份、连接和主循环专项核对。`focusFix09` 另暴露正常结单在成果发送前无法停止，最小修复只让有效原授权的 stop 接受 closed；暂停、恢复、取消仍拒绝。`channelFix09` 已核撤权，只剩装配误查询 cancelled；Flush 跳过取消回复，unknown 仍查原键。Windows step-9 共享冲突由原期限内等待和真实排他句柄测试核对，其他读取失败不被吞掉。首错、版本、命令、退出码、资源和诊断见 `.sovra/b09/first-error.md` 及各平台同名记录，不以择优重跑消除失败。
+
+### B09 共同回归
+
+冻结同一最终 Go、测试、迁移和模块文件，在 Windows 与 WSL 的独立临时目录执行：
+
+```text
+go mod verify
+go test -p 1 -race -count=1 -v -timeout=900s -run '^TestB09|^TestIdentity|^TestB08|^TestB07Role|^TestB06Reopen' ./...
+go test -p 1 -count=1 -v -timeout=900s ./...
+go test -p 1 -race -count=1 -v -timeout=900s ./...
+go vet ./...
+gofmt -l <全部 Go 文件>
+python tools/check_sdd.py
+python -B -X utf8 -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+另将 unittest 的 tools 依次换为 `spikes/issue_to_result`、`spikes/provider_subscription`、`spikes/task_control_recovery`、`spikes/client_protocol` 和 `spikes/sqlite_stop`。使用 Go 1.27.5 与离线模块缓存，Windows 限并发且构建临时根放在 D 盘，WSL 测试根位于 ext4，内存盘只作构建缓存。竞态全量错峰；逐轮记录可用磁盘、物理和提交内存、墙钟及单调时钟，保留历史启动和回拨风险。最终命令与结果保存在 `.sovra/b09/` 的 fullB09 系列，完整提交与暂存树在本机交接核实。
+
+### B09 最终结果
+
+上述共同命令在两端通过。最终 222 份生产源码、测试、迁移和模块文件摘要一致：`8dc15707503e1459cb81b760dd0b64d479181431811146a61536193b30bc5e95`，冻结后未变。旅程 Windows 44 项、WSL 43 项，均 157 个子例；Windows 多出真实共享冲突句柄专项，旅程无跳过。四种搭配取得的原对话补丁摘要均为 `aea8805f356c3636e87e5257925587d7dafa0068eca11b0f7504f750666e5527`，同基准独立应用由失败变通过。
+
+普通与 race 全量：Windows 各 496 项、WSL 各 495 项，均 847 子例，名称只差该 Windows 专项，无竞争报告。Windows 两轮仅 `TestObserveFileGuards/symlink` 因权限跳过，WSL 两轮实跑通过。模块校验、vet、gofmt、SDD、Git 差异检查、每端 8 项仓库工具与 116 项 Python 实验通过。原命令与计数、跳过原因、资源及实际接收对照见本机 `audit.json` 和两端 `fullB09-*`。WSL 本轮墙钟回拨保留采样，单调时钟未回退，不据通过宣称修复宿主时钟或历史进程启动故障。
+
+提交前以完整暂存树独立导出，核与冻结源码一致、双端构建及入口/配置测试，另在隔离副本检查正向应用、反向应用和批前文件恢复。仅做一个 F01:T029 中文本地提交，完整树、差异和验证保存在本机 `index29.json`、`index29.patch` 与两端 `index29-*`，完整提交号由最新交接核实。该项只完成隔离验证，不解除真实门槛；独立入口与真实出口仍禁用。

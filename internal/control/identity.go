@@ -66,6 +66,21 @@ func NewBindings(people map[Pin]domain.Principal) (*Bindings, error) {
 	return &Bindings{people: maps.Clone(people)}, nil
 }
 
+// Bound 只核对宿主主体是否有独立的证书登记，不接收配置自报的主体。
+func (b *Bindings) Bound(p domain.Principal) bool {
+	if b == nil || !p.Human() {
+		return false
+	}
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	for _, known := range b.people {
+		if known == p {
+			return true
+		}
+	}
+	return false
+}
+
 func (b *Bindings) Revoke(pin Pin) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -165,6 +180,8 @@ func (e *Endpoint) Serve(ctx context.Context) error {
 		return err
 	}
 	defer raw.Close()
+	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
+	defer stop()
 	if raw.SetDeadline(time.Now().Add(timeout)) != nil {
 		return ErrDenied
 	}

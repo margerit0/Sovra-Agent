@@ -36,6 +36,7 @@ func (l *localListener) Close() error {
 	}
 	h := l.handle
 	l.handle = windows.InvalidHandle
+	_ = windows.CancelIoEx(h, nil)
 	return windows.CloseHandle(h)
 }
 func pipeName(name string) (*uint16, error) {
@@ -66,8 +67,8 @@ func listenLocal(name string) (localListener, error) {
 }
 func (l *localListener) accept() (net.Conn, error) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	h := l.handle
+	l.mu.Unlock()
 	if h == windows.InvalidHandle {
 		return nil, ErrDenied
 	}
@@ -90,6 +91,11 @@ func (l *localListener) accept() (net.Conn, error) {
 	}
 	if err != nil && err != windows.ERROR_PIPE_CONNECTED {
 		return nil, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.handle != h {
+		return nil, ErrDenied
 	}
 	l.handle = windows.InvalidHandle
 	return pipeConn{os.NewFile(uintptr(h), l.name)}, nil
