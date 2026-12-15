@@ -11,6 +11,9 @@ import (
 )
 
 type ResumeCheck struct {
+	AnswerCallID, AnswerCallTarget   string
+	QuestionID, AnswerKind           string
+	AnswerTrigger                    int64
 	Pause                            Pause
 	Workspace                        protocol.Workspace
 	Latest                           int64
@@ -101,7 +104,32 @@ func (s *Store) Resume(ctx context.Context, c domain.Control, v ResumeCheck, lim
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var reason string
 		var err error
+		intent := IntentRequest{Control: c, TriggerID: v.AnswerTrigger, Kind: v.AnswerKind, QuestionID: v.QuestionID, PauseID: c.PauseID, CallID: v.AnswerCallID, CallTarget: v.AnswerCallTarget}
+		if v.AnswerTrigger > 0 {
+			prior, replay, e := readIntent(ctx, tx, intent)
+			if errors.Is(e, protocol.ErrConflict) {
+				d = ControlDecision{State: "conflict", Reason: "id_conflict"}
+				return recordIntentConflict(tx, intent)
+			}
+			if e != nil {
+				return e
+			}
+			if replay {
+				d = prior.Decision
+				return nil
+			}
+		}
 		d, err = decideControl(ctx, tx, c, func(tx *sql.Tx) (string, error) {
+			if v.QuestionID != "" {
+				ok, e := questionCurrent(ctx, tx, c, v.QuestionID, c.PauseID)
+				if e != nil {
+					return "", e
+				}
+				if !ok {
+					reason = "stale_answer"
+					return "stale", nil
+				}
+			}
 			reason, err = s.holdReason(ctx, tx, c.Ticket)
 			if err != nil || reason != "" {
 				return "held", err
@@ -167,8 +195,14 @@ func (s *Store) Resume(ctx context.Context, c domain.Control, v ResumeCheck, lim
 					return "", e
 				}
 			}
+			if _, e = tx.Exec(`UPDATE questions SET state='answered' WHERE ticket_id=? AND pause_id=? AND kind='stop_scope' AND state='open'`, c.Ticket, p.ID); e != nil {
+				return "", e
+			}
 			return "resumed", saveReview(tx, c, v, false, next.AttemptID)
 		})
+		if err == nil && d.State == "conflict" {
+			return nil
+		}
 		if err == nil && d.State == "denied" && d.Reason == "stale_pause" {
 			d.State = "stale"
 			_, err = tx.Exec("UPDATE control_events SET decision='stale' WHERE source=? AND event_id=?", c.Source, c.EventID)
@@ -177,10 +211,16 @@ func (s *Store) Resume(ctx context.Context, c domain.Control, v ResumeCheck, lim
 			d.Reason = reason
 			_, err = tx.Exec("UPDATE control_events SET reason=? WHERE source=? AND event_id=?", reason, c.Source, c.EventID)
 		}
+		if err == nil && v.AnswerTrigger > 0 {
+			err = saveIntent(tx, intent, v.QuestionID)
+		}
 		return err
 	})
 	if err != nil {
 		return ControlDecision{}, protocol.Assignment{}, false, err
+	}
+	if d.State == "conflict" {
+		return d, protocol.Assignment{}, false, protocol.ErrConflict
 	}
 	return d, next, ask, nil
 }

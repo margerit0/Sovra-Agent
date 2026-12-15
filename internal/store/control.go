@@ -14,6 +14,8 @@ import (
 
 // SetControls 仅供受信配置加载。首次绑定维护者，后续仅本人可用当前版本替换。
 func (s *Store) SetControls(ctx context.Context, by domain.Principal, expected int64, grants []domain.ControlGrant) error {
+	s.sourceGate.Lock()
+	defer s.sourceGate.Unlock()
 	if !by.Human() || expected < 0 {
 		return protocol.ErrDenied
 	}

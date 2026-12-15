@@ -108,6 +108,12 @@ T044 对应 US5（US-017，P0）。`internal/engine/attention.go` 复用 Router 
 
 反例和用户结果在 `internal/engine/attention_test.go`、`attention_flow_test.go`，旧库升级和失败回滚在 `internal/store/attention_test.go`。新增迁移同步 Store、Engine 与集成测试的逆向夹具及版本断言。复现与隔离范围见[验证指南](quickstart.md#b05-必要时只问一件事)。含糊停止的事务和回答动作留给 T045；CLI、真实身份、模型和渠道不在本批。
 
+T045 对应 US5（US-017、US-006，P0）。`internal/engine/intent.go` 读取已保存的来源正文，只识别有限的明确中文命令，排除引用、代码和自动消息；可信入口提供已核实身份及唯一目标，正文和调用方自报动作不能授予权限。`internal/store/intent.go` 在同一控制事务内保存暂停、执行代次、旧尝试失效和唯一问题，迁移 `027_intent.sql` 关联原输入、问题、本次暂停和完整控制指纹。同键异义进入原 `control_conflicts`，不覆盖原决定；已处理控制输入不再进入普通 Eval 或 Worker。
+
+目标不明只生成目标问题。范围不明且确有暂停权时沿用 T040 冻结规则，问题按提问人的当前权限列选项；`store/attention.go` 与 `delivery.go` 在实际发送边界核对问题和受众，控制许可变更与接收串行。回答提交时再次核对问题、本次暂停和各项动作；定向取消不恢复，复合取消与恢复分别核权并用稳定子键去重。恢复复用 T042 的工作区、在途和最新要求检查，明确停止复用原停止封单机制。问题过期、撤权、重投、重启和背景补充均不自动恢复或强制终止。
+
+`tests/contract/control_test.go` 和 `control_replay_test.go` 以生产 Engine、Store、Router 和分级终止重放全部 17 个契约样例，逐事件记录状态并由非去重收件端确认先暂停后发问。`control_risk_test.go` 覆盖事务回滚、撤权、问题过期、复合动作、独立调用、并发冲突、24 种旧执行与控制排列，以及无账号进程在提交后、发送前退出。固定命令语法和合成入口的证据不证明任意自然语言识别或真实身份与渠道；T046 以后的切版和 CLI 装配仍按原任务另行实现。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

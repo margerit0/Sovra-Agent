@@ -33,11 +33,13 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 	err = tx.QueryRow(`SELECT o.revision,o.attempted,o.failures,o.next_ms,o.reason,o.receipt_id,
  EXISTS(SELECT 1 FROM outbox prior WHERE prior.ticket_id=o.ticket_id AND prior.turn<o.turn
  AND prior.source=o.source AND prior.repository=o.repository AND prior.thread=o.thread
- AND prior.state NOT IN ('sent','permanent') AND prior.failures<3),
- (m.status='valid' AND t.phase<>'stopped' AND t.pause_id='' AND NOT EXISTS(SELECT 1 FROM global_hold) AND (o.kind='confirmation' OR EXISTS(
+ AND prior.state NOT IN ('sent','permanent','cancelled') AND prior.failures<3
+ AND (prior.kind<>'question' OR EXISTS(SELECT 1 FROM attention_content c JOIN questions q ON q.question_id=c.question_id
+ WHERE c.key=prior.key AND q.state='open'))),
+ coalesce((m.status='valid' AND t.phase<>'stopped' AND t.pause_id='' AND NOT EXISTS(SELECT 1 FROM global_hold) AND (o.kind='confirmation' OR EXISTS(
  SELECT 1 FROM reports f WHERE f.turn=o.turn AND f.ticket_id=t.id AND f.instruction_rev=t.instruction_rev
  AND ((o.kind='delivery' AND f.status='ready' AND f.patch_digest=o.version AND t.phase='closed')
- OR (o.kind='failure' AND f.status='failed' AND t.phase='failed')))))
+ OR (o.kind='failure' AND f.status='failed' AND t.phase='failed'))))),0)
  FROM outbox o LEFT JOIN tickets t ON t.id=o.ticket_id LEFT JOIN mandates m ON m.id=t.mandate_id WHERE o.key=?`, key).Scan(&d.Revision, &d.Attempted, &d.Failures, &due, &d.Reason, &d.ReceiptID, &blocked, &valid)
 	if err != nil {
 		return d, false, err
@@ -76,7 +78,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 func (s *Store) CheckDelivery(ctx context.Context, key string, now time.Time) (DeliveryState, bool, error) {
 	// 禁止在同进程尚在实际交付时观察到 sending 后抢先查询“未收”。
 	var ticket int64
-	if err := s.reader.QueryRowContext(ctx, "SELECT ticket_id FROM outbox WHERE key=?", key).Scan(&ticket); err != nil {
+	if err := s.reader.QueryRowContext(ctx, "SELECT coalesce(ticket_id,0) FROM outbox WHERE key=?", key).Scan(&ticket); err != nil {
 		return DeliveryState{}, false, err
 	}
 	f := s.fence(ticket)

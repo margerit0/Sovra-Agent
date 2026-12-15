@@ -308,3 +308,46 @@ go test -race -v -count=2 -timeout=600s -run '^TestAttention|^TestRouter|^TestDe
 迁移 026 保留旧回复键、版本、受众、attempted、失败次数、重试时间和回执；025 旧表完整重建后升级通过，故意表名碰撞时整体回滚。Store、Engine 和集成旧库夹具同步。两端 risk44 各 90 项次、114 子例通过，无跳过。fix44a、fix44d 与最终 T044 复验记录本项行为；新增测试的局部声明、问题 INSERT 占位符及受阻夹具的代次错误见 first-error.md，未降低现有阶段保护。本项已通过双端专项和本批最终回归。
 
 从保存的 T044 树独立导出、以其前置为基线，在两端执行 `go test -race -v -count=1 -timeout=600s -run '^TestAttention|^TestPause|^TestResume|Migration' ./internal/engine ./internal/store ./tests/integration`，Windows 加 `-p 3`，WSL 加 `-p 2`，各通过 30 项、24 子例，无跳过。stage44 证据与原差异保存在 `.sovra/b05/`；不把 T045 增量混入本项提交。B05 共同命令与结果随末项记录。
+
+### T045 含糊停止与有效回答
+
+US5 / US-017、US-006（P0），FR-003、FR-007、FR-010，SC-009，EX-15。在仓库根执行，Windows 加 `-p 3`，WSL 加 `-p 2`。
+
+```text
+go test -race -v -count=1 -timeout=600s -run '^TestControlContract' ./tests/contract
+go test -race -v -count=1 -timeout=600s -run '^TestIntent|^TestControlContract' ./tests/contract
+```
+
+旧接入能暂停并请求正常退出，但未同事务保存问题；双端 red45c 各命中一项并因问题数为零失败。正式路径从保存的来源事件识别有限的明确中文命令，排除引文、代码、机器人、身份不明和无权请求，不采信调用方自报的动作。可信入口提供身份与目标绑定，目标不明只问目标。明确取消、暂停和停止不增加澄清，也不把无权永久停止降为暂停。
+
+暂停、代次、旧尝试失效、待核对调用和唯一问题同事务提交；故意在问题插入后中止事务时全部回滚，实际退出请求为零。问题对应原请求和本次暂停，在发送时重核受众与当前问题，并省略无权选项。收件与回答分别记录；无回执、超时、背景补充、过期或撤权均不恢复。取消只针对原调用，已退出的不重复取消；“只取消全量测试并继续”分别核取消和恢复，复合动作使用稳定子键，完整关联异义重投保留冲突。恢复复用原工作区、最新要求、名额和在途检查。
+
+全部 17 例经生产 Engine、Store、Router、Delivery 和分级终止重放，逐事件保留状态、暂停、问题、正常退出、强停、恢复及实际收件数。非去重接收端从另一个账本连接确认暂停与问题先已提交。另测撤权在暂停前、发送前及回答前生效，目标澄清和误指向独立检查、六方重复、24 种旧执行与暂停/停止排列。green45c 两端各 2 项、17 子例；最终 final45 两端各 14 项、64 子例全部通过，无跳过，包含进程退出、冲突留痕和旧问题取代。本项已通过双端专项和本批最终回归，真实验收仍未授权。
+
+process45a 两端各一项通过：无账号进程提交暂停和问题后以 91 退出，保留未清理的 WAL；重开账本并三投原请求，原回复键不变、实际只问一次，不恢复、强停或新增业务。子进程只接收合成事件引用，固定身份由受信测试夹具构造，保留禁止自报身份反序列化的保护。red45Question 先在双端复现未发送及收件未知的旧问题堵住新问题；fix45Question 各一项、三子例通过。取代时同事务取消未发送的旧问题，保留未知收件，后序只受仍开放的问题阻挡。
+
+反例准备时的合成 JSON 与操作版本错误、risk45a 的未使用导入编译失败及 WSL 临时根丢失分别见 `.sovra/b05/first-error.md`。准备失败或零命中不计行为反例；目录丢失原因未确认，后续实测使用 `/home/ml/.cache` 的本批专属临时根。历史费用时钟、桥启动及 step-2 的偶发问题保留旧证据，再次触发时先记录同次时钟、权限修订、进程阶段和实际接收，再处理首错，不择优重跑。
+
+### B05 统一回归
+
+最终代码在两端执行下列命令。所有 Go 命令按平台加 `-p 3` 或 `-p 2`，使用相同的本地模块缓存和隔离临时目录；未调用真实客户端、模型、账号或渠道。
+
+```text
+go mod verify
+go test -race -v -count=1 -timeout=600s -run '^TestAttention|^TestControlContract|^TestIntent|^TestPause|^TestResume|^TestRecovery|^TestDelivery' ./internal/engine ./internal/store ./tests/contract ./tests/integration
+go test -v -count=1 -timeout=600s ./...
+go test -race -v -count=1 -timeout=600s ./...
+go vet ./...
+python -B -X utf8 tools/check_sdd.py
+python -B -X utf8 -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+fullFinal-journey 两端各 39 项、105 子例通过；普通和 race 全量两端各 447 项、685 子例通过，顶层名称一致，无数据竞争报告。Windows 两轮仅 `TestObserveFileGuards/symlink` 因无创建符号链接权限跳过；WSL 两轮通过此子例。`go mod verify`、vet、对全部 Go 文件执行 `gofmt -l`、SDD 和 Git 差异检查均通过。SDD 为 15 个 P0、70 项隔离实现和 17 项真实门槛，依赖图通过。
+
+另在两端以 `python -B -X utf8 -m unittest discover -s <目录> -v` 运行五套实验：`spikes/issue_to_result` 13 项、`spikes/provider_subscription` 31 项、`spikes/task_control_recovery` 66 项、`spikes/client_protocol` 4 项、`spikes/sqlite_stop` 2 项，合计 116 项；仓库工具 8 项。全部通过。原始命令、耗时、退出码、首错与平台版本见 `.sovra/b05/windows/` 和 `linux/`，汇总见 `audit.json`。
+
+双端 191 个生产源码、测试、迁移及模块文件的摘要一致：`69a9466f24204168c23ea6208674da99a9b7263ba7019848144000eb24b20a6b`。本节适用于 T044、T045 两项叠加的最终代码，与 `.sovra/b05/45.tree` 的 `internal/`、`tests/`、`cmd/` 和模块文件一致；文档与清单按项更新，完整提交号在本机交接中核实。
+
+以上仅为单机隔离验证。有限的中文命令语法、合成身份和非去重接收端不能证明任意自然语言、真实来源认证、真实模型与订阅、真实费用、跨机、断电或完整 MVP。CLI 装配和 T046 以后的规则切版、结单接续继续按原任务执行；真实验收保持未勾选且须逐项另授权。

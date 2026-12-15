@@ -155,7 +155,7 @@ T036、T037、T039 的反例、双端定向及整批回归见 [B02 验证记录]
 - [X] T044 [P] [US5] 在 `internal/engine/attention.go` 复用 Router 和 Outbox 依受众答复；验：`internal/engine/attention_test.go` 修改三投一确认、查询直接答、可重试临时故障递增最多三次、准备失败不重跑、自动输入不解阻塞，人工输入/重试或有效解除事实复核后再推进。〔US-017；FR-006、FR-007；SC-005；AC-19、AC-20；依赖：T032、F01:T025；隔离〕
   - 按 [data-model.md](data-model.md)：`Question.question_id`、`Question.ticket_id`、`Question.event_id`、`Question.pause_id`、`Question.audience`、`Question.state`。
 
-- [ ] T045 [US5] 在 `internal/engine/intent.go` 核真实干预意图和目标，排除引文、代码和机器人，将暂停、代次和唯一问题同事务提交；验：`tests/contract/control_test.go` 重放 `specs/003-task-control-recovery/contracts/control-cases.json` 全 17 例并核序，目标不明只问目标、无权不降级、明确指令不追问、取消非恢复、过期答复无效。〔US-017、US-006；FR-003、FR-007、FR-010；SC-009；EX-15；依赖：T042、T044；隔离〕
+- [X] T045 [US5] 在 `internal/engine/intent.go` 核真实干预意图和目标，排除引文、代码和机器人，将暂停、代次和唯一问题同事务提交；验：`tests/contract/control_test.go` 重放 `specs/003-task-control-recovery/contracts/control-cases.json` 全 17 例并核序，目标不明只问目标、无权不降级、明确指令不追问、取消非恢复、过期答复无效。〔US-017、US-006；FR-003、FR-007、FR-010；SC-009；EX-15；依赖：T042、T044；隔离〕
 
 ### 生产 8 · US6 / US-018 改规则不扩大授权
 

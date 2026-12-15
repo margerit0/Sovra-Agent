@@ -63,17 +63,49 @@ func (s *Store) sealStop(id int64, path string) error {
 // Stop 在同单接收边界内核权。优先取得写通道后不允许许可、策略或业务交接
 // 插入两次核对之间。失败保留单独阻断，只有持久决定可回答 stopped。
 func (s *Store) Stop(ctx context.Context, c domain.Control) (ControlDecision, error) {
+	return s.stopQuestion(ctx, c, "", "", nil)
+}
+
+func (s *Store) StopQuestion(ctx context.Context, c domain.Control, question, pause string) (ControlDecision, error) {
+	return s.stopQuestion(ctx, c, question, pause, nil)
+}
+
+func (s *Store) StopIntent(ctx context.Context, r IntentRequest) (ControlDecision, error) {
+	return s.stopQuestion(ctx, r.Control, r.QuestionID, r.PauseID, &r)
+}
+
+func (s *Store) stopQuestion(ctx context.Context, c domain.Control, question, pause string, intent *IntentRequest) (ControlDecision, error) {
 	if s.snapshotID != "" {
 		return ControlDecision{}, ErrRestoring
 	}
 	if !c.KeyValid() || c.Action != "stop" {
 		return ControlDecision{}, protocol.ErrDenied
 	}
+	if question != "" {
+		var target bool
+		if e := s.reader.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM questions WHERE question_id=? AND ticket_id IS NULL AND kind='target')`, question).Scan(&target); e != nil {
+			return ControlDecision{}, e
+		}
+		if target {
+			qf := s.fence(0)
+			qf.Lock()
+			defer qf.Unlock()
+		}
+	}
 	f := s.fence(c.Ticket)
 	f.Lock()
 	defer f.Unlock()
 	s.priority.Lock()
 	defer s.priority.Unlock()
+	if question != "" {
+		ok, e := questionCurrent(ctx, s.reader, c, question, pause)
+		if e != nil {
+			return ControlDecision{}, e
+		}
+		if !ok {
+			return ControlDecision{State: "stale", Reason: "stale_answer"}, nil
+		}
+	}
 	prior, err := controlReceipt(ctx, s.reader, c)
 	if err == nil {
 		return prior, nil
@@ -104,6 +136,12 @@ func (s *Store) Stop(ctx context.Context, c domain.Control) (ControlDecision, er
 			}
 			return "stopped", withdraw(tx, c.Ticket)
 		})
+		if err == nil && d.State == "stopped" && question != "" {
+			_, err = tx.Exec(`UPDATE questions SET state='answered' WHERE question_id=? AND kind='target'`, question)
+		}
+		if err == nil && intent != nil && d.State != "conflict" {
+			err = saveIntent(tx, *intent, question)
+		}
 		return err
 	}, nil)
 	if err != nil {

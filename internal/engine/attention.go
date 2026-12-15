@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"sovra/internal/protocol"
@@ -78,6 +79,10 @@ func attentionText(prefix, scope string, c store.AttentionContent) (string, erro
 			question = "当前工作区或依赖与待办存在分歧，应该按哪个目标继续？"
 		case "verification":
 			question = "缺少当前版本的验证证据，可以确认所需验证条件吗？"
+		case "target":
+			question = "这次请求指的是哪一张工单？"
+		case "stop_scope":
+			question = fmt.Sprintf("已暂停这张工单的新操作，仍有 %d 项在途操作待核对。接下来希望如何处理？可选：%s。", c.Awaiting, strings.Join(c.Options, "、"))
 		default:
 			return "", protocol.ErrDenied
 		}

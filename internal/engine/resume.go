@@ -25,6 +25,10 @@ type Resumption struct {
 }
 
 func (s *Scheduler) Resume(ctx context.Context, c domain.Control, p ResumePlan) (Resumption, error) {
+	return s.resumeQuestion(ctx, c, p, "", 0, "", "", "")
+}
+
+func (s *Scheduler) resumeQuestion(ctx context.Context, c domain.Control, p ResumePlan, question string, trigger int64, kind, call, target string) (Resumption, error) {
 	var r Resumption
 	if c.Action != "resume" {
 		return r, protocol.ErrDenied
@@ -41,7 +45,7 @@ func (s *Scheduler) Resume(ctx context.Context, c domain.Control, p ResumePlan) 
 		r.Review = p.Workspace.Review(ctx, pause.ID, pause.BaselineRef, p.Intent, p.Proofs)
 	}
 	v := r.Review
-	review := store.ResumeCheck{Pause: pause, Workspace: ref, Latest: p.Latest, VerifyOnly: p.VerifyOnly, Current: v.CurrentRef, Intent: v.IntentRef, Impact: v.Impact, Version: v.Version, Proofs: v.ProofRefs}
+	review := store.ResumeCheck{Pause: pause, Workspace: ref, Latest: p.Latest, VerifyOnly: p.VerifyOnly, Current: v.CurrentRef, Intent: v.IntentRef, Impact: v.Impact, Version: v.Version, Proofs: v.ProofRefs, QuestionID: question, AnswerTrigger: trigger, AnswerKind: kind, AnswerCallID: call, AnswerCallTarget: target}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d, a, ask, err := s.ledger.Resume(ctx, c, review, s.limit)

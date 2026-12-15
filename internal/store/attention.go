@@ -16,6 +16,8 @@ var attentionName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,150}$`)
 
 // 只有结构化事实进入回复；原文、日志和模型自由文本不进入此记录。
 type AttentionContent struct {
+	Options                             []string
+	Awaiting                            int
 	Action, Target, Phase               string
 	Received, Consumed                  int64
 	Verified                            bool
@@ -162,7 +164,7 @@ func (s *Store) Attend(ctx context.Context, trigger int64, intent WorkIntent, qu
 	return r, err
 }
 
-func askQuestion(tx *sql.Tx, r QuestionRequest, d Destination) (Question, error) {
+func askQuestion(tx *sql.Tx, r QuestionRequest, d Destination, options []string) (Question, error) {
 	var id string
 	err := tx.QueryRow(`SELECT question_id FROM question_requests WHERE trigger_id=? AND kind=? AND resource=? AND pause_id=?`,
 		r.TriggerID, r.Kind, r.Resource, r.PauseID).Scan(&id)
@@ -181,7 +183,7 @@ func askQuestion(tx *sql.Tx, r QuestionRequest, d Destination) (Question, error)
 		if err != nil {
 			return Question{}, err
 		}
-		_, err = enqueueAttention(tx, r.TriggerID, r.TicketID, d, "question", AttentionContent{QuestionID: id, Kind: r.Kind, Resource: r.Resource, PauseID: r.PauseID})
+		_, err = enqueueAttention(tx, r.TriggerID, r.TicketID, d, "question", AttentionContent{QuestionID: id, Kind: r.Kind, Resource: r.Resource, PauseID: r.PauseID, Options: options})
 		if err != nil {
 			return Question{}, err
 		}
@@ -216,7 +218,7 @@ func (s *Store) AskQuestion(ctx context.Context, r QuestionRequest) (Question, e
 		if !valid {
 			return protocol.ErrDenied
 		}
-		q, err = askQuestion(tx, r, Destination{e.Key.Source, e.Key.Repository, e.Thread, e.AuthorID})
+		q, err = askQuestion(tx, r, Destination{e.Key.Source, e.Key.Repository, e.Thread, e.AuthorID}, nil)
 		return err
 	})
 	return q, err
@@ -226,6 +228,13 @@ func (s *Store) QuestionState(ctx context.Context, id, state string) error {
 	if state != "expired" && state != "superseded" {
 		return protocol.ErrDenied
 	}
+	var ticket int64
+	if err := s.reader.QueryRowContext(ctx, `SELECT coalesce(ticket_id,0) FROM questions WHERE question_id=?`, id).Scan(&ticket); err != nil {
+		return err
+	}
+	f := s.fence(ticket)
+	f.Lock()
+	defer f.Unlock()
 	return s.write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.Exec(`UPDATE questions SET state=? WHERE question_id=? AND state='open'`, state, id)
 		return err
@@ -238,6 +247,46 @@ func attentionKind(kind string) bool {
 
 // 有效问题与发送权限分别核对。暂停允许说明状态；永久停止和失效问题不能补发。
 func attentionDelivery(ctx context.Context, db rowReader, r Reply) (bool, bool, error) {
+	if r.Kind == "question" {
+		q, err := scanQuestion(db.QueryRowContext(ctx, questionSQL+`JOIN outbox o ON o.key=c.key WHERE o.key=?`, r.Key))
+		if err != nil {
+			return false, false, err
+		}
+		if q.Kind == "target" || q.Kind == "stop_scope" {
+			var held bool
+			err = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM global_hold)`).Scan(&held)
+			if err != nil {
+				return false, false, err
+			}
+			if held || q.State != "open" {
+				return false, false, nil
+			}
+			e, err := loadEvent(ctx, db, q.TriggerID)
+			if err != nil {
+				return false, false, err
+			}
+			pRev, _, err := currentPolicy(ctx, db)
+			if err != nil {
+				return false, false, err
+			}
+			var gRev int64
+			if err = db.QueryRowContext(ctx, `SELECT coalesce(max(revision),0) FROM control_rules`).Scan(&gRev); err != nil {
+				return false, false, err
+			}
+			c := domain.Control{Source: q.Destination.Source, EventID: e.Key.EventID, Repository: q.Destination.Repository, Thread: q.Destination.Thread, Ticket: q.TicketID,
+				Actor: domain.Principal{ID: e.AuthorID, Kind: e.AuthorKind, Verified: true}, Action: "pause", Visible: true, Explicit: true, PolicyRev: pRev, GrantRev: gRev}
+			if q.Kind == "target" {
+				allowed, e := targetAudience(ctx, db, c)
+				return true, allowed, e
+			}
+			ok, err := questionCurrent(ctx, db, c, q.ID, q.PauseID)
+			if err != nil || !ok {
+				return false, false, err
+			}
+			d, err := evaluateControl(ctx, db, c)
+			return true, d.State == "authorized", err
+		}
+	}
 	var valid bool
 	err := db.QueryRowContext(ctx, `SELECT NOT EXISTS(SELECT 1 FROM global_hold) AND
  EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=? AND m.status='valid' AND t.phase<>'stopped')
