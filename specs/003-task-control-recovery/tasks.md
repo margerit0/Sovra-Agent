@@ -144,7 +144,7 @@ T036、T037、T039 的反例、双端定向及整批回归见 [B02 验证记录]
 - [X] T041 [P] [US4] 在 `internal/runner/review.go` 对照工作区身份、未提交内容、意图和依赖，实际写前再核版本；验：`internal/runner/review_test.go` 保留同文件独立修改和换行，直接冲突、跨文件矛盾、未知及写前再改均不覆盖；受影响证据降为历史。〔US-006；FR-010；SC-007；EX-13；依赖：T040；隔离〕
   - 按 [data-model.md](data-model.md)：`Review.pause_id`、`Review.baseline_ref`、`Review.current_ref`、`Review.intent_ref`、`Review.impact`、`Review.proof_refs`。
 
-- [ ] T042 [US4] 在 `internal/engine/resume.go` 复核本次暂停、操作者、工作区、在途和最新要求；验：`tests/integration/resume_test.go` 三投仅恢复一次，旧暂停、无权、未决写入、永久停止不放行，争议内容先问，不解除全局暂停。〔US-006；FR-003、FR-005、FR-010；SC-007、SC-008；EX-12、EX-13、EX-14；依赖：T035、T041；隔离〕
+- [X] T042 [US4] 在 `internal/engine/resume.go` 复核本次暂停、操作者、工作区、在途和最新要求；验：`tests/integration/resume_test.go` 三投仅恢复一次，旧暂停、无权、未决写入、永久停止不放行，争议内容先问，不解除全局暂停。〔US-006；FR-003、FR-005、FR-010；SC-007、SC-008；EX-12、EX-13、EX-14；依赖：T035、T041；隔离〕
 
 - [ ] T043 [US4] 在 `internal/engine/recover.go` 先复原控制、归属、游标和待发，再废止旧 Assignment，仅为可继续的在办单创建恢复尝试；验：`tests/integration/recovery_test.go` 在送达、进展提交、工具启动、渠道已收四处退出，核原 ID，未知挡冲突，等待/待审查/受阻/失败不因重启唤醒。〔US-006、US-017；FR-005、FR-006、FR-010；SC-004、SC-007；AC-20、EX-03、EX-12；依赖：T042、F01:T026；隔离〕
 

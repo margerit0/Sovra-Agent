@@ -248,3 +248,9 @@ US-006，FR-003、FR-010，SC-007、SC-008，EX-12、EX-14。仓库根执行 `go
 ### T041 人工版本保护
 
 US-006，FR-010，SC-007，EX-13。执行 `go test -race -v -count=1 -timeout=600s -run 'TestReview|TestWorkspace|TestIssueRestart' ./internal/runner ./tests/integration`。仅对照当前文件的错误接入会忽略规则矛盾并沿用旧证明。正式路径保留同文件其他字段与 CRLF。目标字段被改、依赖矛盾、格式未知、意图或目录不符，以及核对后目标或依赖再改时，争议写入为零。版本变化后的旧证据归入历史。两端各 6 项、12 子例通过，见 red41 和 green41。只覆盖已声明的平坦 JSON 目标和依赖，未证明任意源码合并或对抗外部进程在最终核对与替换之间抢写。
+
+### T042 主动恢复
+
+US-006，FR-003、FR-005、FR-010，SC-007、SC-008，EX-12 至 EX-14。执行 `go test -race -v -count=2 -timeout=600s -run 'TestResume|TestPausePaidBarrier|TestStopRace' ./tests/integration`。直接交回旧 Worker 的对照在三投下重复返回执行对象。正式路径只有一个新尝试。旧暂停、他人暂停、撤权、永久停止、错误目录、指令已变和未明写入均不放行，全局暂停保持。已获读取许可后撤销控制权也不能提交。争议只返回一次问题，未向外发送。定向验证沿用原会话，不重开全量。见 red42、green42、risk42，末项各 8 项次、22 子例通过。目标和最新要求由可信入口结构化提供。
+
+补验 TestResumeWaiting 时，等待和排队工单解除暂停后执行代次未增加。隔离导出 T042，在两端复现 waiting 3→3、queued 1→1。修正后分别为 3→4、1→2，均保留原阶段，不自动派工，后续首派正常。见 epochRed、epochFix。

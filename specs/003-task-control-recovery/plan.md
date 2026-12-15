@@ -96,6 +96,8 @@ T040 对应 US4（US-006）。`internal/engine/pause.go` 处理明确请求，`i
 
 T041 在 `internal/runner/review.go` 对照目录和 Git 身份、目标字段与未提交版本。受信项目可在首派前加入一个另获只读许可的规则文件，规则名进入工作区绑定，规则内容进入证据版本。`workspace.go` 在替换前核对文件、字节、权限与依赖。`review_test.go` 和 `workspace_test.go` 使用独立临时仓库验证。
 
+T042 由 `internal/engine/resume.go` 先核读取许可，在写事务外复核工作区。`internal/store/resume.go` 和 `025_review.sql` 关联原暂停、工作版本、目标、追问、证明和新尝试。落账时复核控制许可、授权、全局暂停、最新输入、执行位置、名额及在途事实。`worker.go` 对恢复后的工具按复核版本与指令放行。`tests/integration/resume_test.go` 覆盖并发重投与撤权交错。两次新增迁移分别同步 Engine、Store 和集成测试的逆向夹具。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

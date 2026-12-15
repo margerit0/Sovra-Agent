@@ -85,6 +85,9 @@ func (s *Store) withCall(ctx context.Context, c protocol.Call, fn func(*sql.Tx, 
 				return err
 			}
 		}
+		if err := reviewedOperation(tx, c, false); err != nil {
+			return err
+		}
 		if !c.Allows(c.Operation) {
 			return protocol.ErrDenied
 		}
@@ -125,6 +128,9 @@ func (s *Store) planCall(ctx context.Context, a protocol.Assignment, op protocol
 	fp := c.Fingerprint()
 	err := s.withCall(ctx, c, func(tx *sql.Tx, state string) error {
 		if target != "" {
+			if err := reviewedOperation(tx, c, true); err != nil {
+				return err
+			}
 			var redirected bool
 			if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM redirects r JOIN tool_calls c ON c.call_id=r.replacement_id WHERE c.ticket_id=? AND c.instruction_rev=?)", a.TicketID, a.Instruction).Scan(&redirected); err != nil {
 				return err
