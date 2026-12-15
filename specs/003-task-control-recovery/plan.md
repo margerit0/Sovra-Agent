@@ -122,6 +122,12 @@ T047 对应 US6（US-018、US-005，P0）。`internal/store/reopen.go` 与迁移
 
 合成入口标记混合输入后，按保存的明确语法分别核对停止和新请求。控制账本与接单账本各用一次原事件键，停止决定先提交。拒绝乙不影响甲。通过 `tests/integration/reopen_test.go` 核对接续、拒绝、迟到与实际收件。
 
+### T048 同机命令与控制记录
+
+`cmd/sovra/ctl.go` 仅转交明确命令。`internal/control/cli.go` 先输出请求号，单次调用原双向认证通道。`ticket.go` 核对主体、工单查看权和资料披露权。`internal/store/ticket.go` 在同一读快照取得原决定和现状。直接请求的服务端修订随决定保存，重放只按原主体和用户意图比对，兼容旧指纹。
+
+`internal/store/settings.go` 与迁移 `030_control.sql` 持久化并发修订，复用原 Policy 和许可替换事务。管理操作共用 ctl 请求号，工单号 0 仅用于维护决定。`internal/engine/scheduler.go` 在调度锁内重读最新上限。旧库夹具同步到 030。`tests/integration/ctl_test.go` 用临时认证连接核查提交及重开后的事实。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

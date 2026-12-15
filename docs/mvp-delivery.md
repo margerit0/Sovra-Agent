@@ -22,7 +22,7 @@ T030 于 2026-12-14 完成费用领域与持久化的双端隔离验证：默认
 
 [F03:T031 工单阶段与执行代次](../specs/003-task-control-recovery/quickstart.md#t031-工单阶段与执行代次)沿用 F01:T021 的唯一工作区和派工约束。迁移 018 在原账本保护代次。双端隔离验证覆盖同单竞争、旧尝试迟到和两单同名文件。T032 接续输入与检查点，T033 负责名额调度，完整 AC-18 仍待联验。
 
-[F03:T038 同机管理身份](../specs/003-task-control-recovery/quickstart.md#b03-同机管理身份)在 Windows 管道和 WSL 私有套接字上核对双方证书与人工绑定。工单动作装配归 T048，真实身份联验另行授权。
+[F03:T038 同机管理身份](../specs/003-task-control-recovery/quickstart.md#b03-同机管理身份)在 Windows 管道和 WSL 私有套接字上核对双方证书与人工绑定。[T048 的工单命令和设置](../specs/003-task-control-recovery/quickstart.md#b08-本机控制)已在隔离通道验证。真实身份联验另行授权。
 
 F03:T040–T043 的[单工单暂停与恢复](../specs/003-task-control-recovery/quickstart.md#b04-暂停人工修改与重启)已通过 Windows 和 WSL 隔离验证。受控 JSON 工作区按版本复核，原会话、工具和渠道按原标识对账。F02:T037 可引用 T043 的恢复位置。真实客户端、跨机和渠道仍待授权。
 

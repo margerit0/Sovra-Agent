@@ -16,6 +16,9 @@ import (
 func (s *Store) SetControls(ctx context.Context, by domain.Principal, expected int64, grants []domain.ControlGrant) error {
 	s.sourceGate.Lock()
 	defer s.sourceGate.Unlock()
+	return s.write(ctx, func(tx *sql.Tx) error { return replaceControls(tx, by, expected, grants) })
+}
+func replaceControls(tx *sql.Tx, by domain.Principal, expected int64, grants []domain.ControlGrant) error {
 	if !by.Human() || expected < 0 {
 		return protocol.ErrDenied
 	}
@@ -28,28 +31,27 @@ func (s *Store) SetControls(ctx context.Context, by domain.Principal, expected i
 	if err != nil {
 		return err
 	}
-	return s.write(ctx, func(tx *sql.Tx) error {
-		var owner string
-		var rev int64
-		err := tx.QueryRow("SELECT owner,revision FROM control_rules ORDER BY revision DESC LIMIT 1").Scan(&owner, &rev)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+
+	var owner string
+	var rev int64
+	err = tx.QueryRow("SELECT owner,revision FROM control_rules ORDER BY revision DESC LIMIT 1").Scan(&owner, &rev)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if rev != expected || rev > 0 && owner != by.ID {
+		return protocol.ErrDenied
+	}
+	for _, g := range grants {
+		var active bool
+		if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tickets WHERE id=? AND phase NOT IN ('closed','stopped'))", g.Ticket).Scan(&active); err != nil {
 			return err
 		}
-		if rev != expected || rev > 0 && owner != by.ID {
+		if !active {
 			return protocol.ErrDenied
 		}
-		for _, g := range grants {
-			var active bool
-			if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tickets WHERE id=? AND phase NOT IN ('closed','stopped'))", g.Ticket).Scan(&active); err != nil {
-				return err
-			}
-			if !active {
-				return protocol.ErrDenied
-			}
-		}
-		_, err = tx.Exec("INSERT INTO control_rules(owner,grants) VALUES(?,?)", by.ID, string(raw))
-		return err
-	})
+	}
+	_, err = tx.Exec("INSERT INTO control_rules(owner,grants) VALUES(?,?)", by.ID, string(raw))
+	return err
 }
 
 type ControlDecision struct {
@@ -58,6 +60,15 @@ type ControlDecision struct {
 }
 
 func controlFingerprint(c domain.Control) []byte {
+	// 直接入口由服务端读取当前修订，重查时不把新的修订当作用户改写请求。
+	if c.Direct && c.Source == "ctl" {
+		c.PolicyRev = 0
+		c.GrantRev = 0
+	}
+	return rawControlFingerprint(c)
+}
+
+func rawControlFingerprint(c domain.Control) []byte {
 	data, _ := json.Marshal(c)
 	fp := sha256.Sum256(data)
 	return fp[:]
@@ -69,7 +80,11 @@ func controlReceipt(ctx context.Context, db rowReader, c domain.Control) (Contro
 	var d ControlDecision
 	err := db.QueryRowContext(ctx, `SELECT fingerprint,decision,reason,policy_rev,grant_rev FROM control_events WHERE source=? AND event_id=?`, c.Source, c.EventID).Scan(&fp, &d.State, &d.Reason, &d.PolicyRev, &d.GrantRev)
 	if err == nil && !bytes.Equal(fp, controlFingerprint(c)) {
-		return ControlDecision{}, protocol.ErrConflict
+		// 029 以前的直接请求指纹还包含当时的服务端修订。
+		c.PolicyRev, c.GrantRev = d.PolicyRev, d.GrantRev
+		if !c.Direct || c.Source != "ctl" || !bytes.Equal(fp, rawControlFingerprint(c)) {
+			return ControlDecision{}, protocol.ErrConflict
+		}
 	}
 	return d, err
 }

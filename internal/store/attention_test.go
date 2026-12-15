@@ -9,7 +9,7 @@ import (
 	"sovra/internal/domain"
 )
 
-const dropAttentionSchema = `DROP TABLE reopen_checks; DROP TABLE policy_notices; DROP TABLE stop_candidates; ALTER TABLE policy_versions DROP COLUMN conditions; DROP TABLE intent_links; DROP TABLE attention_blocks; DROP TABLE attention_wakes; DROP TABLE attention_retries;
+const dropAttentionSchema = `DROP TABLE control_limits; DROP TABLE reopen_checks; DROP TABLE policy_notices; DROP TABLE stop_candidates; ALTER TABLE policy_versions DROP COLUMN conditions; DROP TABLE intent_links; DROP TABLE attention_blocks; DROP TABLE attention_wakes; DROP TABLE attention_retries;
 DROP TABLE question_requests; DROP TABLE attention_requests; DROP TABLE attention_content; DROP TRIGGER stop_questions; DROP TABLE questions;`
 
 // 完整还原 025 的回复约束，不以新表的列数冒充旧库迁移。
@@ -91,7 +91,7 @@ func TestAttentionMigration(t *testing.T) {
 				t.Fatal(after, before, err)
 			}
 			var version int
-			if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 29 {
+			if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 30 {
 				t.Fatal(version, err)
 			}
 			state, query, err := s.CheckDelivery(ctx, key, time.UnixMilli(99999))

@@ -170,7 +170,7 @@ T036、T037、T039 的反例、双端定向及整批回归见 [B02 验证记录]
 
 不依赖模型和 Slot 的直接控制是独立门槛，不能用 CLI 回执替代原对话交付。
 
-- [ ] T048 在 `cmd/sovra/ctl.go`、`internal/control/ticket.go` 接入 list/status/cancel/pause/resume/stop/receipt 及并发、Policy、控制许可维护；验：`tests/integration/ctl_test.go` 模型不可用且满载，提交前显示请求号，区分未提交、未确认及已提交，重查历史/现状/终态并核查看权，失败非零退出，不自动重发。〔US-005、US-006、US-007、US-003、US-018；FR-001、FR-002、FR-003、FR-004、FR-008、FR-010；SC-001、SC-002、SC-003、SC-007、SC-008；AC-18、AC-09、AC-21、AC-22、EX-12、EX-14；依赖：T038、T039、T043、T045、T047；隔离〕
+- [X] T048 在 `cmd/sovra/ctl.go`、`internal/control/ticket.go` 接入 list/status/cancel/pause/resume/stop/receipt 及并发、Policy、控制许可维护；验：`tests/integration/ctl_test.go` 模型不可用且满载，提交前显示请求号，区分未提交、未确认及已提交，重查历史/现状/终态并核查看权，失败非零退出，不自动重发。〔US-005、US-006、US-007、US-003、US-018；FR-001、FR-002、FR-003、FR-004、FR-008、FR-010；SC-001、SC-002、SC-003、SC-007、SC-008；AC-18、AC-09、AC-21、AC-22、EX-12、EX-14；依赖：T038、T039、T043、T045、T047；隔离〕
 
 - [ ] T049 在 `internal/engine/control_dispatch.go` 汇合已核权 CLI 与原对话 Gate/Eval，复核动作并连接工作区、模型、渠道三个最终出口；验：`tests/integration/control_race_test.go` 枚举重复请求/启动/停止 24 序和核权前后屏障，核独立接收数，撤权先到零启动，未知只核对；不能证明顺序的路径禁用。〔US-005、US-006、US-017；FR-003、FR-004、FR-005、FR-007、FR-010；SC-003、SC-004、SC-007、SC-008、SC-009；AC-21、EX-03、EX-11、EX-12、EX-14、EX-15；依赖：T048、F02:T039；隔离〕
 

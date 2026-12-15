@@ -39,31 +39,39 @@ func (s *Store) SetPolicy(ctx context.Context, expected int64, p domain.Policy) 
 	}
 	var rev int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		current, old, err := currentPolicy(ctx, tx)
-		if err != nil && !errors.Is(err, ErrNoPolicy) {
-			return err
-		}
-		if current != expected {
-			return ErrStale
-		}
-		data, err := json.Marshal(p.Conditions)
-		if err != nil {
-			return err
-		}
-		err = tx.QueryRowContext(ctx, `INSERT INTO policy_versions(rule_id,enabled,source,agent_id,requester,repository,scope,max_strength,conditions)
- VALUES(?,?,?,?,?,?,?,?,?) RETURNING revision`, p.RuleID, p.Enabled, p.Source, p.AgentID, p.Requester, p.Repository, p.Scope, p.MaxStrength, string(data)).Scan(&rev)
-		if err != nil {
-			return err
-		}
-		if err = invalidateRunning(tx, "policy_changed"); err != nil {
-			return err
-		}
-		return policyChanges(tx, rev, old, p)
+		return replacePolicy(ctx, tx, expected, p, &rev)
+
 	})
 	if err != nil {
 		return 0, err
 	}
 	return rev, nil
+}
+
+func replacePolicy(ctx context.Context, tx *sql.Tx, expected int64, p domain.Policy, rev *int64) error {
+	if !p.Valid() {
+		return ErrStale
+	}
+	current, old, err := currentPolicy(ctx, tx)
+	if err != nil && !errors.Is(err, ErrNoPolicy) {
+		return err
+	}
+	if current != expected {
+		return ErrStale
+	}
+	data, err := json.Marshal(p.Conditions)
+	if err != nil {
+		return err
+	}
+	err = tx.QueryRowContext(ctx, `INSERT INTO policy_versions(rule_id,enabled,source,agent_id,requester,repository,scope,max_strength,conditions)
+ VALUES(?,?,?,?,?,?,?,?,?) RETURNING revision`, p.RuleID, p.Enabled, p.Source, p.AgentID, p.Requester, p.Repository, p.Scope, p.MaxStrength, string(data)).Scan(rev)
+	if err != nil {
+		return err
+	}
+	if err = invalidateRunning(tx, "policy_changed"); err != nil {
+		return err
+	}
+	return policyChanges(tx, *rev, old, p)
 }
 
 // 每个原事件只有一个待办位置；不复制 Trigger，不触碰已提交的决定和 Mandate。

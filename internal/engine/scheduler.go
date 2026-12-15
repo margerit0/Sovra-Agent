@@ -49,6 +49,11 @@ func NewScheduler(s *store.Store, n int) (*Scheduler, error) {
 	if n < 1 || s == nil {
 		return nil, protocol.ErrDenied
 	}
+	limit, err := s.ControlLimit(context.Background(), n)
+	if err != nil {
+		return nil, err
+	}
+	n = limit
 	return &Scheduler{ledger: s, limit: n, jobs: make(map[int64]*job)}, nil
 }
 
@@ -204,3 +209,18 @@ func (s *Scheduler) Activity(ctx context.Context, w *Worker, state Activity) err
 	}
 	return protocol.ErrDenied
 }
+
+// Configure 与领取名额共用调度锁。旧操作重放后只加载最新并发值。
+func (s *Scheduler) Configure(ctx context.Context, by domain.Principal, id, action string, fp [32]byte, expected int64, in store.Settings) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.ledger.Configure(ctx, by, id, action, fp, expected, in); err != nil {
+		return err
+	}
+	n, err := s.ledger.ControlLimit(context.WithoutCancel(ctx), s.limit)
+	if err == nil {
+		s.limit = n
+	}
+	return err
+}
+func (s *Scheduler) Ledger() *store.Store { return s.ledger }

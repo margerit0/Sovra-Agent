@@ -389,3 +389,15 @@ git diff --cached --check
 再将上述 unittest 的 `tools` 分别替换为 `spikes/issue_to_result`、`spikes/provider_subscription`、`spikes/task_control_recovery`、`spikes/client_protocol` 和 `spikes/sqlite_stop`。两端各 8 项仓库工具和 116 项实验通过。两端旅程各 31 项、48 子例，普通和 race 全量各 457 项、706 子例，顶层名称一致。Windows 两轮仅 TestObserveFileGuards/symlink 因符号链接权限跳过，WSL 两轮通过该子例。模块、vet、格式、SDD 和 Git 差异检查通过。200 份文件摘要一致，汇总 SHA-256 为 20feced383a764a46ab9f239c346253d6e1bed66bbe16d24034c4845ccc6d0cc。证据在本机 `.sovra/b06/` 的 audit.json、两端 fullFinal 系列日志与 first-error.md。
 
 本批只验证单机隔离账本、合成身份、规定语法、无账号进程和受控接收端。未接入真实监听、客户端、模型、费用或外部渠道。完整 PR 生命周期、CLI、跨机、断电、真实门槛及 MVP 不在本次结论内。
+
+## B08 本机控制
+
+在仓库根目录用离线 Go 1.27.5、独立临时目录、隔离 Git 环境、`GOMAXPROCS=2` 和 `GOMEMLIMIT=512MiB`。
+
+```sh
+go test -p 1 -race -v -timeout=600s -count=1 -run '^TestB08Ctl|^Test.*Migration|^TestIdentity|^TestControl|^TestStop|^TestResumeInterleaving|^TestB06PolicyContinuous|^TestRestoreOlder|^TestScheduler' ./...
+```
+
+两端原入口均在 1 个普通名额满载、无模型时拒绝已登记维护者的 status、pause、stop。接线后 Windows 与 WSL 各通过 41 项和 25 个子例。请求号输出先于唯一发送，发送后丢回执只按原号核对。历史恢复与新暂停分开，停止后原调用从待核对变为已终止。同号改义冲突，查看权撤销后不可查，工单查看不披露正文和工作区。独立导出本项源码后，两端以同一命令将选择器缩为 `^TestB08Ctl|^Test.*Migration|^TestControl|^TestScheduler`，各通过 26 项和 23 个子例。专项日志在本机 `.sovra/b08/` 的两端 red48、green48、cases48、risk48 和 stage48。
+
+受信宿主装配 Client、Tickets、人工绑定和查看权后，`sovra ctl` 支持 `list`、`status 1`、`cancel 1 --call c12`、`pause 1`、`resume 1 --pause p1`、`stop 1` 和 `receipt r1`。示例标识须替换为原始完整值。维护者可用 `limit preset --revision 0`、`policy rule --revision 1`、`controls grants --revision 1` 引用宿主登记的非敏感设置。暂停基线和恢复计划由受信宿主提供。独立程序没有凭据或默认连接，直接执行返回非零。实际宿主联装和真实身份仍待验证。

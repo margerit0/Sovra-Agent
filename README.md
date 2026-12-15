@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：F01:T016–T028 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护和 GitHub 本机假服务收发。真实验收尚未开始。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。两者尚未实现。
+**当前进度：F01:T016–T028 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护和 GitHub 本机假服务收发。真实验收尚未开始。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。CLI 已接入隔离管理通道，独立启动时保持关闭。面板尚未实现。
 
 F02:T023–T026 已通过两端[只读配置检查](specs/002-provider-subscription/quickstart.md#go-只读配置检查)、[初始绑定](specs/002-provider-subscription/quickstart.md#go-初始配置绑定)、[获准设备观测](specs/002-provider-subscription/quickstart.md#go-获准设备配置观测)和[原请求用量核对](specs/002-provider-subscription/quickstart.md#go-原请求用量核对)的隔离验证。Runner 只读取显式登记的脱敏元数据文件，按原配置 ID、修订和设备核对；读取失败不降低选择层，未知不由预期补齐。两设备、四种客户端搭配及外部 A/角色 B/任务 C 并行不串用，事件转工单、重投和重启保留原账本绑定。用量按原工作、角色、业务操作及当时绑定追加，分别核对发送事实、业务结果、来源和结算；重复持久去重，矛盾保留历史并冻结原角色路径，池级证据不猜账户或单请求金额。`go test -count=1 -v -run 'TestReconcile|TestUsage|TestManaged|TestObserve|TestSelection|TestBinding' ./internal/provider ./internal/runner ./internal/store ./tests/integration` 可复现。核对不产生发送许可；真实身份、管理工具隔离、真实用量和模型会话仍待分别验证。
 
@@ -50,6 +50,8 @@ F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/
 
 以下是独立的 Python 演练：F01 通过固定 Issue 和模拟收件箱演示真实 Git 补丁的验证与取回。F02 用合成配置演示任务切换、费用许可、预算竞争和断线恢复。F03 用两张工单演示改令、暂停、人工修改、重启恢复与永久撤权。已检查本机两款客户端的接口声明，尚未接入真实模型会话、GitHub、CC Switch 或 Magpie，不是可部署的 Agent。
 
+F03:T048 已验证[满载时的本机控制和回执](specs/003-task-control-recovery/quickstart.md#b08-本机控制)。命令行不接受自报身份或凭据。
+
 ## 从哪里开始
 
 | 你想了解什么 | 入口 |
@@ -76,8 +78,9 @@ F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/
 ├── AGENTS.md                           # Agent 开发约定与文件归属
 ├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
 ├── go.mod、go.sum                      # 单模块 sovra，Go 1.27.5 与依赖校验
+├── cmd/sovra/                          # ctl 命令入口，等待受信宿主装配身份
 ├── internal/
-│   ├── control/                        # 本机管理身份、请求分发与供应商维护
+│   ├── control/                        # 本机身份、工单控制与供应商维护
 │   ├── domain/                         # 来源事件、业务键与确定性准入
 │   ├── engine/                         # 评估、派工、模型准备/出口、角色改选、逐次核权交接与回复编排
 │   ├── protocol/                       # 全本地操作、执行尝试和登记回执
