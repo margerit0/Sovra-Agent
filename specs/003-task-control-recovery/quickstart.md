@@ -401,3 +401,39 @@ go test -p 1 -race -v -timeout=600s -count=1 -run '^TestB08Ctl|^Test.*Migration|
 两端原入口均在 1 个普通名额满载、无模型时拒绝已登记维护者的 status、pause、stop。接线后 Windows 与 WSL 各通过 41 项和 25 个子例。请求号输出先于唯一发送，发送后丢回执只按原号核对。历史恢复与新暂停分开，停止后原调用从待核对变为已终止。同号改义冲突，查看权撤销后不可查，工单查看不披露正文和工作区。独立导出本项源码后，两端以同一命令将选择器缩为 `^TestB08Ctl|^Test.*Migration|^TestControl|^TestScheduler`，各通过 26 项和 23 个子例。专项日志在本机 `.sovra/b08/` 的两端 red48、green48、cases48、risk48 和 stage48。
 
 受信宿主装配 Client、Tickets、人工绑定和查看权后，`sovra ctl` 支持 `list`、`status 1`、`cancel 1 --call c12`、`pause 1`、`resume 1 --pause p1`、`stop 1` 和 `receipt r1`。示例标识须替换为原始完整值。维护者可用 `limit preset --revision 0`、`policy rule --revision 1`、`controls grants --revision 1` 引用宿主登记的非敏感设置。暂停基线和恢复计划由受信宿主提供。独立程序没有凭据或默认连接，直接执行返回非零。实际宿主联装和真实身份仍待验证。
+
+## B08 撤权与三个出口
+
+2026-12-15，Windows 和 WSL 使用上一节的隔离配置。原对话只处理已保存且身份核实的固定指令。模型接收指进程内固定接收方收到匹配的合成输入。无账号进程的协议回显和用量由 B07 旅程另验。
+
+```sh
+go test -p 1 -race -v -timeout=600s -count=1 -run '^TestB08|^TestB06Policy|^TestDelivery|^TestStopLateReceipt|^TestIntentOrder|^TestIntentRevocation|^TestModelExitLostReceipt|^TestRecoveryChannel' ./tests/integration ./internal/engine ./tests/contract
+```
+
+两端原实现均出现范围不符的事件叫停、传输返回后撤权仍收件一次、丢回执后重开未核对原收件三种错误。首次反例编译有未使用导入，未计入。修正夹具后两端均复现。最终风险专项各通过 26 项、63 个子例，无跳过。
+
+- `TestB08Order` 将同一条“停一下”的两次投递 A、B，三个旧请求的启动 X 和本机永久停止 S 排成 24 序。每端 24 序均停止，16 序先暂停。仅 X 首位的 6 序改写登录字段、交接模型并送达渠道各一次，其余 18 序三个出口均为零。重放后计数不变。
+- `TestB08BeforeFinalCheck` 同时挂起已登记的写入、已提交发送意图的模型请求和查询原键的渠道。原对话明确叫停两投只提交一次。放行后临时文件保持原值，两个接收方均为零。
+- `TestB08AfterFinalCheck` 在三个出口各自实收后使账本回执提交失败。撤权并重开，写入仍待核对，原模型和渠道回执可以补记，实收没有增加。`TestB08LateChannel` 另核查询不可见时仍保留未知。`TestB08Unordered` 拒绝只能延迟提交的传输。
+- 本机证据在 `.sovra/b08/` 的两端 red49、redFix49、redLate49、green49、matrix49、barrier49 和 risk49。独立源码增量为 48.patch、49.patch。
+
+### B08 共同回归
+
+两个任务叠加后的 213 份源码、测试、迁移和模块文件在两端逐文件一致。按路径排序的 SHA-256 清单汇总为 `261a5de6d33951dee224381a4e04b04f1f970b249153b51086aa1207a6928eb4`。每包单独运行，两端竞态全量错峰。Windows 普通构建和临时编译使用独立的 C 盘目录，WSL 测试数据在 ext4，内存盘只作编译缓存。
+
+```sh
+go mod verify
+go test -p 1 -race -count=1 -v -timeout=600s -run '^TestB08|^TestB07Role|^TestRecoveryJourney|^TestModelExitLostReceipt|^TestStopLateReceipt|^TestIntentOrder|^TestControlContractReplay' ./...
+go test -p 1 -count=1 -v -timeout=900s ./...
+go test -p 1 -race -count=1 -v -timeout=900s ./...
+go vet -p 1 ./...
+gofmt -l cmd internal tests
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+两端旅程各 22 项、83 个子例。普通和竞态全量各 478 项、751 个子例，顶层名称一致。Windows 两轮仅符号链接权限子例 `TestObserveFileGuards/symlink` 跳过，WSL 通过该子例。模块、vet、格式、SDD、Git 和仓库工具检查通过。各端另用 `python -B -m unittest discover -s spikes/目录名 -v` 依次运行 issue_to_result、provider_subscription、task_control_recovery、client_protocol 和 sqlite_stop。仓库工具 8 项，五套实验合计 116 项。详见本机 fullB08 日志、资源采样和 audit.json。
+
+仅验证隔离单机。未验真实管理身份、原版客户端、真实模型与订阅、费用、外部写入或跨机顺序。未装配 F01:T029，真实验收 T025–T028 仍需逐项授权。

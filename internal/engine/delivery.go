@@ -32,7 +32,12 @@ type Observation struct {
 
 type Channel interface {
 	Lookup(context.Context, Address) (Observation, error)
-	Send(context.Context, Message) (Observation, error)
+}
+
+// 只有经验证、在调用栈内完成接收的受信实现才提供此能力。
+// 普通网络适配器即使支持 Send 也只能查询。返回后不得排队、重试或另行提交。
+type inlineReceiver interface {
+	ReceiveInline(context.Context, Message) (Observation, error)
 }
 
 type Delivery struct {
@@ -119,6 +124,10 @@ func (d Delivery) Deliver(ctx context.Context, key string, now time.Time) (store
 	}
 	var send func() store.Resolution
 	if result.State == "sending" && !prior.ReconcileOnly {
+		receiver, ok := d.Channel.(inlineReceiver)
+		if !ok {
+			return prior, protocol.ErrDenied
+		}
 		m, err := d.Router.Original(ctx, a)
 		if err != nil {
 			return prior, err
@@ -126,7 +135,7 @@ func (d Delivery) Deliver(ctx context.Context, key string, now time.Time) (store
 		send = func() store.Resolution {
 			permit := &submission{ledger: s, address: a}
 			defer permit.used.Store(true)
-			ack, err := d.Channel.Send(context.WithValue(ctx, submissionKey{}, permit), m)
+			ack, err := receiver.ReceiveInline(context.WithValue(ctx, submissionKey{}, permit), m)
 			return resolve(a, ack, err, false)
 		}
 	}

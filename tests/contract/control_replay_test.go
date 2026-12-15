@@ -42,7 +42,7 @@ func (c *controlReceiver) Lookup(_ context.Context, a engine.Address) (engine.Ob
 	}
 	return engine.Observation{Address: a, Status: "absent", Allowed: true}, nil
 }
-func (c *controlReceiver) Send(ctx context.Context, m engine.Message) (engine.Observation, error) {
+func (c *controlReceiver) ReceiveInline(ctx context.Context, m engine.Message) (engine.Observation, error) {
 	if !engine.TakeSubmission(ctx, c.ledger, m.Address) {
 		return engine.Observation{}, protocol.ErrDenied
 	}

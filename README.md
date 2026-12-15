@@ -52,6 +52,8 @@ F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/
 
 F03:T048 已验证[满载时的本机控制和回执](specs/003-task-control-recovery/quickstart.md#b08-本机控制)。命令行不接受自报身份或凭据。
 
+F03:T049 已用[两种入口和三个接收端](specs/003-task-control-recovery/quickstart.md#b08-撤权与三个出口)核对撤权顺序。普通网络渠道没有同步收件能力，不能通过交付入口发送。真实写入、模型和渠道仍待授权验证。
+
 ## 从哪里开始
 
 | 你想了解什么 | 入口 |

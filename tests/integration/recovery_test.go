@@ -178,7 +178,7 @@ type inbox struct {
 func (b *inbox) Lookup(_ context.Context, a engine.Address) (engine.Observation, error) {
 	return b.box.answer(b.t, exchange{Action: "lookup", Address: a}, b.offline), nil
 }
-func (b *inbox) Send(_ context.Context, m engine.Message) (engine.Observation, error) {
+func (b *inbox) ReceiveInline(_ context.Context, m engine.Message) (engine.Observation, error) {
 	return b.box.answer(b.t, exchange{Action: "send", Message: m}, false), nil
 }
 func TestRecoveryChannel(t *testing.T) {

@@ -53,6 +53,16 @@ type Admission struct {
 
 // Gate 不发放授权。只有 Assess 可进入新工作评估；追问不能启动第二份工作。
 func Gate(p Policy, e Event, h History) Admission {
+	return gate(p, e, h, false)
+}
+
+// ControlGate 只核对原对话输入。维护者和单项受托人可以不在接单名单内，
+// 动作与人员仍须在提交时交给 EvaluateControl 逐项核实。
+func ControlGate(p Policy, e Event) bool {
+	return e.Kind == Comment && gate(p, e, History{Owned: true}, true).Route == FollowUp
+}
+
+func gate(p Policy, e Event, h History, control bool) Admission {
 	switch {
 	case e.Validate() != nil:
 		return Admission{Deny, "invalid_event"}
@@ -70,7 +80,7 @@ func Gate(p Policy, e Event, h History) Admission {
 		return Admission{Deny, "not_human"}
 	case e.Kind == ReviewReopened:
 		return Admission{Deny, "tracking_only"}
-	case e.AuthorID != p.Requester && !(h.Owned && e.Kind == Comment && e.AuthorID == p.Reviewer) || p.Disqualified || p.Delisted:
+	case !control && (e.AuthorID != p.Requester && !(h.Owned && e.Kind == Comment && e.AuthorID == p.Reviewer) || p.Disqualified || p.Delisted):
 		return Admission{Deny, "actor_denied"}
 	case e.Key.Repository != p.Repository:
 		return Admission{Deny, "repository_denied"}

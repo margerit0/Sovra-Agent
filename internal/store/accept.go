@@ -7,6 +7,7 @@ import (
 	"errors"
 
 	"sovra/internal/domain"
+	"sovra/internal/protocol"
 )
 
 var ErrThreadBusy = errors.New("同一对话有更早的输入待处理")
@@ -107,9 +108,10 @@ func (s *Store) beginEval(ctx context.Context, id int64, stop *domain.Control) (
 		if err != nil {
 			return err
 		}
+		// 明确叫停可以越过普通待评估输入。任何入口都不能占用已有评估的对话。
 		var earlier bool
 		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM triggers WHERE source=? AND repository=? AND thread=?
- AND id<? AND state IN ('pending','evaluating'))`, e.Key.Source, e.Key.Repository, e.Thread, id).Scan(&earlier)
+ AND (state='evaluating' OR (? AND id<? AND state='pending')))`, e.Key.Source, e.Key.Repository, e.Thread, stop == nil, id).Scan(&earlier)
 		if err != nil {
 			return err
 		}
@@ -121,6 +123,9 @@ func (s *Store) beginEval(ctx context.Context, id int64, stop *domain.Control) (
 			return err
 		}
 		g := domain.Admission{Route: domain.Assess, Reason: "stop"}
+		if stop != nil && p.Watches(e.Thread) && !domain.ControlGate(p, e) {
+			return protocol.ErrDenied
+		}
 		if stop == nil {
 			checked, done, checkErr := reopen(ctx, tx, id, rev, p, e)
 			if checkErr != nil || done {

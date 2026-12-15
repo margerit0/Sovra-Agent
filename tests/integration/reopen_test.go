@@ -181,7 +181,7 @@ func (c *b06Sink) Lookup(_ context.Context, a engine.Address) (engine.Observatio
 	}
 	return obs, nil
 }
-func (c *b06Sink) Send(_ context.Context, m engine.Message) (engine.Observation, error) {
+func (c *b06Sink) ReceiveInline(_ context.Context, m engine.Message) (engine.Observation, error) {
 	c.seen = append(c.seen, m)
 	if m.Kind == "delivery" {
 		return engine.Observation{}, errors.New("lost")

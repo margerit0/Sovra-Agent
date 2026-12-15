@@ -47,7 +47,7 @@ func (p *pipeChannel) roundtrip(x exchange) (engine.Observation, error) {
 func (p *pipeChannel) Lookup(_ context.Context, a engine.Address) (engine.Observation, error) {
 	return p.roundtrip(exchange{Action: "lookup", Address: a})
 }
-func (p *pipeChannel) Send(_ context.Context, m engine.Message) (engine.Observation, error) {
+func (p *pipeChannel) ReceiveInline(_ context.Context, m engine.Message) (engine.Observation, error) {
 	o, err := p.roundtrip(exchange{Action: "send", Message: m})
 	if p.crash && m.Kind == "delivery" && err == nil && o.Status == "received" {
 		os.Exit(72)

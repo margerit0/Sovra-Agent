@@ -113,6 +113,9 @@ func (s *Store) stopQuestion(ctx context.Context, c domain.Control, question, pa
 		if err != nil {
 			return ControlDecision{}, err
 		}
+		if intent != nil && intent.TriggerID != trigger {
+			return ControlDecision{}, protocol.ErrDenied
+		}
 	}
 	prior, err := controlReceipt(ctx, s.reader, c)
 	if err == nil && ref == nil {

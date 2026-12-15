@@ -140,9 +140,9 @@ type b06Channel struct {
 	received []engine.Message
 }
 
-func (c *b06Channel) Send(ctx context.Context, m engine.Message) (engine.Observation, error) {
+func (c *b06Channel) ReceiveInline(ctx context.Context, m engine.Message) (engine.Observation, error) {
 	c.received = append(c.received, m)
-	return c.channel.Send(ctx, m)
+	return c.channel.ReceiveInline(ctx, m)
 }
 func TestB06PolicyNotice(t *testing.T) {
 	loc, s, o := accepted(t)

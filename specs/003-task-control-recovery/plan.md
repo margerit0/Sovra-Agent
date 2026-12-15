@@ -128,6 +128,12 @@ T047 对应 US6（US-018、US-005，P0）。`internal/store/reopen.go` 与迁移
 
 `internal/store/settings.go` 与迁移 `030_control.sql` 持久化并发修订，复用原 Policy 和许可替换事务。管理操作共用 ctl 请求号，工单号 0 仅用于维护决定。`internal/engine/scheduler.go` 在调度锁内重读最新上限。旧库夹具同步到 030。`tests/integration/ctl_test.go` 用临时认证连接核查提交及重开后的事实。
 
+### T049 撤权和接收顺序
+
+`internal/engine/control_dispatch.go` 接收 `internal/control/ticket.go` 交来的已认证操作。原对话经 `internal/domain/gate.go`、`internal/store/intent.go` 和 `internal/engine/intent.go` 核对原输入与明确意图。工单维护者和单项受托人可以不在接单名单中，提交仍须逐项核权。`internal/store/accept.go` 允许明确停止越过待评估的普通输入，保留同一对话只运行一次评估的约束。`policy_stop.go` 与 `stop.go` 在撤权事务中关联评估、原请求和问题。
+
+工作区沿用 `DispatchLocal` 的同单锁和受控文件写入，模型沿用 `SendModel` 的单写连接与固定合成接收方。`internal/engine/delivery.go` 仅允许在调用内完成收件的受信实现通过 `ReceiveInline` 发送。普通 GitHub 适配器只能查询，假服务的包装仅在测试中存在。`internal/store/delivery.go` 在暂停和撤权后允许对账原发送窗口，仍检查来源和受众。`tests/integration/control_race_test.go` 从临时文件、固定接收方和不去重的渠道取证。原渠道、恢复、策略与契约测试显式标明同步接收边界。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

@@ -98,27 +98,14 @@ func (t Tickets) handle(ctx context.Context, c Call) (json.RawMessage, error) {
 	if err := s.ControlVersions(ctx, &req); err != nil {
 		return nil, ErrDenied
 	}
-	var err error
-	switch c.Action {
-	case "stop":
-		_, err = engine.Stop(ctx, s, req)
-	case "pause":
-		var base string
-		if t.Baseline != nil {
-			base = t.Baseline(a.Ticket)
-		}
-		_, err = engine.Pause(ctx, s, req, base, t.Signal)
-	case "resume":
-		var plan engine.ResumePlan
-		if t.Review != nil {
-			plan = t.Review(a.Ticket)
-		}
-		_, err = t.Scheduler.Resume(ctx, req, plan)
-	case "cancel":
-		err = s.CancelControl(ctx, req, t.Signal)
-	default:
-		return nil, ErrDenied
+	r := engine.Intervention{Control: req}
+	if req.Action == "pause" && t.Baseline != nil {
+		r.Baseline = t.Baseline(req.Ticket)
 	}
+	if req.Action == "resume" && t.Review != nil {
+		r.Plan = t.Review(req.Ticket)
+	}
+	err := (engine.Intent{Ledger: s, Scheduler: t.Scheduler, Signal: t.Signal}).Direct(ctx, r)
 	if errors.Is(err, protocol.ErrDenied) {
 		if _, e := s.ControlReceipt(ctx, req); e == nil {
 			err = nil

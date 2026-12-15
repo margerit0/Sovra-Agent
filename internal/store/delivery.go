@@ -68,6 +68,15 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 		}
 		valid = d.ReconcileOnly
 	}
+	// 撤权或暂停后只核对原发送窗口。沿用下方来源与受众检查，不恢复发送资格。
+	if !valid && d.Attempted && (r.State == "unknown" || r.State == "sending") {
+		err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id
+ WHERE t.id=? AND (t.phase='stopped' AND m.status='withdrawn' OR t.pause_id<>''))`, r.TicketID).Scan(&d.ReconcileOnly)
+		if err != nil {
+			return d, false, err
+		}
+		valid = d.ReconcileOnly
+	}
 	if !valid {
 		return d, false, protocol.ErrDenied
 	}

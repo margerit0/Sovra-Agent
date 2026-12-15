@@ -44,7 +44,7 @@ func (c *channel) Lookup(_ context.Context, a engine.Address) (engine.Observatio
 	}
 	return obs, nil
 }
-func (c *channel) Send(_ context.Context, m engine.Message) (engine.Observation, error) {
+func (c *channel) ReceiveInline(_ context.Context, m engine.Message) (engine.Observation, error) {
 	c.count.Add(1)
 	if c.lose {
 		return engine.Observation{}, errors.New("lost")

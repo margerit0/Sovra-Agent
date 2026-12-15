@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"sovra/internal/domain"
@@ -174,17 +173,10 @@ func (i Intent) Apply(ctx context.Context, r Intervention) (IntentResult, error)
 		return IntentResult{Decision: out.Decision, Question: out.Question}, e
 	}
 	if kind == "stop" {
-		var d store.ControlDecision
-		d, err = i.Ledger.StopIntent(ctx, request)
-		if errors.Is(err, protocol.ErrDenied) {
-			err = nil
-		}
+		d, err := i.conversationStop(ctx, request)
 		if err == nil && d.State == "stale" {
 			out, e := i.Ledger.Intervene(ctx, request, r.Baseline, nil)
 			return IntentResult{Decision: out.Decision}, e
-		}
-		if err == nil {
-			err = i.Ledger.LinkIntent(context.WithoutCancel(ctx), request)
 		}
 		return IntentResult{Decision: d}, err
 	}

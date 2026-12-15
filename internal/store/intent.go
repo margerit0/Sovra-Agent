@@ -55,7 +55,7 @@ func (s *Store) ControlInput(ctx context.Context, trigger int64, c domain.Contro
 	if err != nil {
 		return e, err
 	}
-	if !p.Watches(e.Thread) || p.Source != e.Key.Source || p.Repository != e.Key.Repository {
+	if !p.Watches(e.Thread) || p.Source != e.Key.Source || p.Repository != e.Key.Repository || e.AuthorKind == domain.Human && !domain.ControlGate(p, e) {
 		return domain.Event{}, protocol.ErrDenied
 	}
 	return e, nil

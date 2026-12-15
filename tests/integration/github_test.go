@@ -170,13 +170,20 @@ func ghConfig(h *ghService) github.Config {
 	p.AgentID = "user:99"
 	return github.Config{API: h.server.URL, Policy: p, Strength: domain.Patch, RepositoryID: 7, Number: 42, IssueID: 101, Publish: true}
 }
-func ghClient(t *testing.T, h *ghService, s *store.Store) *github.Client {
+
+// 仅测试服务在处理请求时同步记下收件。普通 GitHub 适配器不开放此出口。
+type ghFixture struct{ *github.Client }
+
+func (g *ghFixture) ReceiveInline(ctx context.Context, m engine.Message) (engine.Observation, error) {
+	return g.Client.Send(ctx, m)
+}
+func ghClient(t *testing.T, h *ghService, s *store.Store) *ghFixture {
 	t.Helper()
 	c, err := github.New(ghConfig(h), h.server.Client(), s)
 	must(t, err)
-	return c
+	return &ghFixture{c}
 }
-func ghSetup(t *testing.T) (store.Location, *store.Store, *ghService, *github.Client) {
+func ghSetup(t *testing.T) (store.Location, *store.Store, *ghService, *ghFixture) {
 	t.Helper()
 	loc, s := setup(t)
 	h := fakeGitHub(t)
@@ -327,7 +334,7 @@ func TestGitHubPermissionAndTargetChange(t *testing.T) {
 				cfg := ghConfig(h)
 				cfg.Publish = false
 				var err error
-				c, err = github.New(cfg, h.server.Client(), s)
+				c.Client, err = github.New(cfg, h.server.Client(), s)
 				must(t, err)
 			}
 			h.change(func() {

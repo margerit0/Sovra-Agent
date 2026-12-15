@@ -65,3 +65,11 @@ func stopReference(ctx context.Context, db rowReader, ref EvalRef, c domain.Cont
 func (s *Store) FinishStopEval(ctx context.Context, ref EvalRef, c domain.Control) (ControlDecision, error) {
 	return s.stopQuestion(ctx, c, "", "", nil, &ref)
 }
+
+// 同一提交记录 Eval、原请求、问题和撤权，不留重放两次动作的间隙。
+func (s *Store) FinishStopIntent(ctx context.Context, ref EvalRef, r IntentRequest) (ControlDecision, error) {
+	if r.Kind != "stop" || r.Control.Direct {
+		return ControlDecision{}, protocol.ErrDenied
+	}
+	return s.stopQuestion(ctx, r.Control, r.QuestionID, r.PauseID, &r, &ref)
+}
