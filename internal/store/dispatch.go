@@ -29,8 +29,21 @@ type Preparation struct {
 
 func (*Preparation) UnmarshalJSON([]byte) error { return ErrUsageDenied }
 
+// InputPosition 只保存原账本位置，不复制追问正文。记录已收和未明，
+// 即使指令版本没有变化，消费或送达变化也必须重新核对。
+type InputPosition struct {
+	Cursor, Last, Delivered, Unknown int64
+}
+
+func (d *Dispatch) inputPosition(tx *sql.Tx) error {
+	return tx.QueryRow(`SELECT count(consumed_by),coalesce(max(pos),0),
+ count(*) FILTER(WHERE delivery='delivered'),count(*) FILTER(WHERE delivery='unknown')
+ FROM worker_inputs WHERE ticket_id=?`, d.TicketID).Scan(&d.Inputs.Cursor, &d.Inputs.Last, &d.Inputs.Delivered, &d.Inputs.Unknown)
+}
+
 // Dispatch 是当时的核对结论，没有发送权。Reserved 仅表示本次新增预留。
 type Dispatch struct {
+	Inputs        InputPosition
 	PreparationID string
 	provider.BudgetDecision
 	Target                              provider.UsageTarget
@@ -84,7 +97,8 @@ func (s *Store) PrepareDispatch(ctx context.Context, in Preparation, fingerprint
 			return nil
 		}
 		var purpose string
-		err = tx.QueryRowContext(ctx, "SELECT purpose FROM provider_dispatches WHERE request_id=?", r.Target.RequestID).Scan(&purpose)
+		var record string
+		err = tx.QueryRowContext(ctx, "SELECT purpose,record FROM provider_dispatches WHERE request_id=?", r.Target.RequestID).Scan(&purpose, &record)
 		if err == nil && purpose != d.Purpose {
 			return ErrUsageConflict
 		}
@@ -92,6 +106,16 @@ func (s *Store) PrepareDispatch(ctx context.Context, in Preparation, fingerprint
 			return err
 		}
 
+		if err == nil {
+			var old Dispatch
+			if json.Unmarshal([]byte(record), &old) != nil || old.Target != d.Target {
+				return ErrUsageConflict
+			}
+			if old.Inputs.Cursor != d.Inputs.Cursor || old.Inputs.Last != d.Inputs.Last || old.Instruction != d.Instruction || old.PolicyRevision != d.PolicyRevision {
+				d.pause("input_changed", "原操作对应的输入或规则已变化，请按最新位置核对工作。")
+				return nil
+			}
+		}
 		at := time.Now().UTC()
 		if err = s.checkDispatch(ctx, tx, in, r, &d, at, ""); err != nil {
 			return err
@@ -164,6 +188,9 @@ func (d *Dispatch) authorize(ctx context.Context, tx *sql.Tx, w Work, in Prepara
 		return err
 	}
 	d.TicketID = w.TicketID
+	if err = d.inputPosition(tx); err != nil {
+		return err
+	}
 	if d.Target.Role == "router" {
 		if in.Assignment != (protocol.Assignment{}) {
 			return ErrStale
@@ -267,6 +294,10 @@ func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r
 	}
 	if prior || !canDispatch(u, sending) {
 		d.pause("outcome_unknown", "核对原请求、会话输入和用量记录，不重复交付。")
+		return nil
+	}
+	if d.Target.Role == "worker" && d.Inputs.Unknown != 0 {
+		d.pause("input_unknown", "先向原会话核对未明输入，不重放。")
 		return nil
 	}
 	if err = d.checkRoutes(b, in); err != nil || d.Decision == "paused" {

@@ -134,5 +134,5 @@ func (s *Store) AssignProfile(ctx context.Context, id string, ref WorkRef, runne
 	if id == "" {
 		return provider.Selection{}, provider.ErrManagementDenied
 	}
-	return s.bind(ctx, ref, provider.SelectionInput{RunnerID: runner, Role: role, Client: p.Client, Task: &p}, o, id)
+	return s.bind(ctx, ref, provider.SelectionInput{RunnerID: runner, Role: role, Client: p.Client, Task: &p}, o, id, 0)
 }

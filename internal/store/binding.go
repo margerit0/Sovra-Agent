@@ -118,10 +118,10 @@ func (s *Store) Binding(ctx context.Context, ref WorkRef, role string) (provider
 // 输入来自 Engine/受信接入端；不在事务里做配置发现、网络、模型或身份刷新。
 // 并发请求以首个提交为准，后来的偏好不能覆盖已有绑定。失败不返回半份记录。
 func (s *Store) Bind(ctx context.Context, ref WorkRef, input provider.SelectionInput, observation *provider.Observation) (provider.Selection, error) {
-	return s.bind(ctx, ref, input, observation, "")
+	return s.bind(ctx, ref, input, observation, "", 0)
 }
 
-func (s *Store) bind(ctx context.Context, ref WorkRef, input provider.SelectionInput, observation *provider.Observation, operation string) (provider.Selection, error) {
+func (s *Store) bind(ctx context.Context, ref WorkRef, input provider.SelectionInput, observation *provider.Observation, operation string, expected int64) (provider.Selection, error) {
 	var result provider.Selection
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		w, denied, err := s.work(ctx, tx, ref)
@@ -135,6 +135,14 @@ func (s *Store) bind(ctx context.Context, ref WorkRef, input provider.SelectionI
 		var existing *provider.Binding
 		if err == nil {
 			existing = &old.Binding
+		}
+		if expected != 0 {
+			if existing == nil || existing.Revision != expected || existing.RunnerID != input.RunnerID || denied {
+				return ErrUsageDenied
+			}
+			if last := old.Inspection.Observed; last != nil && observation != nil && observation.ObservedAt.Before(last.ObservedAt) {
+				return ErrUsageDenied
+			}
 		}
 		if operation != "" {
 			op, err := preferenceOperation(ctx, operation, "assign", w.ID+":"+input.Role, 0, input.RunnerID, input.Task)
@@ -223,4 +231,12 @@ func (s *Store) bind(ctx context.Context, ref WorkRef, input provider.SelectionI
 		return provider.Selection{}, err
 	}
 	return result, nil
+}
+
+// RecheckBinding 只复核记录中的原修订，旧恢复请求不能污染改选后的检查结果。
+func (s *Store) RecheckBinding(ctx context.Context, ref WorkRef, role, runner string, revision int64, o *provider.Observation) (provider.Selection, error) {
+	if revision < 1 {
+		return provider.Selection{}, ErrUsageDenied
+	}
+	return s.bind(ctx, ref, provider.SelectionInput{Role: role, RunnerID: runner}, o, "", revision)
 }

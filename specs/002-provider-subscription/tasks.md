@@ -123,7 +123,9 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
   - 按 [data-model.md](data-model.md)：`Handoff.work_id`、`Handoff.revisions`、`Handoff.progress`、`Handoff.tools`、`Handoff.scope`、`Handoff.refs`。
   - 2026-12-14 [交接验证](quickstart.md#go-目标限定结构化交接)与[许可时刻回归](quickstart.md#t036-费用许可时刻回归)通过。双端交接 23 项、跨包 332 项、普通及 race 各 372 项顶层通过。历史桥两处失败未复现，保留诊断，未断言历史根因。真实客户端、订阅、费用、跨机及完整 US-016 未验收。
 
-- [ ] T037 [US2] 在 `internal/engine/provider_recovery.go` 按原操作、输入游标和绑定复核后接续；验：`tests/integration/provider_recovery_test.go` 无可用 Router 三投恢复仅一单，Worker 不可用只答已知事实，停止不复活、旧调用只补账。〔US-016；FR-004、FR-006；SC-004；AC-06、EX-09；依赖：T036、F03:T043；隔离〕
+见 [B07 原配置恢复](quickstart.md#b07-原配置恢复)。
+
+- [X] T037 [US2] 在 `internal/engine/provider_recovery.go` 按原操作、输入游标和绑定复核后接续；验：`tests/integration/provider_recovery_test.go` 无可用 Router 三投恢复仅一单，Worker 不可用只答已知事实，停止不复活、旧调用只补账。〔US-016；FR-004、FR-006；SC-004；AC-06、EX-09；依赖：T036、F03:T043；隔离〕
 
 ### 生产 5 · 维护者检查与两角色联装
 

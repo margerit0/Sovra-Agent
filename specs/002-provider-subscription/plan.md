@@ -190,6 +190,14 @@ F02:T038 依赖 T036 与 F03:T038，覆盖 US-002、US-016（P0）。`internal/c
 
 `internal/store/migrations/023_preferences.sql` 扩展管理操作类型并保存设备上的角色偏好。`preference.go` 和 `binding.go` 在首次绑定事务内处理当前偏好和单项指定，`internal/runner/observe.go` 在观测前选同一目标。`internal/provider/inspect.go` 复用代号校验。`internal/store/grant.go` 和 `switch.go` 合并入口指纹与已有领域摘要。Store 的 binding、charge、claude、codex、grant、usage、Engine 的 prepare 及集成 switch 迁移夹具同步更新。预算公开入口保留事务内系统时钟，包内测试独立控制跨事务修订时刻，以区分模式切换和回拨拒绝。初次指定保持 T024 的元数据语义，改选沿用 T035，交接和最终发送仍要各自核权。见[验证记录](quickstart.md#b03-供应商管理)。
 
+### B07 原配置恢复
+
+T037 对应 US2 / US-016（P0）、FR-004、FR-006、SC-004、AC-06、EX-09。沿用 T036 的原请求身份及 F03:T043 的恢复位置。
+
+- `internal/engine/provider_recovery.go` 的 ProviderEval 复用 Eval 领取与最终决定。首次配置不足时按事件保留绑定和诊断。已有请求须匹配原身份及正文指纹。只在本轮已发送、未冻结且有完成事实时返回当前尝试的结构化建议。RecoverProvider 只交回授权核对结果与已提交检查点，不生成新尝试或执行工具。
+- `internal/store/binding.go` 以预期修订限制恢复复核，`preference.go` 保持原管理入口语义。`dispatch.go` 在既有派工记录保存已消费位置、末位、送达与未知数量，`send.go` 在最终写事务重新取值。不拷贝原文，不增加表或迁移。
+- `tests/integration/provider_recovery_test.go` 覆盖三投、竞争接续、游标变化、未知收件、重启、停止与迟到账单。已知进度与待办分别核实，缺少结果时不产生成功结论。
+
 ### 规划与既有实验
 
 ```text

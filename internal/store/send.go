@@ -160,7 +160,7 @@ func (s *Store) recheckSend(ctx context.Context, tx *sql.Tx, old Dispatch, in Pr
 		denied = err != nil
 	}
 	if denied || w.ID != old.Target.WorkID || d.PolicyRevision != old.PolicyRevision || d.MandateID != old.MandateID || d.TicketID != old.TicketID ||
-		d.AttemptID != old.AttemptID || d.Epoch != old.Epoch || d.Instruction != old.Instruction || d.Purpose != old.Purpose {
+		d.AttemptID != old.AttemptID || d.Epoch != old.Epoch || d.Instruction != old.Instruction || d.Purpose != old.Purpose || d.Inputs != old.Inputs {
 		d.pause("work_denied", "重新核对当前授权、指令与执行尝试。")
 		return d, nil
 	}
