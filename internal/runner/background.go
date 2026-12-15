@@ -70,6 +70,11 @@ func (b *Background) signal(id string) bool {
 	return ok
 }
 
+// PauseSignal 只向同一账本的原只读检查请求协作退出。
+func (b *Background) PauseSignal(s *store.Store) func(string) bool {
+	return func(id string) bool { return s != nil && b.ledger == s && b.signal(id) }
+}
+
 func (b *Background) Cancel(ctx context.Context, a protocol.Assignment, id string) error {
 	return b.ledger.CancelCheck(ctx, a, id, func() bool { return b.signal(id) })
 }

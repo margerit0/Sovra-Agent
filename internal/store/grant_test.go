@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"sovra/internal/provider"
 )
@@ -311,7 +312,7 @@ func TestPaidGrantStoreMigrationFrom012AndFailure(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 23 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 24 || s.origin != origin {
 		t.Fatal(version, err)
 	}
 	saved, err := s.Usage(t.Context(), req.Target.RequestID)
@@ -521,4 +522,25 @@ func TestPaidGrantStoreBudgetConcurrentCASAndRuleHistory(t *testing.T) {
 	}
 	usageCount(t, s, "provider_management_operations", 1)
 	usageCount(t, s, "provider_budget_policies", 1)
+}
+
+func TestPaidGrantEffectiveBoundary(t *testing.T) {
+	s, _, ref, profile, c := grantStoreFixture(t)
+	g := grantMust(t, s, profile, c)
+	ctx := t.Context()
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		check := func(at time.Time) error {
+			_, e := s.checkPaidGrant(ctx, tx, ref, "worker", "repair", nil, at)
+			return e
+		}
+		if e := check(g.EffectiveAt.Add(-time.Nanosecond)); !errors.Is(e, provider.ErrGrantDenied) {
+			return errors.New("许可生效前未阻断")
+		}
+		return check(g.EffectiveAt)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usageCount(t, s, "provider_charges", 0)
+	usageCount(t, s, "provider_sends", 0)
 }

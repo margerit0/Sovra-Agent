@@ -22,7 +22,7 @@ import (
 	"sovra/internal/store"
 )
 
-const dropAttemptSchema = `DROP TABLE provider_preferences; DROP TABLE stop_calls; DROP TABLE control_conflicts; DROP TABLE control_events; DROP TABLE control_rules;
+const dropAttemptSchema = `DROP VIEW runnable_tickets; DROP TABLE global_hold; DROP TRIGGER stop_pause; DROP TABLE pauses; DROP TABLE provider_preferences; DROP TABLE stop_calls; DROP TABLE control_conflicts; DROP TABLE control_events; DROP TABLE control_rules;
 ALTER TABLE tickets DROP COLUMN pause_id; ALTER TABLE tickets DROP COLUMN paused_by;
 DROP TABLE redirects; DROP TABLE background_checks; DROP TABLE worker_inputs; DROP TRIGGER ticket_execution_guard; DROP TRIGGER attempt_generation;
 ALTER TABLE assignments DROP COLUMN slot;
@@ -821,7 +821,7 @@ func TestSwitchMigrationPreserves016Facts(t *testing.T) {
 				t.Fatal("016 升级改写旧事实")
 			}
 			db = x.db(t)
-			exitCount(t, db, "PRAGMA user_version", 23)
+			exitCount(t, db, "PRAGMA user_version", 24)
 			exitCount(t, db, "SELECT count(*) FROM pragma_foreign_key_check", 0)
 			exitCount(t, db, "SELECT count(*) FROM provider_management_operations", 2)
 			exitCount(t, db, "SELECT hold FROM provider_charges", 200)

@@ -138,7 +138,7 @@ T036、T037、T039 的反例、双端定向及整批回归见 [B02 验证记录]
 
 独验：四个断点不重做；暂停中不执行、不强停，只有有权的明确恢复才接续原单，保留人工改动。
 
-- [ ] T040 [US4] 在 `internal/engine/pause.go` 创建本次暂停并冻结新业务及旧发布，仅请求安全操作正常退出；验：`internal/engine/pause_test.go` 重复暂停不夺归属，追问、自动输入、超时、全局恢复及重启均不解暂停，保留在途与原阻塞原因。〔US-006；FR-003、FR-010；SC-007、SC-008；EX-12、EX-14；依赖：T037；隔离〕
+- [X] T040 [US4] 在 `internal/engine/pause.go` 创建本次暂停并冻结新业务及旧发布，仅请求安全操作正常退出；验：`internal/engine/pause_test.go` 重复暂停不夺归属，追问、自动输入、超时、全局恢复及重启均不解暂停，保留在途与原阻塞原因。〔US-006；FR-003、FR-010；SC-007、SC-008；EX-12、EX-14；依赖：T037；隔离〕
   - 按 [data-model.md](data-model.md)：`Pause.pause_id`、`Pause.ticket_id`、`Pause.opened_by`、`Pause.prior_phase`、`Pause.baseline_ref`、`Pause.state`。
 
 - [ ] T041 [P] [US4] 在 `internal/runner/review.go` 对照工作区身份、未提交内容、意图和依赖，实际写前再核版本；验：`internal/runner/review_test.go` 保留同文件独立修改和换行，直接冲突、跨文件矛盾、未知及写前再改均不覆盖；受影响证据降为历史。〔US-006；FR-010；SC-007；EX-13；依赖：T040；隔离〕

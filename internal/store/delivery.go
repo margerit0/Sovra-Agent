@@ -34,7 +34,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
  EXISTS(SELECT 1 FROM outbox prior WHERE prior.ticket_id=o.ticket_id AND prior.turn<o.turn
  AND prior.source=o.source AND prior.repository=o.repository AND prior.thread=o.thread
  AND prior.state NOT IN ('sent','permanent') AND prior.failures<3),
- (m.status='valid' AND t.phase NOT IN ('paused','stopped') AND (o.kind='confirmation' OR EXISTS(
+ (m.status='valid' AND t.phase<>'stopped' AND t.pause_id='' AND NOT EXISTS(SELECT 1 FROM global_hold) AND (o.kind='confirmation' OR EXISTS(
  SELECT 1 FROM reports f WHERE f.turn=o.turn AND f.ticket_id=t.id AND f.instruction_rev=t.instruction_rev
  AND ((o.kind='delivery' AND f.status='ready' AND f.patch_digest=o.version AND t.phase='closed')
  OR (o.kind='failure' AND f.status='failed' AND t.phase='failed')))))
@@ -131,7 +131,7 @@ func (s *Store) ResolveDelivery(ctx context.Context, prior DeliveryState, now ti
 			out.ReceiptID != "" && len(out.ReceiptID) <= 256 && utf8.ValidString(out.ReceiptID) &&
 			d.Attempted && (d.State == "unknown" || d.State == "sending") && d.Revision == prior.Revision && d.Reply == prior.Reply {
 			var withdrawn bool
-			if queryErr := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=? AND t.phase='stopped' AND m.status='withdrawn')", d.TicketID).Scan(&withdrawn); queryErr != nil {
+			if queryErr := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=? AND (t.phase='stopped' AND m.status='withdrawn' OR t.pause_id<>''))", d.TicketID).Scan(&withdrawn); queryErr != nil {
 				return queryErr
 			}
 			if withdrawn {

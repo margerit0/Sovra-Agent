@@ -232,3 +232,15 @@ go test -race -v -count=3 -timeout=600s -run 'TestIdentity|TestControl|TestStop'
 **核验**。TestIdentityBackground 让同系统账号的独立进程自行连接和通过刻意传入的连接写入自报身份。TestIdentityFakeService 由另一进程持错误证书冒充服务，握手失败，未取得客户端证书或动作。TestIdentity 检查远程地址、本机 TCP 地址、无隔离证明、机器人、未绑定证书、正文自报主体、重复字段、错误修订和握手后撤销。Linux 另拒绝宽权限目录。无权分发为零。相同合法请求两次到达测试处理器的指纹一致，改修订后指纹不同。业务是否重复执行由动作事务判定。
 
 **证据**。两端各 42 项次通过，无跳过。原反例保存在本机 `.sovra/b03/red03.go.txt`，对应 `windows/` 与 `linux/` 下的 red03、focus03 日志和 JSON。只验证合成登记和本机端点。远程拒绝检查仅覆盖本机地址约束和管道标志，未作跨机联验。私钥供应、安全上下文与真实人工身份仍须授权验证。未装配 T048，不凭回执认定停止或进程退出。
+
+## B04 暂停、人工修改与重启
+
+2026-12-15，Windows 与 WSL，Go 1.27.5，离线模块缓存。反例均先用缺少目标保护的临时接入做对照，再用相同验收条件测正式路径。本机证据按平台分放在 `.sovra/b04/windows/`、`.sovra/b04/linux/`，同名 JSON 记录命令、耗时、返回码和跳过项。
+
+### T040 暂停与在途事实
+
+US-006，FR-003、FR-010，SC-007、SC-008，EX-12、EX-14。仓库根执行 `go test -race -v -count=2 -timeout=600s -run 'TestPause|TestIssueFlowRejects' ./internal/engine ./tests/integration`。
+
+空暂停入口下，原队列、旧回复与追问都实际交接，正常退出请求为零。正式路径在原单提交一次暂停，重复请求不改归属。仅向运行中的独占检查请求一次正常退出，实际结果另记。旧发布、排队调用和合成付费接收为零。全局恢复、时间推进、重开与迟到事实均不解暂停，原等待问题保留，另一单可首派。见 red40、green40、risk40、fix40。首次补测误用同一事件号改变动作，两端均按契约拒绝。保留该反例并另用新事件号停止，双端各 10 项次通过。
+
+**费用出口的时间边界**。首次全量的 WSL 普通测试在 TestModelExitIntentBarrier/payload 准备阶段返回 grant_denied，尚未进入变更载荷的回调。隔离副本把准备时刻设在合成许可生效前 1 纳秒，双端在同一断言复现。WSL 事后独立连续采样有一次约 1.65 秒回拨，首错没有同步读数，不能确证同一原因。仅把该出口交错测试改为 testing/synctest 合成时序。新增 TestPaidGrantEffectiveBoundary 验生效前 1 纳秒拒绝、生效时通过、预留和发送记录均为零。原准备、载荷和接收数断言不变，生产取时和授权条件未改。双端先复验原失败路径，再核全部交错，见 full-test、epochClock、fixClock、clockStage。

@@ -99,7 +99,7 @@ func (s *Store) WorkInput(ctx context.Context, ticket, trigger int64) (domain.Ev
 	var e domain.Event
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var valid bool
-		err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id
+		err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM runnable_tickets t JOIN mandates m ON m.id=t.mandate_id
    JOIN decisions d ON d.id=m.decision_id WHERE t.id=? AND d.trigger_id=? AND d.state='accepted'
    AND t.phase='queued' AND m.status='valid')`, ticket, trigger).Scan(&valid)
 		if err != nil {

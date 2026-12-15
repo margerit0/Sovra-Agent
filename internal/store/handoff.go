@@ -148,7 +148,7 @@ func (s *Store) handoffFacts(ctx context.Context, tx *sql.Tx, ref WorkRef, targe
 			return HandoffFacts{}, ErrHandoffTarget
 		}
 		err = tx.QueryRowContext(ctx, `SELECT m.id,m.policy_rev,m.repository,m.scope,m.strength,t.epoch,t.instruction_rev
- FROM tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
+ FROM runnable_tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
  WHERE t.id=? AND d.trigger_id=? AND d.state='accepted' AND m.status='valid'
  AND t.phase IN ('queued','running','reconciling','waiting','failed','closed')`, w.TicketID, w.TriggerID).
 			Scan(&f.MandateID, &f.PolicyRevision, &f.Repository, &f.Scope, &f.Strength, &f.Epoch, &f.Instruction)

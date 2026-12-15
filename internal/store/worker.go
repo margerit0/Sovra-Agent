@@ -29,7 +29,7 @@ func interruptWorkers(tx *sql.Tx) error {
 
 func currentWorker(tx *sql.Tx, a protocol.Assignment) error {
 	var ok bool
-	err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tickets t JOIN assignments a ON a.ticket_id=t.id
+	err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM runnable_tickets t JOIN assignments a ON a.ticket_id=t.id
  JOIN mandates m ON m.id=t.mandate_id JOIN workspace_bindings b ON b.ticket_id=t.id
  WHERE t.id=? AND t.phase='running' AND m.status='valid' AND t.epoch=? AND t.instruction_rev=?
  AND a.assignment_id=? AND a.attempt_id=? AND a.epoch=t.epoch AND a.state='active'
@@ -268,6 +268,6 @@ func (s *Store) AwaitingAssignment(ctx context.Context, ticket int64) (bool, err
 		return false, nil
 	}
 	var pending bool
-	err := s.reader.QueryRowContext(ctx, `SELECT t.phase='queued' AND m.status='valid' FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=?`, ticket).Scan(&pending)
+	err := s.reader.QueryRowContext(ctx, `SELECT t.phase='queued' AND t.pause_id='' AND NOT EXISTS(SELECT 1 FROM global_hold) AND m.status='valid' FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=?`, ticket).Scan(&pending)
 	return pending, err
 }

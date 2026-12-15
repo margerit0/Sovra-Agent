@@ -153,7 +153,7 @@ func (d *Dispatch) authorize(ctx context.Context, tx *sql.Tx, w Work, in Prepara
 	}
 	// 已接单不随当前准入规则改选。Router 不借用 Worker 的尝试。
 	err := tx.QueryRowContext(ctx, `SELECT m.id,m.policy_rev,t.epoch,t.instruction_rev
- FROM tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
+ FROM runnable_tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
  WHERE t.id=? AND d.trigger_id=? AND d.state='accepted' AND m.status='valid'
  AND t.phase IN ('queued','running','reconciling')`, w.TicketID, w.TriggerID).
 		Scan(&d.MandateID, &d.PolicyRevision, &d.Epoch, &d.Instruction)

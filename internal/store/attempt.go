@@ -22,9 +22,9 @@ func (s *Store) AssignAt(ctx context.Context, id int64, b protocol.Workspace, p 
 	}
 	a := protocol.Assignment{TicketID: id, Workspace: b, Placement: p}
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRow(`SELECT m.strength FROM tickets t JOIN mandates m ON m.id=t.mandate_id
+		err := tx.QueryRow(`SELECT m.strength,t.epoch FROM runnable_tickets t JOIN mandates m ON m.id=t.mandate_id
  JOIN decisions d ON d.id=m.decision_id WHERE t.id=? AND t.phase='queued' AND m.status='valid'
- AND m.repository=? AND m.scope=? AND d.state='accepted'`, id, b.Repository, b.Scope).Scan(&a.Strength)
+ AND m.repository=? AND m.scope=? AND d.state='accepted'`, id, b.Repository, b.Scope).Scan(&a.Strength, &a.Epoch)
 		if errors.Is(err, sql.ErrNoRows) {
 			return protocol.ErrDenied
 		}
@@ -70,7 +70,7 @@ func (s *Store) ReplaceAttempt(ctx context.Context, old protocol.Assignment, p d
 
 func startAttempt(tx *sql.Tx, a *protocol.Assignment, from domain.Phase) error {
 	err := tx.QueryRow(`UPDATE tickets SET phase='running',epoch=epoch+1
- WHERE id=? AND phase=? AND epoch=? RETURNING epoch,instruction_rev`, a.TicketID, from, a.Epoch).Scan(&a.Epoch, &a.Instruction)
+ WHERE id=? AND phase=? AND epoch=? AND pause_id='' AND NOT EXISTS(SELECT 1 FROM global_hold) RETURNING epoch,instruction_rev`, a.TicketID, from, a.Epoch).Scan(&a.Epoch, &a.Instruction)
 	if errors.Is(err, sql.ErrNoRows) {
 		return protocol.ErrDenied
 	}

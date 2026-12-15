@@ -84,6 +84,8 @@ func (s *Store) TransferInput(ctx context.Context, a protocol.Assignment, pos in
 	f := s.fence(a.TicketID)
 	f.Lock()
 	defer f.Unlock()
+	s.outlets.RLock()
+	defer s.outlets.RUnlock()
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if err := currentWorker(tx, a); err != nil {
 			return err

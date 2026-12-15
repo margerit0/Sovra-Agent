@@ -124,7 +124,7 @@ func (s *Store) VisibleReply(ctx context.Context, key string, d Destination) (Re
 	if s.snapshotID != "" {
 		return Reply{}, ErrRestoring
 	}
-	r, err := scanReply(s.reader.QueryRowContext(ctx, replySQL+`WHERE o.key=? AND m.status='valid' AND t.phase NOT IN ('paused','stopped')`, key))
+	r, err := scanReply(s.reader.QueryRowContext(ctx, replySQL+`WHERE o.key=? AND t.pause_id='' AND m.status='valid' AND t.phase NOT IN ('paused','stopped')`, key))
 	if errors.Is(err, sql.ErrNoRows) || err == nil && r.Destination != d {
 		return Reply{}, protocol.ErrDenied
 	}

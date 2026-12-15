@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"sovra/internal/domain"
@@ -159,79 +160,83 @@ func (x *exitCase) revoke(t *testing.T) {
 func TestModelExitIntentBarrier(t *testing.T) {
 	for _, name := range []string{"stop", "revoke", "internal_retry", "fallback", "extra_paid", "quota", "authority", "observation", "epoch", "bound", "policy", "freeze", "payload", "alternate", "operation", "period"} {
 		t.Run(name, func(t *testing.T) {
-			x := exitWork(t, "worker", "metered", domain.Patch, "codex")
-			ctx := t.Context()
-			x.paid(t)
-			d := x.run(t, "prepared", "")
-			db := x.db(t)
-			route := x.profile.Routes[0]
-			if name == "alternate" {
-				route.Billing = "extra_paid"
-			}
-			reached := false
-			out := runner.NewSyntheticModelExit(route, func() (store.Preparation, string) {
-				reached = true
-				exitCount(t, db, "SELECT count(*) FROM provider_sends WHERE state='sending'", 1)
-				u, err := x.s.Usage(ctx, "req")
-				exitCheck(t, err)
-				if u.Delivery != "possible" {
-					t.Fatal(u)
+			// 同一条出口路径按合成时序推进。许可生效前的拒绝另验，不能因系统回拨跳过载荷检查。
+			synctest.Test(t, func(t *testing.T) {
+				x := exitWork(t, "worker", "metered", domain.Patch, "codex")
+				ctx := t.Context()
+				x.paid(t)
+				time.Sleep(time.Second)
+				d := x.run(t, "prepared", "")
+				db := x.db(t)
+				route := x.profile.Routes[0]
+				if name == "alternate" {
+					route.Billing = "extra_paid"
 				}
-				if _, err := x.s.ReserveCharge(ctx, x.in.Ref, "repair", x.in.Facts); err == nil {
-					t.Fatal("意图后又可预留")
-				}
-				x.run(t, "paused", "outcome_unknown")
-				text := exitText
-				switch name {
-				case "stop":
-					exitCheck(t, x.s.Revoke(ctx, x.in.Ref.TicketID))
-				case "revoke":
-					x.revoke(t)
-				case "internal_retry":
-					retry := x.exit(nil, route)
-					if _, err := engine.Send(ctx, x.s, d, retry); err == nil || retry.Count() != 0 {
-						t.Fatal("重入")
+				reached := false
+				out := runner.NewSyntheticModelExit(route, func() (store.Preparation, string) {
+					reached = true
+					exitCount(t, db, "SELECT count(*) FROM provider_sends WHERE state='sending'", 1)
+					u, err := x.s.Usage(ctx, "req")
+					exitCheck(t, err)
+					if u.Delivery != "possible" {
+						t.Fatal(u)
 					}
-					x.revoke(t)
-				case "fallback":
-					x.in.Allowed = x.profile.Routes[:1]
-				case "extra_paid":
-					x.in.Observation.PossibleRoutes = append(x.profile.Routes, provider.Route{Service: "service", AccountRef: "a", Billing: "extra_paid"})
-				case "quota":
-					x.in.Quota = "exhausted"
-				case "authority":
-					x.in.Observation = nil
-				case "observation":
-					x.in.Observation.Constrained = false
-				case "epoch":
-					x.in.Assignment.Epoch++
-				case "operation":
-					x.in.Target.OperationID = "other"
-				case "bound":
-					x.in.Facts.Bound.Retries = false
-				case "period":
-					x.in.Facts.PeriodID = "old"
-				case "policy":
-					_, err = x.s.SetBudgetPolicy(exitManager(t), x.profile, provider.BudgetChange{OperationID: "off", ExpectedRevision: 1, ProfileID: x.profile.ID, Rule: provider.BudgetRule{Mode: "off"}})
-					exitCheck(t, err)
-				case "freeze":
-					_, err = x.s.ReconcileUsage(ctx, "req", &provider.UsageEvidence{Target: d.Target, Trusted: true, Kind: "usage", Source: "fixture", ID: "claim", Ref: "claim", Time: time.Now(), Scope: "request", ActualRoute: &provider.Route{Service: "other", AccountRef: "a", Billing: "metered"}})
-					exitCheck(t, err)
-				case "payload":
-					text += "changed"
+					if _, err := x.s.ReserveCharge(ctx, x.in.Ref, "repair", x.in.Facts); err == nil {
+						t.Fatal("意图后又可预留")
+					}
+					x.run(t, "paused", "outcome_unknown")
+					text := exitText
+					switch name {
+					case "stop":
+						exitCheck(t, x.s.Revoke(ctx, x.in.Ref.TicketID))
+					case "revoke":
+						x.revoke(t)
+					case "internal_retry":
+						retry := x.exit(nil, route)
+						if _, err := engine.Send(ctx, x.s, d, retry); err == nil || retry.Count() != 0 {
+							t.Fatal("重入")
+						}
+						x.revoke(t)
+					case "fallback":
+						x.in.Allowed = x.profile.Routes[:1]
+					case "extra_paid":
+						x.in.Observation.PossibleRoutes = append(x.profile.Routes, provider.Route{Service: "service", AccountRef: "a", Billing: "extra_paid"})
+					case "quota":
+						x.in.Quota = "exhausted"
+					case "authority":
+						x.in.Observation = nil
+					case "observation":
+						x.in.Observation.Constrained = false
+					case "epoch":
+						x.in.Assignment.Epoch++
+					case "operation":
+						x.in.Target.OperationID = "other"
+					case "bound":
+						x.in.Facts.Bound.Retries = false
+					case "period":
+						x.in.Facts.PeriodID = "old"
+					case "policy":
+						_, err = x.s.SetBudgetPolicy(exitManager(t), x.profile, provider.BudgetChange{OperationID: "off", ExpectedRevision: 1, ProfileID: x.profile.ID, Rule: provider.BudgetRule{Mode: "off"}})
+						exitCheck(t, err)
+					case "freeze":
+						_, err = x.s.ReconcileUsage(ctx, "req", &provider.UsageEvidence{Target: d.Target, Trusted: true, Kind: "usage", Source: "fixture", ID: "claim", Ref: "claim", Time: time.Now(), Scope: "request", ActualRoute: &provider.Route{Service: "other", AccountRef: "a", Billing: "metered"}})
+						exitCheck(t, err)
+					case "payload":
+						text += "changed"
+					}
+					return x.in, text
+				})
+				result, err := engine.Send(ctx, x.s, d, out)
+				if !reached || out.Count() != 0 || result.State == "sent" || (err == nil && result.Reason == "") {
+					t.Fatal(reached, out.Count(), result, err)
 				}
-				return x.in, text
+				if name == "stop" || name == "revoke" {
+					exitCount(t, db, "SELECT released FROM provider_charges", 1)
+				}
+				if name == "freeze" {
+					exitCount(t, db, "SELECT hold FROM provider_charges", 200)
+				}
 			})
-			result, err := engine.Send(ctx, x.s, d, out)
-			if !reached || out.Count() != 0 || result.State == "sent" || (err == nil && result.Reason == "") {
-				t.Fatal(reached, out.Count(), result, err)
-			}
-			if name == "stop" || name == "revoke" {
-				exitCount(t, db, "SELECT released FROM provider_charges", 1)
-			}
-			if name == "freeze" {
-				exitCount(t, db, "SELECT hold FROM provider_charges", 200)
-			}
 		})
 	}
 }

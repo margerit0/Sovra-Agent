@@ -90,6 +90,10 @@ F03:T038 对应 US3（US-005、US-006，P0），以 T036 的人工主体为边�
 
 受信宿主须在隔离安全上下文内提供各自的私钥、独立核对的证书和人工登记。没有隔离证明或有效绑定时关闭入口。一个连接处理一次请求，传输回执只关联请求号与指纹。动作所属事务负责核权、去重与保存历史。`identity_test.go` 用独立进程和内存证书检查冒充、继承与撤销，见[验证记录](quickstart.md#b03-同机管理身份)。不在端点访问账本，不装配 CLI 或工单动作。
 
+### B04 暂停、人工修改与重启
+
+T040 对应 US4（US-006）。`internal/engine/pause.go` 处理明确请求，`internal/store/pause.go` 与迁移 `024_pause.sql` 保存本次暂停和原阶段。原进展、阻塞原因与在途事实留在原表。冻结和换代一次提交，优先保留已接收事实。首派、输入、工作区、模型、改选与回复在最终放行处核对暂停。`internal/runner/background.go` 只接入原账本的协作退出。反例在 `internal/engine/pause_test.go` 和 `tests/integration/pause_test.go`。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

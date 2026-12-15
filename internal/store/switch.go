@@ -120,7 +120,7 @@ func (s *Store) switchAuthority(ctx context.Context, tx *sql.Tx, w Work, role st
 	}
 	var strength domain.Strength
 	err := tx.QueryRowContext(ctx, `SELECT t.id,m.id,m.policy_rev,t.epoch,t.instruction_rev,m.strength
- FROM tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
+ FROM runnable_tickets t JOIN mandates m ON m.id=t.mandate_id JOIN decisions d ON d.id=m.decision_id
  WHERE t.id=? AND d.trigger_id=? AND d.state='accepted' AND m.status='valid' AND t.phase IN ('queued','running','reconciling')`, w.TicketID, w.TriggerID).
 		Scan(&a.TicketID, &a.MandateID, &a.PolicyRevision, &a.Epoch, &a.Instruction, &strength)
 	if errors.Is(err, sql.ErrNoRows) {
