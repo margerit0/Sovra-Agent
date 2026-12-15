@@ -217,3 +217,18 @@ git diff --cached --check
 **统一回归**。两端同版 155 个文件的摘要及测试名称对照见 `.sovra/b02/audit.json`。普通和 race 各通过 402 个顶层测试，含原 387 项，无竞争报告。Windows 仅 `TestObserveFileGuards/symlink` 因缺少创建文件符号链接权限跳过，WSL 两轮均实跑通过。依赖、vet、gofmt、追踪通过。用上面的 unittest 命令将 `tools` 分别改为 `spikes/` 下的 `issue_to_result`、`provider_subscription`、`task_control_recovery`、`client_protocol` 和 `sqlite_stop`。六套共 124 项均通过，含 F03 的 66 项。详见 `full-src.json`、`full-test.log`、`full-race.log`、`full-vet.log`、`full-format.log`、`full-sdd.log` 和各套件日志。
 
 **限制**。仅验单活动 Engine。SQLite 页数限制未覆盖物理盘耗尽、断电或无法创建阻断文件时的重开。收尾由执行端在撤权后显式核对，测试中的 10 秒仅为夹具值。未接入真实管理身份、系统进程树、自动调度、客户端、付费服务、真实渠道或跨机执行。T038 未实施，完整 AC-21 和真实门槛仍待联验。
+
+## B03 同机管理身份
+
+2026-12-15，F03:T038，US-005、US-006，FR-003、SC-008、EX-14。Windows 和 WSL 使用 Go 1.27.5、离线模块缓存、临时目录、随机本机名称及进程内生成的短效测试证书。仓库根执行
+
+```text
+go mod verify
+go test -race -v -count=3 -timeout=600s -run 'TestIdentity|TestControl|TestStop' ./internal/control ./internal/domain ./internal/store ./internal/engine ./tests/integration
+```
+
+**反例**。基线没有管理通道。将无账号子进程通过继承管道写入的合成名称直接映射为已验证人工主体，调用 T036 的 EvaluateControl。两端都返回 maintainer，预期拒绝的断言失败。这是错误接入的对照，未对真实 Engine 发出停止请求。
+
+**核验**。TestIdentityBackground 让同系统账号的独立进程自行连接和通过刻意传入的连接写入自报身份。TestIdentityFakeService 由另一进程持错误证书冒充服务，握手失败，未取得客户端证书或动作。TestIdentity 检查远程地址、本机 TCP 地址、无隔离证明、机器人、未绑定证书、正文自报主体、重复字段、错误修订和握手后撤销。Linux 另拒绝宽权限目录。无权分发为零。相同合法请求两次到达测试处理器的指纹一致，改修订后指纹不同。业务是否重复执行由动作事务判定。
+
+**证据**。两端各 42 项次通过，无跳过。原反例保存在本机 `.sovra/b03/red03.go.txt`，对应 `windows/` 与 `linux/` 下的 red03、focus03 日志和 JSON。只验证合成登记和本机端点。远程拒绝检查仅覆盖本机地址约束和管道标志，未作跨机联验。私钥供应、安全上下文与真实人工身份仍须授权验证。未装配 T048，不凭回执认定停止或进程退出。

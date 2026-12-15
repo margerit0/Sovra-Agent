@@ -84,6 +84,12 @@ US-003 的 FR-001、SC-001 本轮只核对执行隔离。F01:T021 已提供单�
 - T039 的 `internal/store/terminate.go` 读取撤权时登记的原调用，信号交付前先记未知。由执行端在提交后单独调用 `internal/runner/terminate.go` 的 `Terminator.Sweep`，按原目标、独占边界和中断风险逐次复核。宽限期从协作请求确认后计算并持久化。`tree_windows.go` 和 `tree_linux.go` 只判断受控替身提供的边界证据。现有 `Background.StopChecks` 仅请求协作退出，未接入系统进程树、自动调度或真实入口。
 - 三项共用 `internal/store/migrations/022_control.sql`。控制决定、撤权和在途清单同事务提交，旧库夹具按逆序还原。定向反例与回归在 `internal/domain/control_test.go`、`internal/store/control_test.go`、`internal/store/stop_test.go`、`tests/integration/stop_test.go`、`internal/runner/terminate_test.go`，重开复用 `internal/runner/workspace_test.go` 的临时仓库。复现见 [B02 验证记录](quickstart.md#b02-按权限停止整单并核实退出)。
 
+### B03 同机管理身份
+
+F03:T038 对应 US3（US-005、US-006，P0），以 T036 的人工主体为边界。`internal/control/endpoint_windows.go` 只创建当前用户 SID 专用、拒绝远程的首实例管道，`endpoint_linux.go` 只接受当前用户拥有的 0700 目录中的具名 Unix 套接字。两端均使用不可默认继承的连接。`identity.go` 在传输之上核实双向 TLS 证书，按已登记证书绑定主体，分发单次请求。服务名 sovra.local 仅用于校验证书，不查 DNS。
+
+受信宿主须在隔离安全上下文内提供各自的私钥、独立核对的证书和人工登记。没有隔离证明或有效绑定时关闭入口。一个连接处理一次请求，传输回执只关联请求号与指纹。动作所属事务负责核权、去重与保存历史。`identity_test.go` 用独立进程和内存证书检查冒充、继承与撤销，见[验证记录](quickstart.md#b03-同机管理身份)。不在端点访问账本，不装配 CLI 或工单动作。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

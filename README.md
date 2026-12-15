@@ -24,6 +24,8 @@ F02:T034 的[模型出口](specs/002-provider-subscription/quickstart.md#go-模�
 
 F02:T035 完成[指定角色按修订改选](specs/002-provider-subscription/quickstart.md#go-指定角色改选)。先持久冻结原出口，核对在途操作和目标权限后只追加指定工作/角色的新修订。甲保留 A、乙继承 B；旧准备与会话的新动作失效，迟到费用归旧修订，切换失败保持暂停。运行 `go test -count=1 -v -timeout=120s -run '^TestSwitch' ./tests/integration` 复现。Windows 与 WSL 的专项、回归、vet、全量普通和 race 及六套 Python 已通过，仅验收隔离合成出口。
 
+F03:T038 提供[同机管理身份核验](specs/003-task-control-recovery/quickstart.md#b03-同机管理身份)。Windows 管道和 Linux 私有套接字只接受受信宿主装配的双向验证，默认没有管理监听器。`go test -race -count=1 -run TestIdentity ./internal/control` 可复查隔离反例。CLI 与真实管理身份仍待联验。
+
 F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/quickstart.md#go-目标限定结构化交接)的双端隔离验证。切换供应商时只给出获准的摘要与引用，展开时重新核权，原测试按原 ID 跟踪。运行 `go test -count=1 -v -timeout=180s -run '^TestHandoff' ./internal/engine` 复现。另见[许可生效边界修复与历史故障记录](specs/002-provider-subscription/quickstart.md#t036-费用许可时刻回归)。真实账号、费用和跨机尚未验收。
 
 `go test -count=1 -v -run TestIssueRestart ./tests/integration` 可复现一次委托：受控 Issue 接单、唯一 Worker 在临时 Git 仓库修改并验证配置、Router 确认与交付。服务分别在发送前和已收未记回执时退出，重启后独立收件端只收到一份补丁；同基准副本应用后由失败变通过。这条重启用例的来源、模型与渠道只在测试里注入。[复现条件与证据](specs/001-issue-to-result/quickstart.md#go-首条旅程)。
@@ -59,6 +61,7 @@ F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/
 ├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
 ├── go.mod、go.sum                      # 单模块 sovra，Go 1.27.5 与依赖校验
 ├── internal/
+│   ├── control/                        # 本机管理身份与请求分发
 │   ├── domain/                         # 来源事件、业务键与确定性准入
 │   ├── engine/                         # 评估、派工、模型准备/出口、角色改选、逐次核权交接与回复编排
 │   ├── protocol/                       # 全本地操作、执行尝试和登记回执
