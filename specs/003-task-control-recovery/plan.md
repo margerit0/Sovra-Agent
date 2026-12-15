@@ -100,6 +100,14 @@ T042 由 `internal/engine/resume.go` 先核读取许可，在写事务外复核�
 
 T043 在 `internal/store/open.go` 和 `recover.go` 先核对账本关联，再废止旧尝试。`internal/engine/recover.go` 按原单核对送达、调用与回复，最后在调度锁和单工单锁内重核代次与控制。未读输入仍须在工具启动前处理。`tests/integration/recovery_test.go` 复用 F01 的非去重收件端，进程中断与连续旅程见[隔离记录](quickstart.md#b04-暂停人工修改与重启)。
 
+### B05 必要时只问一件事
+
+T044 对应 US5（US-017，P0）。`internal/engine/attention.go` 复用 Router 和 Delivery，只接受结构化的修改目标、查询和障碍引用。`internal/store/attention.go` 将请求、主记录与待发一起提交；`026_attention.sql` 扩展原 Outbox 种类，保留原键、受众、发送窗口和回执。问题可以没有目标工单；已定位的工单最多一个未决问题，问题保留原输入和本次暂停的关联。未知收件仍按原键核对，不唤醒 Worker。
+
+`internal/store/attention_retry.go` 在重试交接前保存运行窗口，临时故障仅在确认可安全重试时按 2、4、8 秒最多三次。准备失败和收件不明不自动执行。`attention_wake.go` 结束受阻执行权并保存原执行者与障碍引用；有效人工输入、维护者明确重试或原执行者提交的匹配调用事实须分别复核，只有通过才接续原工作区。自动输入、暂停、停止、旧事实和失效权限不解除障碍，不产生通知。
+
+反例和用户结果在 `internal/engine/attention_test.go`、`attention_flow_test.go`，旧库升级和失败回滚在 `internal/store/attention_test.go`。新增迁移同步 Store、Engine 与集成测试的逆向夹具及版本断言。复现与隔离范围见[验证指南](quickstart.md#b05-必要时只问一件事)。含糊停止的事务和回答动作留给 T045；CLI、真实身份、模型和渠道不在本批。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

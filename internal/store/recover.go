@@ -25,7 +25,11 @@ func checkContinuity(tx *sql.Tx) error {
  HAVING min(pos)<>1 OR count(*)<>max(pos) OR count(consumed_by)<>coalesce(max(pos) FILTER(WHERE consumed_by IS NOT NULL),0)
  UNION ALL
  SELECT 1 FROM outbox o JOIN main_turns u ON u.seq=o.turn
- WHERE o.ticket_id IS NOT u.ticket_id OR o.trigger_id<>u.trigger_id)`).Scan(&broken)
+ WHERE o.ticket_id IS NOT u.ticket_id OR o.trigger_id<>u.trigger_id
+ UNION ALL
+ SELECT 1 FROM attention_content c JOIN outbox o USING(key) LEFT JOIN questions q ON q.question_id=c.question_id
+ WHERE o.kind NOT IN ('request_confirmation','status_answer','question') OR
+ (o.kind='question' AND (q.question_id IS NULL OR q.ticket_id IS NOT o.ticket_id OR q.trigger_id<>o.trigger_id)))`).Scan(&broken)
 	if err == nil && broken {
 		return errors.New("暂停、输入或回复归属不一致")
 	}

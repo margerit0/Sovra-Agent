@@ -38,7 +38,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
  SELECT 1 FROM reports f WHERE f.turn=o.turn AND f.ticket_id=t.id AND f.instruction_rev=t.instruction_rev
  AND ((o.kind='delivery' AND f.status='ready' AND f.patch_digest=o.version AND t.phase='closed')
  OR (o.kind='failure' AND f.status='failed' AND t.phase='failed')))))
- FROM outbox o JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id WHERE o.key=?`, key).Scan(&d.Revision, &d.Attempted, &d.Failures, &due, &d.Reason, &d.ReceiptID, &blocked, &valid)
+ FROM outbox o LEFT JOIN tickets t ON t.id=o.ticket_id LEFT JOIN mandates m ON m.id=t.mandate_id WHERE o.key=?`, key).Scan(&d.Revision, &d.Attempted, &d.Failures, &due, &d.Reason, &d.ReceiptID, &blocked, &valid)
 	if err != nil {
 		return d, false, err
 	}
@@ -47,6 +47,13 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 	}
 	if r.State == "sent" || r.State == "permanent" {
 		return d, false, nil
+	}
+	var attentionAllowed bool
+	if attentionKind(r.Kind) {
+		valid, attentionAllowed, err = attentionDelivery(ctx, tx, r)
+		if err != nil {
+			return d, false, err
+		}
 	}
 	if !valid {
 		return d, false, protocol.ErrDenied
@@ -58,7 +65,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 	if err != nil {
 		return d, false, err
 	}
-	if !p.Enabled || p.Source != r.Destination.Source || p.Repository != r.Destination.Repository || p.Requester != r.Destination.Audience || p.Scope != r.Scope || p.MaxStrength < r.Strength {
+	if attentionKind(r.Kind) && !attentionAllowed || !attentionKind(r.Kind) && (!p.Enabled || p.Source != r.Destination.Source || p.Repository != r.Destination.Repository || p.Requester != r.Destination.Audience || p.Scope != r.Scope || p.MaxStrength < r.Strength) {
 		d.State = "held"
 		d.Reason = "source_or_audience_disabled"
 		return d, false, nil

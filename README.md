@@ -28,6 +28,8 @@ F03:T038 提供[同机管理身份核验](specs/003-task-control-recovery/quicks
 
 F03:T040–T043 的[单工单暂停与恢复](specs/003-task-control-recovery/quickstart.md#b04-暂停人工修改与重启)已通过 Windows 和 WSL 隔离验证。受控 JSON 工作区按版本复核，原会话、工具和渠道按原标识对账。可运行 `go test -race -count=1 -run TestRecoveryJourney ./tests/integration`。真实客户端、跨机和渠道仍待授权。
 
+F03:T044 在[一次一问的隔离路径](specs/003-task-control-recovery/quickstart.md#b05-必要时只问一件事)按后续请求确认，直接查询已提交事实，不派工；问题按原回复键核对送达。临时故障最多静默重试三次，受阻后分别复核人工输入、维护者重试和原调用新事实。运行 `go test -race -count=1 -run TestAttention ./internal/engine ./internal/store` 复现。真实身份、客户端与渠道仍未验收。
+
 F02:T038 从同一入口提供[供应商管理](specs/002-provider-subscription/quickstart.md#b03-供应商管理)。维护者可核对配置和用量、指定角色偏好与单项配置、改选并管理费用许可和预算。工单权限不授予管理或查看权。运行 `go test -race -count=1 -run TestProvider ./internal/control` 复现，无需账号。
 
 F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/quickstart.md#go-目标限定结构化交接)的双端隔离验证。切换供应商时只给出获准的摘要与引用，展开时重新核权，原测试按原 ID 跟踪。运行 `go test -count=1 -v -timeout=180s -run '^TestHandoff' ./internal/engine` 复现。另见[许可生效边界修复与历史故障记录](specs/002-provider-subscription/quickstart.md#t036-费用许可时刻回归)。真实账号、费用和跨机尚未验收。

@@ -312,7 +312,7 @@ func TestPaidGrantStoreMigrationFrom012AndFailure(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 25 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 26 || s.origin != origin {
 		t.Fatal(version, err)
 	}
 	saved, err := s.Usage(t.Context(), req.Target.RequestID)

@@ -92,6 +92,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 			if _, err := tx.Exec("UPDATE provider_switches SET state='paused',reason='switch_interrupted' WHERE state='checking'"); err != nil {
 				return err
 			}
+			if _, err := tx.Exec("UPDATE attention_retries SET state='unknown' WHERE state='running'"); err != nil {
+				return err
+			}
 		}
 		if err := checkContinuity(tx); err != nil {
 			return err

@@ -199,7 +199,8 @@ func reviewedOperation(tx *sql.Tx, c protocol.Call, background bool) error {
 	var only, unread bool
 	// 重启后也可能没有人工暂停记录。必须先处理已归属的输入。
 	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM worker_inputs WHERE ticket_id=? AND consumed_by IS NULL)
- AND EXISTS(SELECT 1 FROM assignments WHERE ticket_id=? AND state='interrupted')`, c.TicketID, c.TicketID).Scan(&unread); err != nil {
+	AND (EXISTS(SELECT 1 FROM assignments WHERE ticket_id=? AND state='interrupted') OR
+ EXISTS(SELECT 1 FROM attention_blocks WHERE ticket_id=?))`, c.TicketID, c.TicketID, c.TicketID).Scan(&unread); err != nil {
 		return err
 	}
 	if unread {

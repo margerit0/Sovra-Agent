@@ -94,7 +94,7 @@ func (s *Store) Turns(ctx context.Context, after int64) ([]Turn, error) {
 	return turns, rows.Err()
 }
 
-const replySQL = `SELECT o.key,o.turn,o.ticket_id,o.trigger_id,r.event_id,o.source,o.repository,o.thread,o.audience,o.kind,m.scope,o.version,o.state,m.strength,coalesce((SELECT b.base_ref FROM workspace_bindings b WHERE b.ticket_id=t.id AND o.kind='delivery'),'') FROM outbox o JOIN triggers r ON r.id=o.trigger_id JOIN tickets t ON t.id=o.ticket_id JOIN mandates m ON m.id=t.mandate_id `
+const replySQL = `SELECT o.key,o.turn,coalesce(o.ticket_id,0),o.trigger_id,r.event_id,o.source,o.repository,o.thread,o.audience,o.kind,coalesce(m.scope,r.scope),o.version,o.state,coalesce(m.strength,r.strength),coalesce((SELECT b.base_ref FROM workspace_bindings b WHERE b.ticket_id=t.id AND o.kind='delivery'),'') FROM outbox o JOIN triggers r ON r.id=o.trigger_id LEFT JOIN tickets t ON t.id=o.ticket_id LEFT JOIN mandates m ON m.id=t.mandate_id `
 
 func scanReply(row interface{ Scan(...any) error }) (Reply, error) {
 	var r Reply
@@ -105,7 +105,7 @@ func scanReply(row interface{ Scan(...any) error }) (Reply, error) {
 
 // Replies 仅返回内部队列事实，不是当前发送或读取正文许可。
 func (s *Store) Replies(ctx context.Context, ticket int64) ([]Reply, error) {
-	rows, err := s.reader.QueryContext(ctx, replySQL+`WHERE t.id=? ORDER BY o.turn LIMIT 100`, ticket)
+	rows, err := s.reader.QueryContext(ctx, replySQL+`WHERE coalesce(o.ticket_id,0)=? ORDER BY o.turn LIMIT 100`, ticket)
 	if err != nil {
 		return nil, err
 	}
@@ -124,9 +124,30 @@ func (s *Store) VisibleReply(ctx context.Context, key string, d Destination) (Re
 	if s.snapshotID != "" {
 		return Reply{}, ErrRestoring
 	}
-	r, err := scanReply(s.reader.QueryRowContext(ctx, replySQL+`WHERE o.key=? AND t.pause_id='' AND m.status='valid' AND t.phase NOT IN ('paused','stopped')`, key))
+	r, err := scanReply(s.reader.QueryRowContext(ctx, replySQL+`WHERE o.key=?`, key))
 	if errors.Is(err, sql.ErrNoRows) || err == nil && r.Destination != d {
 		return Reply{}, protocol.ErrDenied
 	}
-	return r, err
+	if err != nil {
+		return r, err
+	}
+	if attentionKind(r.Kind) {
+		valid, allowed, e := attentionDelivery(ctx, s.reader, r)
+		if e != nil {
+			return Reply{}, e
+		}
+		if !valid || !allowed {
+			return Reply{}, protocol.ErrDenied
+		}
+	} else {
+		var valid bool
+		err = s.reader.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=? AND t.pause_id='' AND m.status='valid' AND t.phase NOT IN ('paused','stopped'))`, r.TicketID).Scan(&valid)
+		if err != nil {
+			return Reply{}, err
+		}
+		if !valid {
+			return Reply{}, protocol.ErrDenied
+		}
+	}
+	return r, nil
 }

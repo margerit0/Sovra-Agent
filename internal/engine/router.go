@@ -36,6 +36,15 @@ func (r Router) Preview(ctx context.Context, key string, d store.Destination) (s
 	}
 	prefix := fmt.Sprintf("%s工单 #%d：", githubHeader, m.TicketID)
 	switch m.Kind {
+	case "request_confirmation", "status_answer", "question":
+		c, err := r.Ledger.AttentionContent(ctx, key, d)
+		if err != nil {
+			return "", err
+		}
+		if m.TicketID == 0 {
+			prefix = githubHeader
+		}
+		return attentionText(prefix, m.Scope, c)
 	case "confirmation":
 		if m.Strength == domain.Read {
 			return prefix + fmt.Sprintf("将只读检查 `%s`，不改动文件。", m.Scope), nil

@@ -287,3 +287,24 @@ git diff --cached --check
 同版 177 个源码和依赖文件，摘要 `91ef1bef1b32f5208babe84e10251b44b82eb92e31371282e892c9e9c3dc3e08`。两端旅程各通过 14 项、32 子例。普通与 race 各 424 个顶层通过，无竞争报告。Windows 仅 TestObserveFileGuards/symlink 因无创建文件符号链接权限跳过，WSL 两轮实测通过。对所有 Go 文件执行 `gofmt -l` 无输出，vet、模块校验和 SDD 均通过。另将 unittest 的 tools 换成 spikes/ 下的 issue_to_result、provider_subscription、task_control_recovery、client_protocol、sqlite_stop，六套共 124 项。最终证据见本机 `.sovra/b04/audit.json`、两平台 fullFinal 系列与 first-error.md。
 
 仅验证隔离单机与合成接收端。未验证真实身份、模型和订阅、真实费用、外部渠道、跨机、断电或任意代码融合。恢复问题仅产出待问内容，完整受众投递与含糊停止留给 T044、T045。
+
+## B05 必要时只问一件事
+
+2026-12-15，Windows 与 WSL，Go 1.27.5，依赖仅来自离线模块缓存。使用合成身份、不可变事件、临时 SQLite、隔离仓库与非去重收件端。以下是生产代码的隔离验证，真实身份、客户端、订阅、费用与渠道均未验收。证据只在本机 `.sovra/b05/`，各平台的同名 JSON、log 和 platform.txt 保存命令、耗时、退出码及跳过项。
+
+### T044 按请求答复与静默接续
+
+US5 / US-017（P0），FR-006、FR-007，SC-005，AC-19、AC-20。在仓库根执行，Windows 加 `-p 3`，WSL 加 `-p 2`。
+
+```text
+go test -race -v -count=1 -timeout=600s -run '^TestAttention' ./internal/engine ./internal/store
+go test -race -v -count=2 -timeout=600s -run '^TestAttention|^TestRouter|^TestDelivery|Migration|^TestPause|^TestResume|^TestReport|^TestRecovery' ./internal/engine ./internal/store ./tests/integration
+```
+
+旧接入只调用 Router.Sync，修改请求三投仍得到最初的接单确认；双端 red44 在相同断言失败。正式路径各收一份接单和修改确认，原正文中的合成日志不进入回复。查询只答已提交的阶段、保存与处理位置及验证缺口，三投不生成工作确认或执行尝试。问题保留原输入、受众与暂停关联；渠道已收而回执丢失时重开并按原键补记，实际收件不增加。过期问题拒绝预览，状态标签和没有已提交障碍的请求不通知。
+
+临时网络和模型服务故障以 2、4、8 秒最多重试三次，提前轮询、六方争用、耗尽、准备失败和收件未知均不额外执行；原输出引用保留。暂停和重开不放行旧重试。受阻提交结束旧执行权并保存原执行者与障碍；人工输入先处理，再推进原工作，维护者重试独立核权，匹配原调用的新事实可解除障碍。机器人、无权、暂停和旧执行者事实均不放行，也不由受阻标签发消息。
+
+迁移 026 保留旧回复键、版本、受众、attempted、失败次数、重试时间和回执；025 旧表完整重建后升级通过，故意表名碰撞时整体回滚。Store、Engine 和集成旧库夹具同步。两端 risk44 各 90 项次、114 子例通过，无跳过。fix44a、fix44d 与最终 T044 复验记录本项行为；新增测试的局部声明、问题 INSERT 占位符及受阻夹具的代次错误见 first-error.md，未降低现有阶段保护。本项已通过双端专项和本批最终回归。
+
+从保存的 T044 树独立导出、以其前置为基线，在两端执行 `go test -race -v -count=1 -timeout=600s -run '^TestAttention|^TestPause|^TestResume|Migration' ./internal/engine ./internal/store ./tests/integration`，Windows 加 `-p 3`，WSL 加 `-p 2`，各通过 30 项、24 子例，无跳过。stage44 证据与原差异保存在 `.sovra/b05/`；不把 T045 增量混入本项提交。B05 共同命令与结果随末项记录。
