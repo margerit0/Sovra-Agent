@@ -125,7 +125,7 @@ func recordIntentConflict(tx *sql.Tx, r IntentRequest) error {
 
 func saveIntent(tx *sql.Tx, r IntentRequest, qid string) error {
 	_, err := tx.Exec(`INSERT INTO intent_links VALUES(?,?,?,?,nullif(?,''),?,?)`, r.Control.Source, r.Control.EventID, r.TriggerID, r.Kind, qid, r.PauseID, intentFingerprint(r))
-	if err == nil {
+	if err == nil && r.Kind != "replace" {
 		state, reason := "control", "control_recorded"
 		if r.Kind == "ignored" {
 			state, reason = "ignored", "no_intervention"

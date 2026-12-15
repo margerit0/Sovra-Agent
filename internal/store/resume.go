@@ -62,7 +62,8 @@ func continuation(tx *sql.Tx, id int64, limit int) (protocol.Assignment, string,
  a.session_ref,a.runner_id,(SELECT count(*) FROM assignments WHERE state='active' AND slot='ordinary')
  FROM tickets t JOIN mandates m ON m.id=t.mandate_id JOIN workspace_bindings b ON b.ticket_id=t.id
  JOIN assignments a ON a.ticket_id=t.id WHERE t.id=? AND m.status='valid' AND t.phase='reconciling'
- AND a.state='interrupted' ORDER BY a.epoch DESC LIMIT 1`, id).Scan(&a.Epoch, &a.Instruction, &a.Workspace.Repository, &a.Workspace.Scope, &a.Strength, &a.Workspace.ID, &a.Workspace.Base, &a.Workspace.Target, &a.Placement.SessionRef, &a.Placement.RunnerID, &used)
+ AND (a.state='interrupted' OR (a.state='ended' AND EXISTS(
+ SELECT 1 FROM reopen_checks x WHERE x.ticket_id=t.id AND x.state='resumed' AND x.epoch=t.epoch))) ORDER BY a.epoch DESC LIMIT 1`, id).Scan(&a.Epoch, &a.Instruction, &a.Workspace.Repository, &a.Workspace.Scope, &a.Strength, &a.Workspace.ID, &a.Workspace.Base, &a.Workspace.Target, &a.Placement.SessionRef, &a.Placement.RunnerID, &used)
 	if err != nil {
 		return a, "", err
 	}

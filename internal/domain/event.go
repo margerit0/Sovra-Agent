@@ -20,13 +20,15 @@ type EventKind string
 type Strength int
 
 const (
-	Human    AuthorKind = "human"
-	Bot      AuthorKind = "bot"
-	Inferred EventKind  = "inferred" // 已由受信来源归一化的规则候选
-	Request  EventKind  = "request"
-	Comment  EventKind  = "comment"
-	Read     Strength   = 1
-	Patch    Strength   = 2
+	Human          AuthorKind = "human"
+	Bot            AuthorKind = "bot"
+	ReviewReopened EventKind  = "review_reopened"
+	Replacement    EventKind  = "replacement" // 受信入口判明的停止原单并提出新工作
+	Inferred       EventKind  = "inferred"    // 已由受信来源归一化的规则候选
+	Request        EventKind  = "request"
+	Comment        EventKind  = "comment"
+	Read           Strength   = 1
+	Patch          Strength   = 2
 )
 
 // Event 是可信接入端归一化后的值。Body 只能表达要求，不提供身份或授权。
@@ -55,7 +57,7 @@ func (e Event) Validate() error {
 		return errors.New("缺少有效的来源、仓库、事件或对话标识")
 	case !validID(e.AuthorID) || (e.AuthorKind != Human && e.AuthorKind != Bot):
 		return errors.New("未知发送者")
-	case e.Kind != Inferred && e.Kind != Request && e.Kind != Comment:
+	case e.Kind != ReviewReopened && e.Kind != Replacement && e.Kind != Inferred && e.Kind != Request && e.Kind != Comment:
 		return errors.New("未知事件类型")
 	case !validScope(e.Scope) || (e.Strength != Read && e.Strength != Patch):
 		return errors.New("工作范围或请求强度无效")

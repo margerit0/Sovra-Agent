@@ -18,6 +18,7 @@ type Conditions struct {
 	Auto, RuleDisabled     bool
 	Disqualified, Delisted bool
 	UnwatchedThread        string
+	Reviewer               string // 仅可向已有工单追问，不授予接单、控制或读取结果的权限
 }
 
 func (p Policy) Watches(thread string) bool {
@@ -25,7 +26,7 @@ func (p Policy) Watches(thread string) bool {
 }
 
 func (p Policy) Valid() bool {
-	return (p.UnwatchedThread == "" || validID(p.UnwatchedThread)) && validID(p.RuleID) && validID(p.Source) && validID(p.AgentID) && validID(p.Requester) &&
+	return (p.Reviewer == "" || validID(p.Reviewer) && p.Reviewer != p.AgentID) && (p.UnwatchedThread == "" || validID(p.UnwatchedThread)) && validID(p.RuleID) && validID(p.Source) && validID(p.AgentID) && validID(p.Requester) &&
 		p.AgentID != p.Requester && validID(p.Repository) && validScope(p.Scope) &&
 		(p.MaxStrength == Read || p.MaxStrength == Patch)
 }
@@ -67,7 +68,9 @@ func Gate(p Policy, e Event, h History) Admission {
 		return Admission{Deny, "self_message"}
 	case e.AuthorKind != Human:
 		return Admission{Deny, "not_human"}
-	case e.AuthorID != p.Requester || p.Disqualified || p.Delisted:
+	case e.Kind == ReviewReopened:
+		return Admission{Deny, "tracking_only"}
+	case e.AuthorID != p.Requester && !(h.Owned && e.Kind == Comment && e.AuthorID == p.Reviewer) || p.Disqualified || p.Delisted:
 		return Admission{Deny, "actor_denied"}
 	case e.Key.Repository != p.Repository:
 		return Admission{Deny, "repository_denied"}
@@ -77,6 +80,8 @@ func Gate(p Policy, e Event, h History) Admission {
 		return Admission{Deny, "strength_denied"}
 	case e.Kind == Inferred && (!p.Auto || p.RuleDisabled):
 		return Admission{Deny, "automatic_disabled"}
+	case h.Owned && (e.Kind == Replacement || e.Kind == Inferred):
+		return Admission{Deny, "already_owned"}
 	case h.Owned:
 		return Admission{FollowUp, "owned_thread"}
 	case e.Kind == Inferred:

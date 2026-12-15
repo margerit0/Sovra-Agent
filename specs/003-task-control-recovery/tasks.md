@@ -159,12 +159,12 @@ T036、T037、T039 的反例、双端定向及整批回归见 [B02 验证记录]
 
 ### 生产 8 · US6 / US-018 改规则不扩大授权
 
-独验：切版后旧接受和旧叫停均无效，每个新版只重排一次，只有受影响的在办单收到说明。
+独验：切版后旧接受和旧叫停均无效，每个新版只重排一次，只有受影响的在办单收到说明。两项结果见 [B06 验证记录](quickstart.md#b06-规则切版与正常结单)。
 
 - [X] T046 [P] [US6] 在 `internal/engine/policy.go` 扩展 F01 Eval 切版与重排，保持原 Mandate；验：`internal/engine/policy_test.go` 连续切版、重复事件、在途接受/叫停、两单仅一受影响，旧决定均 unavailable，授权不扩大。〔US-018；FR-008；SC-006；AC-22；依赖：T036；隔离〕
   - 按 [data-model.md](data-model.md)：`Evaluation.event_id`、`Evaluation.thread_id`、`Evaluation.policy_rev`、`Evaluation.status`。
 
-- [ ] T047 [US6] 在 `internal/engine/reopen.go` 对正常结单复核监听、原资格/强度、名单、模式与命中规则；验：`tests/integration/reopen_test.go` 重开仅跟踪，失效撤权，无人承接且可受理只重评一次，永久停止不复活，“停甲改乙”独立决定且乙最多一单。〔US-018、US-005；FR-008、FR-009；SC-006、SC-003；AC-21、AC-22；依赖：T037、T046；隔离〕
+- [X] T047 [US6] 在 `internal/engine/reopen.go` 对正常结单复核监听、原资格/强度、名单、模式与命中规则；验：`tests/integration/reopen_test.go` 重开仅跟踪，失效撤权，无人承接且可受理只重评一次，永久停止不复活，“停甲改乙”独立决定且乙最多一单。〔US-018、US-005；FR-008、FR-009；SC-006、SC-003；AC-21、AC-22；依赖：T037、T046；隔离〕
 
 ### 生产 9 · 两入口共用一份控制事实
 

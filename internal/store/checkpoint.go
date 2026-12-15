@@ -16,8 +16,9 @@ func ownInput(tx *sql.Tx, o *Outcome) error {
  SELECT t.id,1+coalesce((SELECT max(pos) FROM worker_inputs WHERE ticket_id=t.id),0),r.id
  FROM triggers r JOIN triggers origin ON origin.source=r.source AND origin.repository=r.repository AND origin.thread=r.thread
  JOIN decisions d ON d.trigger_id=origin.id JOIN mandates m ON m.decision_id=d.id JOIN tickets t ON t.mandate_id=m.id
- WHERE r.id=? AND m.requester=r.author_id AND m.scope=r.scope AND m.strength>=r.strength
- AND m.status='valid' AND t.phase NOT IN ('closed','stopped') RETURNING ticket_id`, o.TriggerID).Scan(&o.TicketID)
+ WHERE r.id=? AND (m.requester=r.author_id OR (r.kind='comment' AND EXISTS(
+ SELECT 1 FROM policy_versions p WHERE p.revision=? AND p.requester=m.requester AND json_extract(p.conditions,'$.Reviewer')=r.author_id))) AND m.scope=r.scope AND m.strength>=r.strength
+ AND m.status='valid' AND t.phase NOT IN ('closed','stopped') RETURNING ticket_id`, o.TriggerID, o.PolicyRev).Scan(&o.TicketID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

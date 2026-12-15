@@ -361,3 +361,31 @@ US-018，FR-008，SC-006，AC-22。执行 `go test -race -count=2 -v -timeout=60
 - base 确认 F01 已拦截迟到接受。red46 中连续接受保护通过，明确叫停却作为普通追问交给原单，甲也缺少规则说明。green46 复验并覆盖升级与回滚，两端各 19 项、6 子例通过。
 - risk46 各 36 项、31 子例通过，覆盖控制许可撤回、付费与停止屏障、终端收件和旧库夹具。final46 两端各 38 项次、132 子例通过，复核原对话取消监听、权限、意图和接收顺序。每版四方重复领取只产生一个尝试，前两版均不可用，第三版仅一个决定生效。取消监听后新版叫停记为拒绝。
 - 停用自动规则时只有推断接单收到说明，依赖显式名单的工单不受影响。降低强度时先保留说明，来源与受众重新允许后先收到确认，再收到一次原修订说明。五方争用、丢回执和重开不增加收件。两张原单都保留接单时的授权。可信替身只给出单仓库、单文件、单规则条件及已核实的身份与目标，未联装 CLI 或真实渠道。
+
+### F03:T047 重开评审与人工追问
+
+US-018、US-005，FR-008、FR-009，SC-006、SC-003，AC-21、AC-22。执行 `go test -race -v -count=1 -timeout=600s -run '^TestB06Reopen' ./tests/integration`。用临时 Git 仓库完成一次修改与验证，在提交报告后重开或追问。
+
+- red47 双端复现有效追问工单号为零，取消监听或停用原规则后授权未撤销。green47 各通过三种场景。risk47 的接收替身在声称未收时同时提供回执，发送端保持未知。修正替身后 fix47 双端都实际收到一次确认和一次成果。旧成果回执丢失，重开后即使查询称未收也不再次发布，匹配原收件凭据后才登记已收。
+- 重开评审三投只记跟踪。获准审查者的追问五方争用，恢复原执行位置一次，三次交接只被原会话接收一次。追问抢先时旧报告不能结单，停止抢先时接续不产生执行者。原来源停听、原请求人失格、移出名单、准入强度降低或推断模式和规则失效时撤权。无权追问、自动消息和自身回声不恢复原单。
+- 无人承接且仍可受理的原事件只启动一次新评估，连续切版后旧结果仍无效。合成混合消息“停止这张工单，改做乙”并发五投再重启，甲只停止一次，乙接受时一张新单，忽略时零张。旧单不再接收输入。final47 各 43 项、58 子例通过，覆盖上述交错、原报告、停止、迁移与恢复。
+
+### B06 共同复验
+
+仅适用于依次完成两项后的最终源码。双端 Go 1.27.5，Windows 的旅程和竞态回归用 `-p 3`，WSL 使用 `-p 2`。Windows 普通全量首次在多个编译进程报内存不足，见 fullFinal-test。保留原日志并在其余检查结束后，以 `GOMAXPROCS=2`、`GOMEMLIMIT=512MiB`、`-p 1` 串行重验全部普通测试，见 limited-test。在仓库根执行以下命令，Python 使用本机解释器。另对全部 Go 源文件运行 `gofmt -l`，无输出。
+
+```text
+go mod verify
+go test -race -count=1 -v -timeout=600s -run '^TestB06|^TestPolicyChange|^TestIssueAdmission|^TestConcurrentEval|^TestMandateUses|^TestStop|^TestDelivery|^TestControlContract|^TestPausePaidBarrier|^TestRecoveryChannel' ./internal/engine ./internal/store ./tests/contract ./tests/integration
+go test -count=1 -v -timeout=600s ./...
+go test -race -count=1 -v -timeout=600s ./...
+go vet ./...
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+再将上述 unittest 的 `tools` 分别替换为 `spikes/issue_to_result`、`spikes/provider_subscription`、`spikes/task_control_recovery`、`spikes/client_protocol` 和 `spikes/sqlite_stop`。两端各 8 项仓库工具和 116 项实验通过。两端旅程各 31 项、48 子例，普通和 race 全量各 457 项、706 子例，顶层名称一致。Windows 两轮仅 TestObserveFileGuards/symlink 因符号链接权限跳过，WSL 两轮通过该子例。模块、vet、格式、SDD 和 Git 差异检查通过。200 份文件摘要一致，汇总 SHA-256 为 20feced383a764a46ab9f239c346253d6e1bed66bbe16d24034c4845ccc6d0cc。证据在本机 `.sovra/b06/` 的 audit.json、两端 fullFinal 系列日志与 first-error.md。
+
+本批只验证单机隔离账本、合成身份、规定语法、无账号进程和受控接收端。未接入真实监听、客户端、模型、费用或外部渠道。完整 PR 生命周期、CLI、跨机、断电、真实门槛及 MVP 不在本次结论内。

@@ -13,6 +13,7 @@ type DeliveryState struct {
 	Reply
 	Revision          int64
 	Attempted         bool
+	ReconcileOnly     bool
 	Failures          int
 	Next              time.Time
 	Reason, ReceiptID string
@@ -47,7 +48,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 	if due != 0 {
 		d.Next = time.UnixMilli(due)
 	}
-	if r.State == "sent" || r.State == "permanent" {
+	if r.State == "sent" || r.State == "permanent" || r.State == "cancelled" && d.Reason == "reopen_check" {
 		return d, false, nil
 	}
 	var attentionAllowed bool
@@ -56,6 +57,16 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 		if err != nil {
 			return d, false, err
 		}
+	}
+	if !valid && d.Attempted && (r.State == "unknown" || r.State == "sending") && (r.Kind == "delivery" || r.Kind == "failure") {
+		err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM reopen_checks x JOIN tickets t ON t.id=x.ticket_id
+ JOIN mandates m ON m.id=t.mandate_id JOIN reports f ON f.ticket_id=t.id
+ WHERE t.id=? AND x.state='resumed' AND m.status='valid' AND t.pause_id='' AND NOT EXISTS(SELECT 1 FROM global_hold)
+ AND f.turn=? AND f.instruction_rev<t.instruction_rev)`, r.TicketID, r.Turn).Scan(&d.ReconcileOnly)
+		if err != nil {
+			return d, false, err
+		}
+		valid = d.ReconcileOnly
 	}
 	if !valid {
 		return d, false, protocol.ErrDenied
@@ -140,7 +151,7 @@ func (s *Store) ResolveDelivery(ctx context.Context, prior DeliveryState, now ti
 			out.ReceiptID != "" && len(out.ReceiptID) <= 256 && utf8.ValidString(out.ReceiptID) &&
 			d.Attempted && (d.State == "unknown" || d.State == "sending") && d.Revision == prior.Revision && d.Reply == prior.Reply {
 			var withdrawn bool
-			if queryErr := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=? AND (t.phase='stopped' AND m.status='withdrawn' OR t.pause_id<>''))", d.TicketID).Scan(&withdrawn); queryErr != nil {
+			if queryErr := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tickets t JOIN mandates m ON m.id=t.mandate_id WHERE t.id=? AND (t.phase='stopped' AND m.status='withdrawn' OR t.pause_id<>'' OR m.status='revoked' AND t.phase='closed' AND EXISTS(SELECT 1 FROM reopen_checks x WHERE x.ticket_id=t.id AND x.state='revoked')))", d.TicketID).Scan(&withdrawn); queryErr != nil {
 				return queryErr
 			}
 			if withdrawn {
@@ -152,6 +163,9 @@ func (s *Store) ResolveDelivery(ctx context.Context, prior DeliveryState, now ti
 		}
 		if d.Reply != prior.Reply {
 			return protocol.ErrDenied
+		}
+		if d.ReconcileOnly && (out.State != "sent" || out.Reason != "received" || send != nil || out.ReceiptID == "" || len(out.ReceiptID) > 256 || !utf8.ValidString(out.ReceiptID)) {
+			return nil
 		}
 		submit = out.State == "sending"
 		if submit && (send == nil || out.Reason == "first_submission" && d.Attempted) {

@@ -68,11 +68,24 @@ func gate(ctx context.Context, tx *sql.Tx, p domain.Policy, e domain.Event) (dom
 	if err != nil {
 		return domain.Admission{}, err
 	}
-	return domain.Gate(p, e, h), nil
+	g := domain.Gate(p, e, h)
+	if g.Reason == "comment" {
+		// 仅允许因原授权失效而退回的这条人工输入进入一次新接单评估。
+		var returned bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM reopen_checks x JOIN triggers r ON r.id=x.trigger_id
+ WHERE x.state='revoked' AND r.source=? AND r.repository=? AND r.event_id=?)`, e.Key.Source, e.Key.Repository, e.Key.EventID).Scan(&returned)
+		if returned {
+			g = domain.Admission{Route: domain.Assess, Reason: "explicit_allowlist"}
+		}
+	}
+	return g, err
 }
 
 // BeginEval 先提交主会话输入和尝试，再交给 Router。nil 表示无新评估可启动。
 func (s *Store) BeginEval(ctx context.Context, id int64) (*Assessment, Outcome, error) {
+	// 复核可能使旧发布失效，必须与实际发送有确定的先后顺序。
+	s.sourceGate.Lock()
+	defer s.sourceGate.Unlock()
 	return s.beginEval(ctx, id, nil)
 }
 func (s *Store) beginEval(ctx context.Context, id int64, stop *domain.Control) (*Assessment, Outcome, error) {
@@ -109,6 +122,11 @@ func (s *Store) beginEval(ctx context.Context, id int64, stop *domain.Control) (
 		}
 		g := domain.Admission{Route: domain.Assess, Reason: "stop"}
 		if stop == nil {
+			checked, done, checkErr := reopen(ctx, tx, id, rev, p, e)
+			if checkErr != nil || done {
+				o = checked
+				return checkErr
+			}
 			g, err = gate(ctx, tx, p, e)
 		}
 		if err != nil {

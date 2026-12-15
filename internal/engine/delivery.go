@@ -118,7 +118,7 @@ func (d Delivery) Deliver(ctx context.Context, key string, now time.Time) (store
 		result = store.Resolution{State: "sending", Reason: "first_submission"}
 	}
 	var send func() store.Resolution
-	if result.State == "sending" {
+	if result.State == "sending" && !prior.ReconcileOnly {
 		m, err := d.Router.Original(ctx, a)
 		if err != nil {
 			return prior, err

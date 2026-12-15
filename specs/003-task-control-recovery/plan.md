@@ -118,6 +118,10 @@ T046 对应 US6（US-018，P0）。`internal/engine/policy.go` 对已核实的�
 
 `internal/store/migrations/028_policy.sql` 为原版本表追加条件，旧版本按单请求人显式名单处理。受信替身可提交推断候选，默认关闭自动接单。单规则配置按来源、仓库、对话、文件、原请求人和强度复核，推断还依赖自动模式和原规则。`policy_notice.go` 比较切换前后条件，按工单和修订记录变化，通过原状态答复队列跟在确认后发送。来源或受众失效时保留待核对状态。专项见 `internal/engine/policy_test.go`。
 
+T047 对应 US6（US-018、US-005，P0）。`internal/store/reopen.go` 与迁移 `029_reopen.sql` 将原对话、原请求人和原强度复核放在 Eval 领取事务中。重开评审只记跟踪。人工追问获准后沿用原工作区和会话，旧尝试保持结束。`internal/engine/reopen.go` 按原输入和代次进入恢复检查，`recover.go`、`resume.go` 保留核对与名额限制。指定的追问者只有追问权。复核失效只撤销原单，原输入仍符合当前准入且无人承接时回到 Eval。原先启动的旧成果只查回执，不重发。
+
+合成入口标记混合输入后，按保存的明确语法分别核对停止和新请求。控制账本与接单账本各用一次原事件键，停止决定先提交。拒绝乙不影响甲。通过 `tests/integration/reopen_test.go` 核对接续、拒绝、迟到与实际收件。
+
 ### 生产切片与归属 · 2026-12-13 复核
 
 遵循[共用布局](../004-local-cloud-continuity/plan.md#project-structure)。依赖 F01 的工单、Policy 版本检查、操作登记、唯一工作区和 Outbox；不另建账本或第二套执行权。先用可计数的替身验证，真实客户端联验依赖 F02，双机联验依赖 F04，不能反过来阻塞本地控制实现。

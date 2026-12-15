@@ -28,11 +28,18 @@ type Recovery struct {
 // Recover 逐单接续。原回复独立对账，无需唤醒 Worker。设备查询不持有调度锁、
 // 工单锁或写事务，返回后以原代次和当前控制状态决定能否创建下一次尝试。
 func (q *Scheduler) Recover(ctx context.Context, id int64, p RecoveryPlan) (Recovery, error) {
+	return q.recoverAt(ctx, id, p, 0)
+}
+
+func (q *Scheduler) recoverAt(ctx context.Context, id int64, p RecoveryPlan, expected int64) (Recovery, error) {
 	var result Recovery
 	s := q.ledger
 	r, err := s.Restart(ctx, id)
 	if err != nil {
 		return result, err
+	}
+	if expected != 0 && expected != r.Epoch {
+		return result, protocol.ErrConsumed
 	}
 	result.Reason = r.Phase
 	result.Checkpoint, err = s.WorkerCheckpoint(ctx, id)
