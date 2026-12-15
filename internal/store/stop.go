@@ -63,18 +63,18 @@ func (s *Store) sealStop(id int64, path string) error {
 // Stop 在同单接收边界内核权。优先取得写通道后不允许许可、策略或业务交接
 // 插入两次核对之间。失败保留单独阻断，只有持久决定可回答 stopped。
 func (s *Store) Stop(ctx context.Context, c domain.Control) (ControlDecision, error) {
-	return s.stopQuestion(ctx, c, "", "", nil)
+	return s.stopQuestion(ctx, c, "", "", nil, nil)
 }
 
 func (s *Store) StopQuestion(ctx context.Context, c domain.Control, question, pause string) (ControlDecision, error) {
-	return s.stopQuestion(ctx, c, question, pause, nil)
+	return s.stopQuestion(ctx, c, question, pause, nil, nil)
 }
 
 func (s *Store) StopIntent(ctx context.Context, r IntentRequest) (ControlDecision, error) {
-	return s.stopQuestion(ctx, r.Control, r.QuestionID, r.PauseID, &r)
+	return s.stopQuestion(ctx, r.Control, r.QuestionID, r.PauseID, &r, nil)
 }
 
-func (s *Store) stopQuestion(ctx context.Context, c domain.Control, question, pause string, intent *IntentRequest) (ControlDecision, error) {
+func (s *Store) stopQuestion(ctx context.Context, c domain.Control, question, pause string, intent *IntentRequest, ref *EvalRef) (ControlDecision, error) {
 	if s.snapshotID != "" {
 		return ControlDecision{}, ErrRestoring
 	}
@@ -106,16 +106,24 @@ func (s *Store) stopQuestion(ctx context.Context, c domain.Control, question, pa
 			return ControlDecision{State: "stale", Reason: "stale_answer"}, nil
 		}
 	}
+	var trigger int64
+	if ref != nil {
+		var err error
+		trigger, c.PolicyRev, err = stopReference(ctx, s.reader, *ref, c)
+		if err != nil {
+			return ControlDecision{}, err
+		}
+	}
 	prior, err := controlReceipt(ctx, s.reader, c)
-	if err == nil {
+	if err == nil && ref == nil {
 		return prior, nil
 	}
 	conflict := errors.Is(err, protocol.ErrConflict)
-	if !conflict && !errors.Is(err, sql.ErrNoRows) {
+	if err != nil && !conflict && !errors.Is(err, sql.ErrNoRows) {
 		return ControlDecision{}, err
 	}
 	var path string
-	if !conflict {
+	if !conflict && err != nil {
 		d, err := evaluateControl(ctx, s.reader, c)
 		if err != nil {
 			return ControlDecision{}, err
@@ -141,6 +149,11 @@ func (s *Store) stopQuestion(ctx context.Context, c domain.Control, question, pa
 		}
 		if err == nil && intent != nil && d.State != "conflict" {
 			err = saveIntent(tx, *intent, question)
+		}
+		if err == nil && ref != nil {
+			if _, err = tx.Exec("UPDATE evals SET status='committed' WHERE eval_id=?", ref.EvalID); err == nil {
+				_, err = decide(ctx, tx, trigger, c.PolicyRev, ref.EvalID, "ignored", "control_"+d.State)
+			}
 		}
 		return err
 	}, nil)

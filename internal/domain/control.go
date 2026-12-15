@@ -64,7 +64,7 @@ func EvaluateControl(c Control, s ControlScope) (bool, string) {
 			return false, "source_denied"
 		}
 	default:
-		if c.Source == "ctl" || !p.Enabled || c.Source != p.Source || c.Source != s.Source || c.Repository != p.Repository || c.Repository != s.Repository || c.Thread != s.Thread || !validID(c.Thread) || p.Scope != s.Scope {
+		if c.Source == "ctl" || !p.Watches(c.Thread) || c.Source != p.Source || c.Source != s.Source || c.Repository != p.Repository || c.Repository != s.Repository || c.Thread != s.Thread || !validID(c.Thread) || p.Scope != s.Scope {
 			return false, "source_denied"
 		}
 	}

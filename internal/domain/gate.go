@@ -10,10 +10,22 @@ type Policy struct {
 	Repository  string
 	Scope       string
 	MaxStrength Strength
+	Conditions
+}
+
+// Conditions 由受信配置给出。零值保持旧版单请求人显式名单，推断接单默认关闭。
+type Conditions struct {
+	Auto, RuleDisabled     bool
+	Disqualified, Delisted bool
+	UnwatchedThread        string
+}
+
+func (p Policy) Watches(thread string) bool {
+	return p.Enabled && thread != "" && p.UnwatchedThread != thread
 }
 
 func (p Policy) Valid() bool {
-	return validID(p.RuleID) && validID(p.Source) && validID(p.AgentID) && validID(p.Requester) &&
+	return (p.UnwatchedThread == "" || validID(p.UnwatchedThread)) && validID(p.RuleID) && validID(p.Source) && validID(p.AgentID) && validID(p.Requester) &&
 		p.AgentID != p.Requester && validID(p.Repository) && validScope(p.Scope) &&
 		(p.MaxStrength == Read || p.MaxStrength == Patch)
 }
@@ -47,7 +59,7 @@ func Gate(p Policy, e Event, h History) Admission {
 		return Admission{Replay, "already_processed"}
 	case !p.Valid():
 		return Admission{Deny, "invalid_policy"}
-	case !p.Enabled:
+	case !p.Watches(e.Thread):
 		return Admission{Deny, "source_disabled"}
 	case e.Key.Source != p.Source:
 		return Admission{Deny, "source_denied"}
@@ -55,7 +67,7 @@ func Gate(p Policy, e Event, h History) Admission {
 		return Admission{Deny, "self_message"}
 	case e.AuthorKind != Human:
 		return Admission{Deny, "not_human"}
-	case e.AuthorID != p.Requester:
+	case e.AuthorID != p.Requester || p.Disqualified || p.Delisted:
 		return Admission{Deny, "actor_denied"}
 	case e.Key.Repository != p.Repository:
 		return Admission{Deny, "repository_denied"}
@@ -63,8 +75,12 @@ func Gate(p Policy, e Event, h History) Admission {
 		return Admission{Deny, "scope_denied"}
 	case e.Strength > p.MaxStrength:
 		return Admission{Deny, "strength_denied"}
+	case e.Kind == Inferred && (!p.Auto || p.RuleDisabled):
+		return Admission{Deny, "automatic_disabled"}
 	case h.Owned:
 		return Admission{FollowUp, "owned_thread"}
+	case e.Kind == Inferred:
+		return Admission{Assess, "inferred"}
 	case e.Kind == Comment:
 		return Admission{FollowUp, "comment"}
 	default:

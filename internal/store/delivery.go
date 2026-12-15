@@ -67,7 +67,7 @@ func deliveryState(ctx context.Context, tx *sql.Tx, key string, now time.Time) (
 	if err != nil {
 		return d, false, err
 	}
-	if attentionKind(r.Kind) && !attentionAllowed || !attentionKind(r.Kind) && (!p.Enabled || p.Source != r.Destination.Source || p.Repository != r.Destination.Repository || p.Requester != r.Destination.Audience || p.Scope != r.Scope || p.MaxStrength < r.Strength) {
+	if attentionKind(r.Kind) && !attentionAllowed || !attentionKind(r.Kind) && (!p.Watches(r.Destination.Thread) || p.Disqualified || p.Delisted || p.Source != r.Destination.Source || p.Repository != r.Destination.Repository || p.Requester != r.Destination.Audience || p.Scope != r.Scope || p.MaxStrength < r.Strength) {
 		d.State = "held"
 		d.Reason = "source_or_audience_disabled"
 		return d, false, nil

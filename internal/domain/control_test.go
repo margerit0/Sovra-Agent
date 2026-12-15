@@ -3,7 +3,7 @@ package domain
 import "testing"
 
 func TestControlGate(t *testing.T) {
-	p := Policy{"rule", true, "source", "agent", "alice", "repo", "file", Patch}
+	p := Policy{RuleID: "rule", Enabled: true, Source: "source", AgentID: "agent", Requester: "alice", Repository: "repo", Scope: "file", MaxStrength: Patch}
 	s := ControlScope{Policy: p, PolicyRev: 1, GrantRev: 2, Owner: "owner", Requester: "alice", Source: "source", Repository: "repo", Scope: "file", Thread: "topic", Strength: Patch, Active: true, PauseID: "p2", PausedBy: "alice", Grants: []ControlGrant{{"bob", 1, "pause"}, {"bob", 2, "stop"}}}
 	for _, direct := range []bool{false, true} {
 		s.Ticket = 1

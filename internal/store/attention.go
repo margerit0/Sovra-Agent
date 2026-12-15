@@ -299,7 +299,7 @@ func attentionDelivery(ctx context.Context, db rowReader, r Reply) (bool, bool, 
 	if err != nil {
 		return false, false, err
 	}
-	allowed := p.Enabled && p.Source == r.Destination.Source && p.Repository == r.Destination.Repository && p.Scope == r.Scope && p.Requester == r.Destination.Audience && p.MaxStrength >= r.Strength
+	allowed := p.Watches(r.Destination.Thread) && !p.Disqualified && !p.Delisted && p.Source == r.Destination.Source && p.Repository == r.Destination.Repository && p.Scope == r.Scope && p.Requester == r.Destination.Audience && p.MaxStrength >= r.Strength
 	return true, allowed, nil
 }
 

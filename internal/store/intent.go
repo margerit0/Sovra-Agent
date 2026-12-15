@@ -31,7 +31,7 @@ func intentFingerprint(r IntentRequest) []byte {
 }
 
 // 原文只来自保存的来源事件。身份不能从正文、模型字段或问题内容推导。
-func (s *Store) ControlInput(ctx context.Context, trigger int64, c domain.Control) (domain.Event, error) {
+func (s *Store) ControlCandidate(ctx context.Context, trigger int64, c domain.Control) (domain.Event, error) {
 	if s.snapshotID != "" {
 		return domain.Event{}, ErrRestoring
 	}
@@ -43,11 +43,19 @@ func (s *Store) ControlInput(ctx context.Context, trigger int64, c domain.Contro
 		c.Actor.ID != e.AuthorID || c.Actor.Kind != e.AuthorKind || e.AuthorKind == domain.Human && !c.Actor.Human() {
 		return domain.Event{}, protocol.ErrDenied
 	}
+	return e, nil
+}
+
+func (s *Store) ControlInput(ctx context.Context, trigger int64, c domain.Control) (domain.Event, error) {
+	e, err := s.ControlCandidate(ctx, trigger, c)
+	if err != nil {
+		return e, err
+	}
 	_, p, err := currentPolicy(ctx, s.reader)
 	if err != nil {
 		return e, err
 	}
-	if !p.Enabled || p.Source != e.Key.Source || p.Repository != e.Key.Repository {
+	if !p.Watches(e.Thread) || p.Source != e.Key.Source || p.Repository != e.Key.Repository {
 		return domain.Event{}, protocol.ErrDenied
 	}
 	return e, nil
@@ -155,7 +163,7 @@ func targetAudience(ctx context.Context, db rowReader, c domain.Control) (bool, 
 	if err != nil {
 		return false, err
 	}
-	if !c.Actor.Human() || c.Actor.ID == p.AgentID || !c.Visible || c.Direct || !p.Enabled || c.Source != p.Source || c.Repository != p.Repository {
+	if !c.Actor.Human() || c.Actor.ID == p.AgentID || !c.Visible || c.Direct || !p.Watches(c.Thread) || c.Source != p.Source || c.Repository != p.Repository {
 		return false, nil
 	}
 	var owner string
@@ -163,7 +171,7 @@ func targetAudience(ctx context.Context, db rowReader, c domain.Control) (bool, 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}
-	if c.Actor.ID == owner || c.Actor.ID == p.Requester && c.Actor.ID != p.AgentID {
+	if c.Actor.ID == owner || c.Actor.ID == p.Requester && !p.Disqualified && !p.Delisted {
 		return true, nil
 	}
 	var grants string

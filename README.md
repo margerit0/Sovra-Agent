@@ -32,6 +32,8 @@ F03:T044 在[一次一问的隔离路径](specs/003-task-control-recovery/quicks
 
 F03:T045 在同一账本按已保存正文处理明确控制语法：目标唯一且有权的“停一下”原子提交暂停和唯一问题；取消、恢复和永久停止分别核权。运行 `go test -race -v -count=1 -run '^TestControlContract|^TestIntent' ./tests/contract` 重放全部 17 例与风险场景，核对状态顺序和实际收件。任意自然语言、真实身份、渠道与 CLI 装配仍未验收。
 
+F03:T046 的[规则切版验证](specs/003-task-control-recovery/quickstart.md#b06-规则切版与正常结单)覆盖在途接单和叫停。运行 `go test -race -v -count=1 -run "^TestB06Policy" ./internal/engine` 可检查连续切版、受影响工单的说明与原回执核对。
+
 F02:T038 从同一入口提供[供应商管理](specs/002-provider-subscription/quickstart.md#b03-供应商管理)。维护者可核对配置和用量、指定角色偏好与单项配置、改选并管理费用许可和预算。工单权限不授予管理或查看权。运行 `go test -race -count=1 -run TestProvider ./internal/control` 复现，无需账号。
 
 F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/quickstart.md#go-目标限定结构化交接)的双端隔离验证。切换供应商时只给出获准的摘要与引用，展开时重新核权，原测试按原 ID 跟踪。运行 `go test -count=1 -v -timeout=180s -run '^TestHandoff' ./internal/engine` 复现。另见[许可生效边界修复与历史故障记录](specs/002-provider-subscription/quickstart.md#t036-费用许可时刻回归)。真实账号、费用和跨机尚未验收。

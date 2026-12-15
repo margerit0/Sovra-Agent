@@ -73,12 +73,21 @@ func gate(ctx context.Context, tx *sql.Tx, p domain.Policy, e domain.Event) (dom
 
 // BeginEval 先提交主会话输入和尝试，再交给 Router。nil 表示无新评估可启动。
 func (s *Store) BeginEval(ctx context.Context, id int64) (*Assessment, Outcome, error) {
+	return s.beginEval(ctx, id, nil)
+}
+func (s *Store) beginEval(ctx context.Context, id int64, stop *domain.Control) (*Assessment, Outcome, error) {
 	var a *Assessment
 	var o Outcome
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
 		o, err = outcome(ctx, tx, id)
-		if err != nil || o.State != "pending" {
+		if err != nil {
+			return err
+		}
+		if err = bindStop(tx, id, stop, o.State); err != nil {
+			return err
+		}
+		if o.State != "pending" {
 			return err
 		}
 		e, err := loadEvent(ctx, tx, id)
@@ -98,7 +107,10 @@ func (s *Store) BeginEval(ctx context.Context, id int64) (*Assessment, Outcome, 
 		if err != nil {
 			return err
 		}
-		g, err := gate(ctx, tx, p, e)
+		g := domain.Admission{Route: domain.Assess, Reason: "stop"}
+		if stop == nil {
+			g, err = gate(ctx, tx, p, e)
+		}
 		if err != nil {
 			return err
 		}
@@ -166,6 +178,9 @@ func (s *Store) FinishEval(ctx context.Context, suggestion Proposal) (Outcome, e
 		}
 		e, err := loadEvent(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		if err = bindStop(tx, id, nil, "evaluating"); err != nil {
 			return err
 		}
 		g, err := gate(ctx, tx, p, e)

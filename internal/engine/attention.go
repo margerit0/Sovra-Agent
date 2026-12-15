@@ -88,6 +88,9 @@ func attentionText(prefix, scope string, c store.AttentionContent) (string, erro
 		}
 		return prefix + question, nil
 	}
+	if c.Kind == "policy_change" {
+		return fmt.Sprintf("%s接单规则第 %s 版已变更，原请求不再满足接单条件。本单保留原授权，每次操作仍须核权。", prefix, c.Resource), nil
+	}
 	if c.Phase != "" {
 		phases := map[string]string{"queued": "排队", "running": "执行中", "reconciling": "等待核对", "waiting": "等待条件", "review": "待审查", "blocked": "受阻", "failed": "失败", "closed": "正常结束", "paused": "已暂停"}
 		phase, ok := phases[c.Phase]

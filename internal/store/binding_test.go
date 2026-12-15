@@ -222,7 +222,7 @@ func TestBindingMigrationFrom008(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 27 || s.origin != origin {
+	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 28 || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	in, o := bindingInput("profile-a")

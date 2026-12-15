@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 
 	"sovra/internal/domain"
@@ -16,8 +17,12 @@ var (
 func currentPolicy(ctx context.Context, tx rowReader) (int64, domain.Policy, error) {
 	var rev int64
 	var p domain.Policy
-	err := tx.QueryRowContext(ctx, `SELECT revision,rule_id,enabled,source,agent_id,requester,repository,scope,max_strength
- FROM policy_versions ORDER BY revision DESC LIMIT 1`).Scan(&rev, &p.RuleID, &p.Enabled, &p.Source, &p.AgentID, &p.Requester, &p.Repository, &p.Scope, &p.MaxStrength)
+	var conditions string
+	err := tx.QueryRowContext(ctx, `SELECT revision,rule_id,enabled,source,agent_id,requester,repository,scope,max_strength,conditions
+ FROM policy_versions ORDER BY revision DESC LIMIT 1`).Scan(&rev, &p.RuleID, &p.Enabled, &p.Source, &p.AgentID, &p.Requester, &p.Repository, &p.Scope, &p.MaxStrength, &conditions)
+	if err == nil {
+		err = json.Unmarshal([]byte(conditions), &p.Conditions)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNoPolicy
 	}
@@ -34,19 +39,26 @@ func (s *Store) SetPolicy(ctx context.Context, expected int64, p domain.Policy) 
 	}
 	var rev int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		current, _, err := currentPolicy(ctx, tx)
+		current, old, err := currentPolicy(ctx, tx)
 		if err != nil && !errors.Is(err, ErrNoPolicy) {
 			return err
 		}
 		if current != expected {
 			return ErrStale
 		}
-		err = tx.QueryRowContext(ctx, `INSERT INTO policy_versions(rule_id,enabled,source,agent_id,requester,repository,scope,max_strength)
- VALUES(?,?,?,?,?,?,?,?) RETURNING revision`, p.RuleID, p.Enabled, p.Source, p.AgentID, p.Requester, p.Repository, p.Scope, p.MaxStrength).Scan(&rev)
+		data, err := json.Marshal(p.Conditions)
 		if err != nil {
 			return err
 		}
-		return invalidateRunning(tx, "policy_changed")
+		err = tx.QueryRowContext(ctx, `INSERT INTO policy_versions(rule_id,enabled,source,agent_id,requester,repository,scope,max_strength,conditions)
+ VALUES(?,?,?,?,?,?,?,?,?) RETURNING revision`, p.RuleID, p.Enabled, p.Source, p.AgentID, p.Requester, p.Repository, p.Scope, p.MaxStrength, string(data)).Scan(&rev)
+		if err != nil {
+			return err
+		}
+		if err = invalidateRunning(tx, "policy_changed"); err != nil {
+			return err
+		}
+		return policyChanges(tx, rev, old, p)
 	})
 	if err != nil {
 		return 0, err
