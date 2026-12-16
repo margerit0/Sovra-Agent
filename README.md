@@ -88,10 +88,10 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 │   ├── domain/                         # 来源事件、业务键与确定性准入
 │   ├── engine/                         # 评估、派工、模型准备/出口、角色改选、逐次核权交接与回复编排
 │   ├── local/                          # 非敏感配置引用、唯一 Engine 与本机用户旅程装配
-│   ├── protocol/                       # 全本地操作、执行尝试、登记回执与 Runner 消息校验
+│   ├── protocol/                       # 全本地操作、执行尝试、登记回执与 Runner 消息校验、设备双向认证
 │   ├── provider/                       # 配置与改选意图、用量、费用许可、预算及 Codex/Claude 文本协议
 │   ├── runner/                         # 获准观测、独立角色进程、受限 MCP 桥与隔离 Git 工具
-│   ├── store/                          # SQLite、绑定修订、持久冻结、许可/预算、交接事实、预留结算与恢复保护
+│   ├── store/                          # SQLite、设备信任、绑定修订、持久冻结、许可/预算、交接事实、预留结算与恢复保护
 │   └── source/github/                  # Issue 与评论只读补收、身份核对和授权投递
 ├── tests/contract/                     # 本地操作、重投、撤权、预算与 Runner 消息契约
 ├── tests/integration/                  # 受控输入、真实账本与进程恢复
@@ -196,7 +196,7 @@ Windows 可另用 PowerShell 7.2+ 运行 [ADR 005 直接控制入口试验](spec
 pwsh -NoProfile -File spikes/task_control_recovery/test_local_pipe.ps1
 ```
 
-[F04 设备连接隔离验证](specs/004-local-cloud-continuity/quickstart.md#b10-隔离验证)已在 Windows 和 WSL 运行。F04:T001 的消息校验覆盖三份契约样例和 64 KiB 边界。
+[F04 设备连接隔离验证](specs/004-local-cloud-continuity/quickstart.md#b10-隔离验证)已在 Windows 和 WSL 运行。F04:T001 的消息校验覆盖三份契约样例和 64 KiB 边界。T002 在临时证书下验证控制与正文两路绑定、轮换和撤销。
 
 F04 已有[生产任务清单](specs/004-local-cloud-continuity/tasks.md)，未执行双机验收。以下命令检查规划产物并复现 [ADR 002](docs/adr/002-storage.md) 的 SQLite 锁竞争与进程中断试验。[验证指南](specs/004-local-cloud-continuity/quickstart.md)另有 12 组时序样例的静态校验和 SQLite 顺序试验，不用真实账号。
 

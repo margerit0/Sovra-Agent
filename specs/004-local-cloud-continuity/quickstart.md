@@ -162,3 +162,13 @@ go test -race -count=1 -v -run '^TestB10Envelope$|^TestOriginalCall' ./tests/con
 ```
 
 旧路径用普通 JSON 映射时，后一个合法动作会覆盖前一个未知动作，两种歧义都被放行。新入口先核字段集，再核值、动作和方向。三份契约样例通过。含汉字的分片流与 gzip 解压流分别累计 65535、65536、65537 字节，前两者通过，超限、截断、非法 UTF-8、重复键、大小写歧义及未知动作均拒绝。校验通过不授予执行权。
+
+### T002 设备信任
+
+```text
+go test -race -count=1 -v -run '^TestB10Trust$|Migration|^TestGitHubLegacy' ./internal/protocol ./internal/store ./internal/engine ./tests/integration
+```
+
+仅验证证书链时，未配对设备在两个入口各送达一次。现在由受信宿主显式配对，控制及正文各自握手。未配对、服务名或指纹错误、伪造转发头均未送达，重定向目标实收为零。保持两路响应在途，实际观察 TLS 会话恢复，换钥和撤销后两路都中断，旧证书不能重用。此处用两个 HTTPS 路径测试握手和中断，不涉及正文授权或发布。
+
+旧库测试需移除新增的设备对象再还原旧版本号。保留版本、原数据与回滚断言，生产迁移仍拒绝同名表冲突。

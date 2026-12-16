@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"sovra/internal/provider"
+	"sovra/internal/store/testschema"
 )
 
 const dropGrantSchema = dropChargeSchema + "DROP TABLE provider_paid_grant_history; DROP TABLE provider_budget_history; DROP TABLE provider_paid_grants; DROP TABLE provider_budget_policies; DROP TABLE provider_management_operations;"
@@ -312,7 +313,7 @@ func TestPaidGrantStoreMigrationFrom012AndFailure(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 30 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != testschema.Version || s.origin != origin {
 		t.Fatal(version, err)
 	}
 	saved, err := s.Usage(t.Context(), req.Target.RequestID)

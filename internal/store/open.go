@@ -31,6 +31,7 @@ var ErrActive = errors.New("已有活动 Engine")
 var migrations embed.FS
 
 type Store struct {
+	links                 deviceLinks
 	writer, reader        *sql.DB
 	lock                  *os.File
 	lifecycle             sync.RWMutex
@@ -114,6 +115,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 }
 
 func (s *Store) Close() error {
+	s.links.Lock()
+	defer s.links.Unlock()
+	s.links.drop("")
 	s.outlets.Lock()
 	defer s.outlets.Unlock()
 	s.priority.Lock()

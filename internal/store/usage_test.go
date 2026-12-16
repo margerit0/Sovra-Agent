@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"sovra/internal/provider"
+	"sovra/internal/store/testschema"
 )
 
 const dropUsageSchema = dropCodexSchema + "DROP TABLE provider_usage_freezes; DROP TABLE provider_usage_checks; DROP TABLE provider_usage_evidence; DROP TABLE provider_usage_evidence_keys; DROP TABLE provider_usage_requests;"
@@ -296,7 +297,7 @@ func TestUsageMigrationFrom009KeepsBindingAndOrigin(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 30 || s.origin != origin {
+	if err := s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != testschema.Version || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	got, err := s.Bind(t.Context(), ref, in, &obs)

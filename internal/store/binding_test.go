@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"sovra/internal/provider"
+	"sovra/internal/store/testschema"
 )
 
 func bindingInput(id string) (provider.SelectionInput, provider.Observation) {
@@ -222,7 +223,7 @@ func TestBindingMigrationFrom008(t *testing.T) {
 	}
 	s = mustOpen(t, loc)
 	var version int
-	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 30 || s.origin != origin {
+	if err = s.reader.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != testschema.Version || s.origin != origin {
 		t.Fatal(version, s.origin, err)
 	}
 	in, o := bindingInput("profile-a")
