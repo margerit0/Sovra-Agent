@@ -12,7 +12,7 @@
 
 从 F01 的本地消息开始，远程不能改变同一动作的身份或授权。
 
-- [ ] T001 [P] 在 `internal/protocol/envelope.go` 严格校验版本、方向、动作和完整 UTF-8 JSON；验：`tests/contract/envelope_test.go` 读取 `specs/004-local-cloud-continuity/contracts/runner.md` 三例，核 65535/65536/65537 字节、分片多字节及解压累计，重复键、大小写歧义、缺字段、未知动作拒绝。〔US-004；FR-001、FR-002；SC-002；AC-03、AC-04；依赖：F01:T021；隔离〕
+- [X] T001 [P] 在 `internal/protocol/envelope.go` 严格校验版本、方向、动作和完整 UTF-8 JSON；验：`tests/contract/envelope_test.go` 读取 `specs/004-local-cloud-continuity/contracts/runner.md` 三例，核 65535/65536/65537 字节、分片多字节及解压累计，重复键、大小写歧义、缺字段、未知动作拒绝。〔US-004；FR-001、FR-002；SC-002；AC-03、AC-04；依赖：F01:T021；隔离〕
 
 ### Phase 2 · 先确认哪台设备可以继续
 
