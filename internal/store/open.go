@@ -84,6 +84,9 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 			return ErrRestoring
 		}
 		if role == "active" {
+			if _, err := tx.Exec("UPDATE device_connections SET state='closed' WHERE state='online'"); err != nil {
+				return err
+			}
 			if err := s.loadStopHolds(tx); err != nil {
 				return err
 			}

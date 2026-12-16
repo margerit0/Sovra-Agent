@@ -16,7 +16,8 @@ import (
 // deviceLinks 与活动库共生。绑定、换钥和撤销串行，锁内只关底层套接字，不等 TLS 对端。
 type deviceLink struct {
 	protocol.Device
-	expiry *time.Timer
+	expiry     *time.Timer
+	generation int64
 }
 type deviceLinks struct {
 	sync.Mutex
@@ -115,7 +116,8 @@ func (s *Store) BindDevice(ctx context.Context, conn net.Conn, cert string, expi
 	if _, exists := s.links.live[conn]; exists || !expires.After(time.Now()) {
 		return protocol.ErrDenied
 	}
-	s.links.live[conn] = deviceLink{d, time.AfterFunc(time.Until(expires), func() {
+	s.links.live[conn] = deviceLink{Device: d, expiry: time.AfterFunc(time.Until(expires), func() {
+		s.CloseControl(conn)
 		s.UnbindDevice(conn)
 		conn.Close()
 	})}

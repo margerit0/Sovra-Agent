@@ -91,6 +91,8 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/protocol/trust.go` 复核两路 mTLS 身份，`internal/store/device.go` 和迁移 031 保存指纹、信任版本及范围。私钥由原宿主持有。`trust_test.go` 用 `internal/protocol/testcert/` 的临时证书核在途连接。三组旧库升级测试共用 `internal/store/testschema/` 还原新增表之前的结构，目标版本由测试独立声明。
 
+`internal/protocol/control.go` 使用 Go 标准库处理 WSS 文本消息、分片和串行写入，不协商压缩扩展，候选库仍可另评。`internal/store/connection.go` 和迁移 032 在同一账本持久换代、分方向登记与审计冲突。`control_test.go` 覆盖帧与下行边界，`tests/contract/register_test.go` 在回环实测换代和提交失败。设备连接不授予人工管理或派工权。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

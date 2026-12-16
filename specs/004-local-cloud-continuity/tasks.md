@@ -21,7 +21,7 @@
 - [X] T002 在 `internal/protocol/trust.go`、`internal/store/device.go` 实现显式配对、设备私钥留机、两路 mTLS 及信任轮换；验：`internal/protocol/trust_test.go` 覆盖错服务、未配对、假转发头、重定向、撤销及 TLS 恢复，失信中止存量连接和正文，不降级。〔US-004、US-020；FR-001、FR-009；SC-002、SC-007；AC-03、AC-05；依赖：T001；隔离〕
   - 按 [data-model.md](data-model.md)：`Device.device_id`、`Device.cert_ref`、`Device.trust_rev`、`Device.roles`、`Device.workspace_refs`、`Device.disabled_at`。
 
-- [ ] T003 在 `internal/protocol/control.go`、`internal/store/connection.go` 实现 Runner 主动连出 WSS，注册取能力交集并持久换代；验：`tests/contract/register_test.go` 零代次仅注册、失败不挤掉旧连接、旧关闭无效，按方向去重，持久后才 recorded，不对回执再发回执、不据此推进执行。〔US-004、US-020；FR-002、FR-009；SC-002、SC-007；AC-03、AC-05；依赖：T002；隔离〕
+- [X] T003 在 `internal/protocol/control.go`、`internal/store/connection.go` 实现 Runner 主动连出 WSS，注册取能力交集并持久换代；验：`tests/contract/register_test.go` 零代次仅注册、失败不挤掉旧连接、旧关闭无效，按方向去重，持久后才 recorded，不对回执再发回执、不据此推进执行。〔US-004、US-020；FR-002、FR-009；SC-002、SC-007；AC-03、AC-05；依赖：T002；隔离〕
   - 按 [data-model.md](data-model.md)：`Connection.device_id`、`Connection.generation`、`Connection.trust_rev`、`Connection.observed_at`、`Connection.state`、`Connection.capability_rev`。
 
 ### Phase 3 · US1 / US-004 合盖后仍能接新任务和看到进度
