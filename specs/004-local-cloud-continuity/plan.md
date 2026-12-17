@@ -99,6 +99,8 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/engine/deadline.go` 接收 Engine 的确认时刻与宽限配置，`internal/store/loss.go` 和迁移 033 保存一次失联及各角色的候选决定。用 `tests/contract/handoff_test.go` 逐行回放契约。
 
+`internal/engine/continue.go` 与 `internal/store/continue.go` 在迁移 034 的角色记录上复用 Eval、Assignment、输入游标和原绑定。失联时限制原评估、Worker、常规恢复和模型出口，按原单串行交接。由 `tests/integration/continuation_test.go` 验旧决定、缺路径、重启和回滚。两次迁移同步维护 `internal/store/testschema/legacy.go`。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

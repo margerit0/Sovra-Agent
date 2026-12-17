@@ -14,10 +14,12 @@ type Loss struct {
 	ID, Generation, DetectedAt, GraceSeconds, DueAt int64
 	Device, Reason, State                           string
 }
+
 type RoleKey struct {
 	Ref   string
 	Epoch int64
 }
+
 type Continuation struct {
 	Loss
 	RoleKey
@@ -75,7 +77,7 @@ func (s *Store) DetectLoss(ctx context.Context, id string, gen int64, now time.T
 			if r.Ref == "" || r.Epoch <= 0 {
 				return protocol.ErrDenied
 			}
-			if _, err = tx.Exec("INSERT INTO continuations VALUES(?,?,?,'pending',NULL,?) ON CONFLICT(loss_id,role_ref,prior_epoch) DO NOTHING", key, r.Ref, r.Epoch, rand.Text()); err != nil {
+			if _, err = tx.Exec("INSERT INTO continuations(loss_id,role_ref,prior_epoch,state,next_epoch,decision_ref) VALUES(?,?,?,'pending',NULL,?) ON CONFLICT(loss_id,role_ref,prior_epoch) DO NOTHING", key, r.Ref, r.Epoch, rand.Text()); err != nil {
 				return err
 			}
 		}
@@ -143,7 +145,18 @@ func resolveLoss(tx *sql.Tx, d Deadline) (Continuation, error) {
 // 仲裁只决定是否应交接，不能据此启动会话或执行操作。
 func (s *Store) ResolveLoss(ctx context.Context, d Deadline) (Continuation, error) {
 	var c Continuation
-	err := s.write(ctx, func(tx *sql.Tx) error { var err error; c, err = resolveLoss(tx, d); return err })
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		var tracked bool
+		if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM role_sessions WHERE role_ref=? AND epoch=?)", d.Ref, d.Epoch).Scan(&tracked); err != nil {
+			return err
+		}
+		if tracked {
+			return protocol.ErrDenied
+		}
+		var err error
+		c, err = resolveLoss(tx, d)
+		return err
+	})
 	if err != nil {
 		return Continuation{}, err
 	}

@@ -33,7 +33,7 @@
 - [X] T005 [P] [US1] 在 `internal/store/loss.go`、`internal/engine/deadline.go` 持久记录首次失联与期限，按角色和旧代次条件仲裁；验：`tests/contract/handoff_test.go` 按角色适用范围回放 `specs/004-local-cloud-continuity/contracts/handoff-cases.json` 全 12 例，含立即、29/30、9/10 秒、通知提前、重复、同刻两序、暂停和撤权。〔US-004；FR-002、FR-009；SC-002；AC-03、AC-04；依赖：T003；隔离〕
   - 按 [data-model.md](data-model.md)：`Loss.loss_id`、`Loss.device_id`、`Loss.generation`、`Loss.reason`、`Loss.detected_at`、`Loss.grace_s`、`Loss.due_at`、`Loss.state`、`Continuation.loss_id`、`Continuation.role_ref`、`Continuation.prior_epoch`、`Continuation.state`、`Continuation.next_epoch`、`Continuation.decision_ref`。
 
-- [ ] T006 [US1] 在 `internal/engine/continue.go` 在一次短事务中废止旧推进权、提交决定和待发，核角色原绑定、权限、登录与名额；验：`tests/integration/continuation_test.go` 旧判断迟到且三投一单一确认，缺 Router 留事件、缺 Worker 留单，重启不续期、时钟不可信不授权、仅握手不算恢复。〔US-004；FR-002、FR-007、FR-009；SC-001、SC-002；AC-03、AC-04；依赖：T004、T005、F02:T037、F03:T043；隔离〕
+- [X] T006 [US1] 在 `internal/engine/continue.go` 在一次短事务中废止旧推进权、提交决定和待发，核角色原绑定、权限、登录与名额；验：`tests/integration/continuation_test.go` 旧判断迟到且三投一单一确认，缺 Router 留事件、缺 Worker 留单，重启不续期、时钟不可信不授权、仅握手不算恢复。〔US-004；FR-002、FR-007、FR-009；SC-001、SC-002；AC-03、AC-04；依赖：T004、T005、F02:T037、F03:T043；隔离〕
   - 按 [data-model.md](data-model.md)：`RoleSession.role_ref`、`RoleSession.thread_or_ticket`、`RoleSession.attempt_id`、`RoleSession.epoch`、`RoleSession.device_id`、`RoleSession.session_ref`、`RoleSession.binding_rev`、`RoleSession.cursor`、`RoleSession.slot`。
 
 - [ ] T007 [US1] 在 `internal/engine/wait_device.go` 区分独立日志分析和本机待办，按原单回传进度及证据版本；验：`tests/integration/wait_device_test.go` 甲缺文件时仅依赖步骤等待，输入留甲、乙能运行，云端能答历史失败而不报当前通过，设备三次领取仅一次生效。〔US-004；FR-002、FR-003、FR-007；SC-001、SC-003；AC-03、AC-04；依赖：T006、F03:T033；隔离〕

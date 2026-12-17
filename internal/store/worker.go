@@ -32,6 +32,7 @@ func currentWorker(tx *sql.Tx, a protocol.Assignment) error {
 	err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM runnable_tickets t JOIN assignments a ON a.ticket_id=t.id
  JOIN mandates m ON m.id=t.mandate_id JOIN workspace_bindings b ON b.ticket_id=t.id
  WHERE t.id=? AND t.phase='running' AND m.status='valid' AND t.epoch=? AND t.instruction_rev=?
+ AND NOT EXISTS(SELECT 1 FROM detached_roles WHERE attempt_id=a.attempt_id)
  AND a.assignment_id=? AND a.attempt_id=? AND a.epoch=t.epoch AND a.state='active'
  AND a.session_ref=? AND a.runner_id=? AND a.slot=?
  AND b.workspace_id=? AND b.base_ref=? AND b.target=? AND m.repository=? AND m.scope=? AND m.strength=?)`, a.TicketID, a.Epoch, a.Instruction,

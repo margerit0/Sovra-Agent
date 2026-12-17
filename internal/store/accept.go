@@ -101,6 +101,13 @@ func (s *Store) beginEval(ctx context.Context, id int64, stop *domain.Control) (
 		if err = bindStop(tx, id, stop, o.State); err != nil {
 			return err
 		}
+		var detached bool
+		if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM detached_roles WHERE trigger_id=? AND role='router')", id).Scan(&detached); err != nil {
+			return err
+		}
+		if detached {
+			return ErrThreadBusy
+		}
 		if o.State != "pending" {
 			return err
 		}
@@ -162,7 +169,7 @@ func (s *Store) beginEval(ctx context.Context, id int64, stop *domain.Control) (
 func active(ctx context.Context, tx *sql.Tx, ref EvalRef) (int64, int64, error) {
 	var id, rev int64
 	err := tx.QueryRowContext(ctx, `SELECT e.trigger_id,e.policy_rev FROM evals e JOIN triggers r ON r.id=e.trigger_id
- WHERE e.eval_id=? AND e.attempt_id=? AND e.status='running' AND r.state='evaluating'`, ref.EvalID, ref.AttemptID).Scan(&id, &rev)
+ WHERE e.eval_id=? AND e.attempt_id=? AND e.status='running' AND r.state='evaluating' AND NOT EXISTS(SELECT 1 FROM detached_roles WHERE attempt_id=e.attempt_id)`, ref.EvalID, ref.AttemptID).Scan(&id, &rev)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrStale
 	}

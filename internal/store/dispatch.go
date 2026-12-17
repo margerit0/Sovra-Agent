@@ -244,6 +244,14 @@ func priorInput(ctx context.Context, tx *sql.Tx, r provider.UsageRequest) (bool,
 
 func (s *Store) checkDispatch(ctx context.Context, tx *sql.Tx, in Preparation, r provider.UsageRequest, d *Dispatch, at time.Time, sending string) error {
 	t := r.Target
+	var elsewhere bool
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM role_sessions WHERE attempt_id=? AND device_id<>?)", d.AttemptID, t.RunnerID).Scan(&elsewhere); err != nil {
+		return err
+	}
+	if elsewhere {
+		d.pause("runner_changed", "原调用不能交给另一台设备。")
+		return nil
+	}
 	frozen, err := usageFrozen(ctx, tx, t.WorkID, t.Role, t.BindingRevision)
 	if err != nil {
 		return err

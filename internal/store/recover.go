@@ -155,7 +155,7 @@ func (s *Store) RestartAttempt(ctx context.Context, r Restart, limit int) (proto
 			return err
 		}
 		var valid, unknown bool
-		err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM runnable_tickets WHERE id=? AND phase='reconciling' AND epoch=?),
+		err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM runnable_tickets WHERE id=? AND phase='reconciling' AND epoch=? AND NOT EXISTS(SELECT 1 FROM detached_roles WHERE ticket_id=runnable_tickets.id)),
  EXISTS(SELECT 1 FROM worker_inputs WHERE ticket_id=? AND delivery='unknown')`, r.Ticket, r.Epoch, r.Ticket).Scan(&valid, &unknown)
 		if err != nil {
 			return err
