@@ -97,6 +97,8 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/engine/deployment.go` 复用 F01 的逐页补收。设备通过 `internal/runner/presence.go` 停止领取并通知，`internal/store/presence.go` 只看 B10 当前控制代次。由 `tests/integration/wake_test.go` 对照本机唤醒与云端失联。
 
+`internal/engine/deadline.go` 接收 Engine 的确认时刻与宽限配置，`internal/store/loss.go` 和迁移 033 保存一次失联及各角色的候选决定。用 `tests/contract/handoff_test.go` 逐行回放契约。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。
