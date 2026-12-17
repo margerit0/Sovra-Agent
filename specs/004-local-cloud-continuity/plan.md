@@ -123,6 +123,12 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 用 `tests/integration/dirty_workspace_test.go` 将本机未提交的 `rule.json` 设为必要只读依赖，核两个干净对照、云端 cwd、工具机无模型登录、离线等待、三投一次、人工修改和原对话补丁。该受信工具服务在隔离环境内调用同一 Engine，双机传输装配仍归后续任务。
 
+### F04:T013 重连先同步，再核原调用
+
+`internal/store/reconnect.go` 与迁移 039 保存每代连接的控制快照和逐调用核对结果，`worker.go` 在最后操作事务复查同步引用。`internal/runner/reconcile.go` 在原设备的私有独占目录独立记录原调用、内容指纹、运行归属和结果摘要。`internal/engine/reconnect.go` 先同步控制与当前指令，再查询该记录，核清后才完成同步屏障；不重建角色或恢复暂停。旧进程消失和丢记录均保持未知。
+
+`internal/store/recover.go` 允许精确原终态幂等补记；`intent.go` 将待执行的远程意图纳入定向取消。迁移同步更新 `internal/store/testschema/legacy.go`。`tests/integration/reconnect_test.go` 用无账号原进程验证写入半途、测试结束后回执丢失、各三次重连、同键异文、独立记录丢失、控制变动和进程退出。私有记录经过文件同步和替换，当前只证明隔离进程中断恢复，不证明目标设备掉电持久性。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

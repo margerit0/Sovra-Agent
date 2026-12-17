@@ -321,3 +321,9 @@ WSL 仍观察到墙钟回拨。跨重启时间可信度、掉电与物理介质�
 运行 `go test -race -count=1 -run '^TestB14(DirtyWorkspace|ToolOfflineAndAuthority|RemoteBridge|ToolRaceAndLastCheck)$' ./tests/integration`。`red12` 在旧接续路径中双端拒绝原设备读取；`green12`、`risk12` 和最终 `lfB14-journey` 覆盖两类无账号角色、实际 stdio 桥、原设备独有的未提交依赖、读改测及补丁取回。两个对照与云端 cwd 零写入，人工字段保留。三路登记和执行只完成一次，登记后撤权、换代或内容变动均不能执行旧动作。
 
 当前工具端复用同一受信 Engine 的隔离执行点；真实双机、模型与工作区迁移未验收。
+
+### F04:T013 原调用核对与控制同步
+
+运行 `go test -race -count=1 -run '^TestB14Reconnect|^TestB14JournalProcessRestart|^TestRecovery$|Migration' ./...`。双端 `red13` 复现未同步即执行与旧终态拒绝重复核对。`green13initial` 保留私有目录夹具首错，改用构造器建立私有子目录后 `fix13directory` 通过。`green13` 的取消缺口和暂停/停止误带 call_id 已分别修正，`fix13control` 与 `risk13` 通过。详见本机 `.sovra/b14/first-error.md`。
+
+写入半途保持冲突保护，测试已结束但回执丢失则从原设备记录补事实；两断点各重连三次，换消息号不重跑、不切回，不推进新输入游标。新目标先同步，旧结果保留历史。缺记录、原进程消失和异文不解写保护。取消、暂停与永久停止各重连三次仍生效，旧控制快照被拒。独立记录运行标记后退出 81 是合成进程故障注入。核对不授予恢复、写入或发布权限。

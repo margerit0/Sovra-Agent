@@ -59,7 +59,7 @@
 
 独验：写入中与测试后丢回执分别断线，接收改令再重连三次；旧操作未核清前零冲突写入，不自动切回、重做、复活或重发。
 
-- [ ] T013 [P] [US3] 在 `internal/runner/reconcile.go`、`internal/engine/reconnect.go` 先同步指令/控制，再关联 F01 两端原记录，核未启动、运行中、已结束或未知；验：`tests/integration/reconnect_test.go` 重连换消息号只启动一次，异文隔离，丢记录非未执行，迟到不覆盖改令，三类离线控制仍生效。〔US-020；FR-006、FR-008、FR-009；SC-006、SC-007；AC-05；依赖：T009、F03:T043；隔离〕
+- [X] T013 [P] [US3] 在 `internal/runner/reconcile.go`、`internal/engine/reconnect.go` 先同步指令/控制，再关联 F01 两端原记录，核未启动、运行中、已结束或未知；验：`tests/integration/reconnect_test.go` 重连换消息号只启动一次，异文隔离，丢记录非未执行，迟到不覆盖改令，三类离线控制仍生效。〔US-020；FR-006、FR-008、FR-009；SC-006、SC-007；AC-05；依赖：T009、F03:T043；隔离〕
   - 按 [data-model.md](data-model.md)：`Operation.operation_id`、`Operation.ticket_id`、`Operation.call_id`、`Operation.attempt_id`、`Operation.epoch`、`Operation.instruction_rev`、`Operation.workspace_ref`、`Operation.expected_ref`、`Operation.state`、`Operation.cancel`、`Operation.receipt_ref`、`LocalReceipt.device_id`、`LocalReceipt.ticket_id`、`LocalReceipt.operation_id`、`LocalReceipt.call_id`、`LocalReceipt.fingerprint`、`LocalReceipt.state`、`LocalReceipt.ownership_ref`、`LocalReceipt.result_ref`。
 
 - [ ] T014 [US3] 在 `internal/engine/switch_back.go` 复核指定会话后补齐云端进展或重建，其他角色与工具绑定不变；验：`tests/integration/switch_back_test.go` 重连、工具回执、下一轮对话均不切回，手动切回只一有效尝试，已处理输入与在途测试不重放。〔US-020；FR-007、FR-008；SC-006、SC-007；AC-05；依赖：T012、T013；隔离〕

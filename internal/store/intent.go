@@ -205,7 +205,7 @@ func targetAudience(ctx context.Context, db rowReader, c domain.Control) (bool, 
 // 取消只收缩原调用的影响，不需要恢复业务执行权；不将退出请求当成退出事实。
 func cancelControl(tx *sql.Tx, c domain.Control) (string, error) {
 	var state, cancel string
-	err := tx.QueryRow(`SELECT t.state,b.cancellation FROM tool_calls t JOIN background_checks b USING(call_id) WHERE t.ticket_id=? AND t.call_id=?`, c.Ticket, c.CallID).Scan(&state, &cancel)
+	err := tx.QueryRow(`SELECT t.state,coalesce(b.cancellation,'none') FROM tool_calls t LEFT JOIN background_checks b USING(call_id) WHERE t.ticket_id=? AND t.call_id=?`, c.Ticket, c.CallID).Scan(&state, &cancel)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", protocol.ErrDenied
 	}

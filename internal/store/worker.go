@@ -74,6 +74,9 @@ func (s *Store) withCall(ctx context.Context, c protocol.Call, fn func(*sql.Tx, 
 		if err := currentWorker(tx, c.Assignment); err != nil {
 			return err
 		}
+		if err := verifyRemoteAction(ctx, tx, c); err != nil {
+			return err
+		}
 		if session, ok := ctx.Value(roleSessionContext{}).(roleSessionValue); ok {
 			role := session.role
 			if session.live != nil && session.live.Err() != nil {

@@ -128,6 +128,15 @@ func (s *Store) ReconcileCall(ctx context.Context, id int64, key string, fact pr
 	defer f.Unlock()
 	return s.write(ctx, func(tx *sql.Tx) error {
 		fp := c.Fingerprint()
+		var completed bool
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tool_calls t JOIN local_receipts l USING(call_id)
+ WHERE t.ticket_id=? AND t.call_id=? AND t.attempt_id=? AND t.fingerprint=? AND t.state='completed'
+ AND t.result_ref=? AND l.state='completed' AND l.fingerprint=t.fingerprint AND l.result_ref=t.result_ref)`, id, key, c.AttemptID, fp[:], fact.Ref()).Scan(&completed); err != nil {
+			return err
+		}
+		if completed {
+			return nil
+		}
 		var ok bool
 		err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM tool_calls t JOIN local_receipts l USING(call_id)
  WHERE t.ticket_id=? AND t.call_id=? AND t.attempt_id=? AND t.fingerprint=? AND l.fingerprint=t.fingerprint

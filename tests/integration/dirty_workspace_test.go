@@ -27,6 +27,8 @@ type b14Workspace struct {
 	dir, clean, other, cwd string
 	connection             net.Conn
 	generation             int64
+	journal                *runner.LocalJournal
+	journalDir             string
 }
 
 func b14Register(t *testing.T, s *store.Store, workspace string, roles []string) (net.Conn, int64) {
@@ -99,7 +101,16 @@ func b14Work(t *testing.T, client string) *b14Workspace {
 
 func b14Route(t *testing.T, r *b14Workspace) *engine.ToolRoute {
 	t.Helper()
-	device, e := runner.NewRemoteTool(r.x.s, r.b, "runner", r.generation)
+	if r.journal == nil {
+		r.journalDir = filepath.Join(t.TempDir(), "journal")
+		var e error
+		r.journal, e = runner.OpenLocalJournal(r.journalDir, "runner")
+		must(t, e)
+		t.Cleanup(func() { must(t, r.journal.Close()) })
+	}
+	_, e := (engine.Deployment{Cloud: true, Ledger: r.x.s}).Reconnect(t.Context(), r.connection, r.a.TicketID, r.journal)
+	must(t, e)
+	device, e := runner.NewRemoteTool(r.x.s, r.b, "runner", r.generation, r.journal)
 	must(t, e)
 	route, e := engine.NewToolRoute(t.Context(), r.x.s, r.a, device)
 	must(t, e)
@@ -251,7 +262,13 @@ func TestB14RemoteBridge(t *testing.T) {
 			_, gen := b14Register(t, h.s, ws.ID, nil)
 			_, _, e = h.workspace.BindWriter(ctx, h.s, a, "runner", gen, store.WorkspaceBinding{})
 			must(t, e)
-			device, e := runner.NewRemoteTool(h.s, h.workspace, "runner", gen)
+			journal, e := runner.OpenLocalJournal(filepath.Join(t.TempDir(), "journal"), "runner")
+			must(t, e)
+			t.Cleanup(func() { must(t, journal.Close()) })
+			pc, gen := b14Register(t, h.s, ws.ID, nil)
+			_, e = (engine.Deployment{Cloud: true, Ledger: h.s}).Reconnect(ctx, pc, a.TicketID, journal)
+			must(t, e)
+			device, e := runner.NewRemoteTool(h.s, h.workspace, "runner", gen, journal)
 			must(t, e)
 			route, e := engine.NewToolRoute(ctx, h.s, a, device)
 			must(t, e)

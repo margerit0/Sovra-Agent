@@ -2,10 +2,11 @@
 package testschema
 
 // Version 是测试独立断言的目标版本，不从待测迁移目录推导。
-const Version = 38
+const Version = 39
 
 // 先移除设备相关对象，再按各历史版本还原原有工单、费用与收件结构。
-const DropRetention = "DROP TRIGGER evidence_end; DROP INDEX evidence_due; ALTER TABLE cloud_evidence DROP COLUMN reason; ALTER TABLE cloud_evidence DROP COLUMN ended_ms; ALTER TABLE cloud_evidence DROP COLUMN policy_revision; DROP VIEW current_retention; DROP TABLE evidence_retention;"
+const DropReconnect = "DROP TABLE remote_checks; DROP TABLE remote_sync;"
+const DropRetention = DropReconnect + "DROP TRIGGER evidence_end; DROP INDEX evidence_due; ALTER TABLE cloud_evidence DROP COLUMN reason; ALTER TABLE cloud_evidence DROP COLUMN ended_ms; ALTER TABLE cloud_evidence DROP COLUMN policy_revision; DROP VIEW current_retention; DROP TABLE evidence_retention;"
 const DropCloud = DropRetention + "DROP TABLE cloud_evidence;"
 const DropTransfer = DropCloud + "DROP TABLE transfers;"
 const DropDevice = DropTransfer + `DROP TABLE workspace_writers; DROP VIEW detached_roles; DROP TABLE role_dispatch; DROP TABLE role_sessions;
