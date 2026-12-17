@@ -42,6 +42,7 @@ type Store struct {
 	priority              sync.RWMutex   // 控制写入优先于后到的普通业务
 	pendingStops          map[int64]bool // 受 priority 保护，落账未明时只阻断本单
 	fences                sync.Map       // ticket_id -> *sync.Mutex
+	switchBacks           sync.Map       // 原手动请求串行；不阻塞撤权和其他请求
 	origin, snapshotID    string         // Open 后不变；非空 snapshotID 的库永远不是活动写者
 	beginWait, busyWrites atomic.Int64
 }
@@ -271,7 +272,7 @@ func migrate(tx *sql.Tx) error {
 			return err
 		}
 		if _, err = tx.Exec(string(script)); err != nil {
-			return err
+			return fmt.Errorf("迁移 %s：%w", f.Name(), err)
 		}
 		if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", i+1)); err != nil {
 			return err

@@ -62,7 +62,7 @@
 - [X] T013 [P] [US3] 在 `internal/runner/reconcile.go`、`internal/engine/reconnect.go` 先同步指令/控制，再关联 F01 两端原记录，核未启动、运行中、已结束或未知；验：`tests/integration/reconnect_test.go` 重连换消息号只启动一次，异文隔离，丢记录非未执行，迟到不覆盖改令，三类离线控制仍生效。〔US-020；FR-006、FR-008、FR-009；SC-006、SC-007；AC-05；依赖：T009、F03:T043；隔离〕
   - 按 [data-model.md](data-model.md)：`Operation.operation_id`、`Operation.ticket_id`、`Operation.call_id`、`Operation.attempt_id`、`Operation.epoch`、`Operation.instruction_rev`、`Operation.workspace_ref`、`Operation.expected_ref`、`Operation.state`、`Operation.cancel`、`Operation.receipt_ref`、`LocalReceipt.device_id`、`LocalReceipt.ticket_id`、`LocalReceipt.operation_id`、`LocalReceipt.call_id`、`LocalReceipt.fingerprint`、`LocalReceipt.state`、`LocalReceipt.ownership_ref`、`LocalReceipt.result_ref`。
 
-- [ ] T014 [US3] 在 `internal/engine/switch_back.go` 复核指定会话后补齐云端进展或重建，其他角色与工具绑定不变；验：`tests/integration/switch_back_test.go` 重连、工具回执、下一轮对话均不切回，手动切回只一有效尝试，已处理输入与在途测试不重放。〔US-020；FR-007、FR-008；SC-006、SC-007；AC-05；依赖：T012、T013；隔离〕
+- [X] T014 [US3] 在 `internal/engine/switch_back.go` 复核指定会话后补齐云端进展或重建，其他角色与工具绑定不变；验：`tests/integration/switch_back_test.go` 重连、工具回执、下一轮对话均不切回，手动切回只一有效尝试，已处理输入与在途测试不重放。〔US-020；FR-007、FR-008；SC-006、SC-007；AC-05；依赖：T012、T013；隔离〕
 
 - [X] T015 [P] [US3] 在 `internal/store/retention.go` 实现项目、全局、默认期限及按工单提前清理，先拒读再删除与重试；验：`tests/integration/retention_test.go` 对结单及永久停止模拟 7/14/30 天，暂停等待受阻不计时，删除失败、重开和旧备份不复活，基础记录、他单及已取回补丁不删。〔US-020；FR-007；SC-005；AC-05；依赖：T011、F01:T027；隔离〕
   - 按 [data-model.md](data-model.md)：`RetentionPolicy.scope`、`RetentionPolicy.scope_ref`、`RetentionPolicy.revision`、`RetentionPolicy.days`。
