@@ -64,7 +64,7 @@
 
 - [ ] T014 [US3] 在 `internal/engine/switch_back.go` 复核指定会话后补齐云端进展或重建，其他角色与工具绑定不变；验：`tests/integration/switch_back_test.go` 重连、工具回执、下一轮对话均不切回，手动切回只一有效尝试，已处理输入与在途测试不重放。〔US-020；FR-007、FR-008；SC-006、SC-007；AC-05；依赖：T012、T013；隔离〕
 
-- [ ] T015 [P] [US3] 在 `internal/store/retention.go` 实现项目、全局、默认期限及按工单提前清理，先拒读再删除与重试；验：`tests/integration/retention_test.go` 对结单及永久停止模拟 7/14/30 天，暂停等待受阻不计时，删除失败、重开和旧备份不复活，基础记录、他单及已取回补丁不删。〔US-020；FR-007；SC-005；AC-05；依赖：T011、F01:T027；隔离〕
+- [X] T015 [P] [US3] 在 `internal/store/retention.go` 实现项目、全局、默认期限及按工单提前清理，先拒读再删除与重试；验：`tests/integration/retention_test.go` 对结单及永久停止模拟 7/14/30 天，暂停等待受阻不计时，删除失败、重开和旧备份不复活，基础记录、他单及已取回补丁不删。〔US-020；FR-007；SC-005；AC-05；依赖：T011、F01:T027；隔离〕
   - 按 [data-model.md](data-model.md)：`RetentionPolicy.scope`、`RetentionPolicy.scope_ref`、`RetentionPolicy.revision`、`RetentionPolicy.days`。
 
 - [ ] T016 [P] [US3] 在 `internal/source/github/pull.go` 扩展 F01 交付核对，仅对单独获准的目标允许 PR 动作；验：`tests/integration/pull_test.go` 用假服务核仓库、头/基分支、提交、交付标识及已关闭对象，已建沿用，可证未建且仍获准才补做，空查、多义、失权零新增。〔US-020；FR-010；SC-008；AC-05；依赖：T013、F01:T028；隔离〕

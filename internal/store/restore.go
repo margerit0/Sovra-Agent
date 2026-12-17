@@ -16,6 +16,7 @@ const restoreInventory = `INSERT INTO restore_checks(kind,ticket_id,subject,stat
  JOIN decisions d ON d.id=m.decision_id JOIN triggers r ON r.id=d.trigger_id
  UNION ALL SELECT 'reply',ticket_id,key,'unknown' FROM outbox
  UNION ALL SELECT 'call',ticket_id,call_id,'unknown' FROM tool_calls
+ UNION ALL SELECT 'cloud_evidence',ticket_id,id,'missing' FROM cloud_evidence
  UNION ALL SELECT 'evidence',ticket_id,patch_digest,'missing' FROM reports WHERE status='ready'`
 
 type RestoreCheck struct {
@@ -55,6 +56,7 @@ const laterFacts = `SELECT 'mandate',t.id,hex(r.fingerprint),
  UNION ALL SELECT 'call',c.ticket_id,c.call_id,
  CASE WHEN c.state='completed' AND l.state='completed' AND c.result_ref=l.result_ref AND c.result_ref<>'' THEN 'completed' ELSE 'unknown' END,coalesce(c.result_ref,'')
  FROM tool_calls c LEFT JOIN local_receipts l ON c.call_id=l.call_id AND c.ticket_id=l.ticket_id AND c.operation_id=l.operation_id AND c.fingerprint=l.fingerprint
+ UNION ALL SELECT 'cloud_evidence',ticket_id,id,CASE WHEN state='available' THEN 'missing' ELSE state END,'' FROM cloud_evidence
  UNION ALL SELECT 'evidence',ticket_id,patch_digest,'missing','' FROM reports WHERE status='ready'`
 
 // ReconcileRestore 只接受仍可用的同源活动账本。补记已撤权、已发生的事实，不从
@@ -109,6 +111,10 @@ func (s *Store) ReconcileRestore(ctx context.Context, current *Store) error {
 func (c RestoreCheck) apply(tx *sql.Tx) error {
 	var err error
 	switch c.Status {
+	case "inaccessible", "purged":
+		if c.Kind == "cloud_evidence" {
+			_, err = tx.Exec("UPDATE cloud_evidence SET state=? WHERE ticket_id=? AND id=? AND state<>'purged'", c.Status, c.TicketID, c.Subject)
+		}
 	case "revoked", "withdrawn":
 		// 不能据撤权倒推快照中已登记的调用没有启动。
 		_, err = tx.Exec(`UPDATE tickets SET phase='stopped',epoch=epoch+1 WHERE id=? AND phase<>'stopped' AND mandate_id IN
@@ -130,7 +136,7 @@ func (c RestoreCheck) apply(tx *sql.Tx) error {
 	}
 	_, err = tx.Exec(`INSERT INTO restore_checks(kind,ticket_id,subject,status,proof) VALUES(?,?,?,?,?)
  ON CONFLICT(kind,ticket_id,subject) DO UPDATE SET status=excluded.status,proof=excluded.proof
- WHERE restore_checks.status IN ('unknown','missing','pending')`, c.Kind, c.TicketID, c.Subject, c.Status, c.Proof)
+ WHERE restore_checks.status IN ('unknown','missing','pending') OR (excluded.kind='cloud_evidence' AND restore_checks.status='inaccessible' AND excluded.status='purged')`, c.Kind, c.TicketID, c.Subject, c.Status, c.Proof)
 	return err
 }
 

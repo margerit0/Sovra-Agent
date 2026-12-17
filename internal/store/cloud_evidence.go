@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sovra/internal/protocol"
+	"time"
 )
 
 // EvidenceRef 只标识资料和预期接收对象，不携带路径、正文或可复用的授权。
@@ -148,10 +149,11 @@ func (c CloudEvidence) Save(ctx context.Context, r EvidenceRef, transfer string,
 
 func (c CloudEvidence) lookup(ctx context.Context, tx *sql.Tx, r EvidenceRef) (evidenceFile, func(), error) {
 	var file evidenceFile
-	var project string
-	err := tx.QueryRow(`SELECT body_ref,digest,project_ref FROM cloud_evidence
- WHERE ticket_id=? AND id=? AND origin_ref=? AND version_ref=? AND scope_ref=? AND kind=? AND state='available'`,
-		r.TicketID, r.ID, r.Origin, r.Version, r.Scope, r.Kind).Scan(&file.key, &file.digest, &project)
+	var project, state string
+	var expiry sql.NullInt64
+	err := tx.QueryRow(`SELECT body_ref,digest,project_ref,state,expires_at FROM cloud_evidence
+ WHERE ticket_id=? AND id=? AND origin_ref=? AND version_ref=? AND scope_ref=? AND kind=?`,
+		r.TicketID, r.ID, r.Origin, r.Version, r.Scope, r.Kind).Scan(&file.key, &file.digest, &project, &state, &expiry)
 	if err != nil {
 		return file, nil, ErrEvidence
 	}
@@ -163,6 +165,11 @@ func (c CloudEvidence) lookup(ctx context.Context, tx *sql.Tx, r EvidenceRef) (e
 		release()
 		return file, nil, ErrEvidence
 	}
+	_, latest := retentionBounds(c.Ledger.retention.start, time.Now())
+	if state != "available" || expiry.Valid && expiry.Int64 <= latest {
+		release()
+		return file, nil, ErrEvidencePurged
+	}
 	return file, release, nil
 }
 
@@ -173,6 +180,9 @@ func (c CloudEvidence) Read(ctx context.Context, r EvidenceRef) ([]byte, error) 
 		return nil, ErrEvidence
 	}
 	var file evidenceFile
+	if err := s.write(ctx, func(tx *sql.Tx) error { return s.expireEvidence(ctx, tx, r.TicketID) }); err != nil {
+		return nil, ErrEvidence
+	}
 	var data, result []byte
 	for _, final := range []bool{false, true} {
 		var unlock func()
@@ -194,6 +204,9 @@ func (c CloudEvidence) Read(ctx context.Context, r EvidenceRef) ([]byte, error) 
 		})
 		if unlock != nil {
 			unlock()
+		}
+		if errors.Is(err, ErrEvidencePurged) {
+			return nil, ErrEvidencePurged
 		}
 		if err != nil {
 			return nil, ErrEvidence

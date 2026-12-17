@@ -115,6 +115,8 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/engine/cloud_evidence.go` 复用 `handoff.go` 的片段分类和来源递归检查，额外核对受众、范围和完整目标。`internal/store/cloud_evidence.go` 将已发布上传的净化正文分单存入受保护目录，迁移 037 仅记引用和校验信息。`internal/store/transfer.go` 在每次下载检查中复核来源。用 `tests/integration/evidence_test.go` 联验网络、磁盘、答复和撤权，`internal/store/cloud_evidence_test.go` 核升级及回滚。
 
+`internal/store/retention.go` 与迁移 038 在工单首次结束时按项目、全局或默认规则固定正文期限。修订可追溯，重开不重置旧期限。`internal/store/cloud_evidence.go` 在交接前拒绝过期正文，`internal/store/open.go` 启动回收和定时清理，`internal/store/restore.go` 从同源活动库逐项核对清理事实。用 `internal/store/retention_test.go` 验时钟边界与升级回滚，`tests/integration/retention_test.go` 验结束、重开、删除失败、重试、旧备份和交付物保留。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

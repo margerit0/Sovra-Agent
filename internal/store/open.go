@@ -31,6 +31,7 @@ var ErrActive = errors.New("已有活动 Engine")
 var migrations embed.FS
 
 type Store struct {
+	retention             retentionWorker
 	links                 deviceLinks
 	writer, reader        *sql.DB
 	lock                  *os.File
@@ -51,6 +52,7 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{lock: lock}
+	s.retention.start = time.Now()
 	ok := false
 	defer func() {
 		if !ok {
@@ -113,11 +115,18 @@ func Open(ctx context.Context, loc Location) (*Store, error) {
 	if s.reader, err = openPool(ctx, path, true); err != nil {
 		return nil, err
 	}
+	if err = s.startRetention(ctx); err != nil {
+		return nil, err
+	}
 	ok = true
 	return s, nil
 }
 
 func (s *Store) Close() error {
+	if s.retention.cancel != nil {
+		s.retention.cancel()
+		<-s.retention.done
+	}
 	s.links.Lock()
 	defer s.links.Unlock()
 	s.links.drop("")

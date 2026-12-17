@@ -282,3 +282,32 @@ git diff --cached --check
 运行 `go test -race -count=1 -run '^Test(B13|Handoff|B11WaitDevice|StopWithdraw)' ./tests/integration ./internal/store ./tests/contract ./internal/engine`。首次磁盘遍历遇到 Windows 互斥文件锁，`red11b` 排除该锁，核对正文文件、主库及日志。原服务许可不区分必要片段和受众，也没有云端持久正文。原有敏感标记及间接来源撤权过滤有效。
 
 `green11`、`risk11` 以临时证书上传，按单核对四类文件。明示必要且获准才发送，复用交接层的敏感片段过滤。测试另注入未获留存许可的内容和模拟密钥，均未持久保存。来源、工单、版本、目标角色及服务、范围或受众不符均拒绝。间接来源撤权后旧引用及先前发放的下载均不可用，普通交接不能从云端引用派生可绕过核权的摘要。依赖缺口与独立步骤另由 F02 交接和 B11 等待用例覆盖。分类和完整来源清单依赖受信接入端，当前仅验合成数据，重启后须重新建立当前许可。
+
+### F04:T015 到期与提前清理
+
+运行 `go test -race -count=1 -run '^Test(B13Retention|Restore|B06Reopen$|StopWithdraw|.*Migration)' ./internal/store ./internal/engine ./tests/integration`。首次用只读检查连接注入结单失败，改用临时库独立写连接。`red15b` 确认旧实现不计时，到期仍可读，删除故障未先失效，旧副本缺逐项清理记录。`redpolicy` 另确认初版不能追溯采用的规则。`policy15` 核项目 7 天覆盖全局 14 天、仅全局 14 天和默认 30 天。用 SQLite 结束时间核毫秒差和修订，再在临时库平移期限，未修改宿主时钟。
+
+`green15`、`joint15` 核正常结单、永久停止、暂停、等待、受阻、重开、提前清理、文件占位故障、三路重试和恢复。永久停止立即撤执行权，保留期不授予继续执行的权限。活动账本启动及每分钟检查，读取和下载也核期限。运行期间墙钟和单调推算任一先到即拒读，两者均到才执行自动删除。维护者可以提前清理已结束的指定单。删除失败保持不可读，其他单、原工作区和 F01 合成修复的实际补丁、验证结论仍保留。旧快照默认无正文，恢复库保持隔离。旧库缺少结束时间时拒读待核实。
+
+`risk15` 发现云端清理状态误拒原补丁清理证明，已按种类分开。`risk15b` 联验原恢复、停止、重开和双路传输。`red10bytes` 另复现中途撤销后最后一块漏记，补记后核实本地已写 16384 字节且未发布。现场与复验见本机 `.sovra/b13/first-error.md`。
+
+### B13 批末验证
+
+2026-12-17，Windows 11 和 WSL 2，Go 1.27.5。两端各 12 个 B13 顶层用例、21 个子例。普通与竞态每轮 Windows 532 个顶层、WSL 531 个顶层，各 937 个子例。Windows 缺少创建符号链接权限，跳过该子例，WSL 实跑通过。仓库工具 8 项，五套 Python 实验 116 项。另验 12 组时序、三份消息样例、SQLite 交错和回滚。Windows 以 PowerShell 跑回环背压 80 轮，WSL 无原生 pwsh。
+
+首轮 `fullB13-*` 通过后发现迁移 038 的工作区换行与 Git 归档不同。统一 LF 后按原始字节重新冻结并双端完整复验，最终证据见 `lfB13-*`、`audit.json` 和 `eol.json`。273 个文件的清单 SHA-256 为 `7fe372701ba28f38bb090287cc48369914e60ae2fe2dd90ee92bd112906a0ccf`。命令如下。Go 测试增加 `-v -timeout=2400s`，Windows 用 `-p 2`，WSL 用 `-p 3`，竞态全量先 Windows 后 WSL。
+
+```text
+go mod verify
+go test -race -count=1 -run '^TestB13' ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+go vet ./...
+gofmt -l cmd internal tests
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+WSL 仍观察到墙钟回拨。跨重启时间可信度、掉电与物理介质清除仍需另验。本批仅用合成资料、临时证书、隔离仓库和回环，未验真实云机、双机、客户端、外部渠道、第三方留存或 AC-02、AC-03、AC-05。
