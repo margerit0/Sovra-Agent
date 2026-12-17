@@ -66,8 +66,9 @@ func (HandoffMaterial) Format(s fmt.State, _ rune) {
 }
 
 type HandoffAccess struct {
-	Target store.HandoffTarget
-	Routes []provider.Route
+	Evidence EvidencePermit
+	Target   store.HandoffTarget
+	Routes   []provider.Route
 }
 
 func (*HandoffAccess) UnmarshalJSON([]byte) error { return ErrHandoff }
@@ -124,7 +125,8 @@ func (c *HandoffCatalog) Put(ctx context.Context, m HandoffMaterial) error {
 	}
 	if c == nil || !validHandoffRef(m.Ref) || !validHandoffRef(m.WorkID) || !validHandoffRef(m.Origin) ||
 		m.Instruction < 0 || m.ProofRef != "" && !validHandoffRef(m.ProofRef) || !validHandoffParts(m.Summary, maxHandoffSummary) || !validHandoffParts(m.Content, maxHandoffBytes) || len(m.Sources) > maxHandoffItems ||
-		!slices.Contains([]string{"goal", "instruction", "decision", "progress", "change", "command", "result", "todo", "history"}, m.Kind) {
+		m.Kind == "evidence" && (len(m.Content) != 0 || len(m.Summary) != 0 || m.Proof != nil) ||
+		!slices.Contains([]string{"evidence", "goal", "instruction", "decision", "progress", "change", "command", "result", "todo", "history"}, m.Kind) {
 		return ErrHandoff
 	}
 	for _, ref := range m.Sources {
@@ -404,6 +406,7 @@ type handoffProjection struct {
 	readable bool
 }
 type handoffView struct {
+	evidence bool
 	facts    store.HandoffFacts
 	catalog  *HandoffCatalog
 	origins  map[string]store.HandoffOrigin
@@ -421,7 +424,7 @@ func (v *handoffView) project(ref string) handoffProjection {
 	v.visiting[ref] = true
 	defer delete(v.visiting, ref)
 	m, ok := v.catalog.materials[ref]
-	if !ok || !m.available || m.material.WorkID != v.facts.Work.ID {
+	if !ok || !m.available || m.material.Kind == "evidence" && !v.evidence || m.material.WorkID != v.facts.Work.ID {
 		return handoffProjection{}
 	}
 	allowed := slices.ContainsFunc(m.access, func(a HandoffAccess) bool {
@@ -475,7 +478,7 @@ func handoffMaterialState(m HandoffMaterial, o store.HandoffOrigin, f store.Hand
 		return "known", true
 	case "decision":
 		return "known", o.Kind == "trigger" || o.Kind == "report"
-	case "history":
+	case "history", "evidence":
 		return "available", true
 	case "progress", "change", "command", "result":
 		if o.Kind != "call" && o.Kind != "report" || m.Kind == "change" && (o.Kind != "call" || o.Action != protocol.Edit) || m.Kind == "command" && o.Kind != "call" {

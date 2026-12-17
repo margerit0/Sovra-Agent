@@ -11,13 +11,17 @@ import (
 // Transfers 由 Engine 装配。Allowed 只做有界、无 I/O 的当前资料权限检查。
 // Load 在事务外按精确版本取数。Receive 只交给固定的同步内存接收端。
 type Transfers struct {
-	Ledger  *Store
-	Allowed func(protocol.Transfer) bool
-	Load    func(context.Context, protocol.Transfer) ([]byte, error)
-	Receive func(protocol.Transfer, []byte)
+	Ledger   *Store
+	Evidence *EvidenceDownload
+	Allowed  func(protocol.Transfer) bool
+	Load     func(context.Context, protocol.Transfer) ([]byte, error)
+	Receive  func(protocol.Transfer, []byte)
 }
 
 func (g Transfers) Download(ctx context.Context, x protocol.Transfer) ([]byte, error) {
+	if g.Evidence != nil {
+		return (CloudEvidence{g.Ledger, g.Evidence.Filter}).Read(ctx, g.Evidence.Ref)
+	}
 	if g.Load == nil {
 		return nil, protocol.ErrDenied
 	}
@@ -26,12 +30,23 @@ func (g Transfers) Download(ctx context.Context, x protocol.Transfer) ([]byte, e
 
 // Issue 只能由受信宿主在明确批准该内容后调用，传输编号永不复用。
 func (g Transfers) Issue(ctx context.Context, x protocol.Transfer) error {
-	if !x.Valid() || !digestPattern.MatchString(x.Digest) || x.Direction == "upload" && g.Receive == nil || x.Direction == "download" && g.Load == nil {
+	if !x.Valid() || !digestPattern.MatchString(x.Digest) || x.Direction == "upload" && g.Receive == nil || x.Direction == "download" && g.Load == nil && g.Evidence == nil {
 		return protocol.ErrDenied
 	}
+	var release func()
+	defer func() {
+		if release != nil {
+			release()
+		}
+	}()
 	return g.check(ctx, protocol.Device{ID: x.DeviceID}, x.ID, func(tx *sql.Tx, d protocol.Device, now int64) error {
 		if now >= x.ExpiresAt || !g.Allowed(x) {
 			return protocol.ErrDenied
+		}
+		var err error
+		release, err = g.checkDownload(ctx, tx, x)
+		if err != nil {
+			return err
 		}
 		res, err := tx.Exec(`INSERT INTO transfers
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,t.epoch,t.instruction_rev,?,'ready',0 FROM runnable_tickets t JOIN mandates m ON m.id=t.mandate_id
@@ -85,6 +100,12 @@ func (g Transfers) change(ctx context.Context, d protocol.Device, id string, op 
 	var x protocol.Transfer
 	var state string
 	deliver := false
+	var release func()
+	defer func() {
+		if release != nil {
+			release()
+		}
+	}()
 	if d.CertRef == "" {
 		return x, state, protocol.ErrDenied
 	}
@@ -98,6 +119,10 @@ func (g Transfers) change(ctx context.Context, d protocol.Device, id string, op 
 			&x.ID, &x.DeviceID, &x.Generation, &x.TicketID, &x.Direction, &x.Purpose, &x.ContentRef, &x.VersionRef, &x.Size, &x.Digest, &x.ScopeRef, &x.ExpiresAt, &state, &last)
 		if err != nil || !g.Allowed(x) || op != "inspect" && x != want {
 			return protocol.ErrDenied
+		}
+		release, err = g.checkDownload(ctx, tx, x)
+		if err != nil {
+			return err
 		}
 		switch op {
 		case "claim":
