@@ -103,6 +103,10 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/engine/wait_device.go` 复用获准的交接目录。由 `internal/store/wait_device.go` 联结交接决定与 F03 原调用，按设备、版本和当前指令领取。用 `tests/integration/wait_device_test.go` 核对两单名额、历史解释及原单结果。
 
+### B12 角色位置与原工作区
+
+`internal/engine/placement.go` 分别为 Router、Worker 排列候选位置，单独查询工具能力。`internal/store/placement.go` 在登记事务核对当前尝试、改选、设备能力、登录和名额，复用 `internal/store/continue.go` 的订阅检查与迁移 034。由 `tests/integration/placement_test.go` 对照四种客户端搭配、重连及费用边界。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

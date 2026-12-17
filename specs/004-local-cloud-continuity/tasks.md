@@ -42,7 +42,7 @@
 
 独验：用干净检出和同名未授权目录作对照，只在原设备读改测，取回对应版本的补丁；工具机无需模型登录。
 
-- [ ] T008 [P] [US2] 在 `internal/engine/placement.go` 独立选择两角色位置和工具能力；验：`tests/integration/placement_test.go` 新会话本机优先、显式云端、原绑定不重新继承、无登录工具端、四组合替身、额度不足及改选冲突，禁止借用登录态和隐式付费。〔US-019；FR-001、FR-004；SC-004、SC-005；AC-02；依赖：T006、F02:T039；隔离〕
+- [X] T008 [P] [US2] 在 `internal/engine/placement.go` 独立选择两角色位置和工具能力；验：`tests/integration/placement_test.go` 新会话本机优先、显式云端、原绑定不重新继承、无登录工具端、四组合替身、额度不足及改选冲突，禁止借用登录态和隐式付费。〔US-019；FR-001、FR-004；SC-004、SC-005；AC-02；依赖：T006、F02:T039；隔离〕
 
 - [ ] T009 [P] [US2] 在 `internal/runner/binding.go` 将 F01 工作区绑定扩展到设备身份与独占写代次，复用 F03 内容复核；验：`internal/runner/binding_test.go` 换目录、同名副本、干净检出、身份不明、再次人工修改与迁移请求均不误写、不复制，独立修改保留。〔US-019、US-020；FR-005、FR-006；SC-004、SC-005；AC-02、AC-05；依赖：T003、F03:T041；隔离〕
   - 按 [data-model.md](data-model.md)：`WorkspaceBinding.ticket_id`、`WorkspaceBinding.workspace_ref`、`WorkspaceBinding.device_id`、`WorkspaceBinding.identity_ref`、`WorkspaceBinding.base_ref`、`WorkspaceBinding.content_ref`、`WorkspaceBinding.writer_epoch`。

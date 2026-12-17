@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
-	"fmt"
+	"time"
 
 	"sovra/internal/domain"
 	"sovra/internal/protocol"
@@ -26,54 +26,14 @@ func (r trackedRole) insert(tx *sql.Tx) error {
 }
 
 func (s *Store) TrackRole(ctx context.Context, in Preparation, generation int64, session string) (RoleKey, error) {
-	t := in.Target
-	r := trackedRole{role: t.Role, device: t.RunnerID, generation: generation, session: session, binding: t.BindingRevision}
-	if !protocol.ValidRef(session) || generation <= 0 {
+	if generation <= 0 || !protocol.ValidRef(session) {
 		return RoleKey{}, protocol.ErrDenied
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
-		w, denied, err := s.work(ctx, tx, in.Ref)
-		if err != nil {
-			return err
-		}
-		if denied || w.ID != t.WorkID {
-			return protocol.ErrDenied
-		}
-		b, _, err := loadBinding(ctx, tx, w.ID, t.Role)
-		if err != nil {
-			return err
-		}
-		if b.Binding.Revision != r.binding || b.Binding.RunnerID != r.device || b.Binding.State != "bound" {
-			return protocol.ErrDenied
-		}
-		if err = registeredRole(tx, r, generation); err != nil {
-			return err
-		}
-		d := Dispatch{Target: t}
-		if err = d.authorize(ctx, tx, w, in); err != nil {
-			return err
-		}
-		r.trigger, r.ticket, r.attempt = w.TriggerID, w.TicketID, d.AttemptID
-		if w.TicketID == 0 {
-			r.Ref = "router"
-			r.slot = "router"
-			return trackEval(tx, &r)
-		}
-		a := in.Assignment
-		if r.role != "worker" || a.Placement.RunnerID != r.device || a.Placement.SessionRef != session || a.Placement.Slot == "" {
-			return protocol.ErrDenied
-		}
-		r.Ref = fmt.Sprintf("worker:%d", w.TicketID)
-		r.Epoch = a.Epoch
-		r.subject = fmt.Sprint(w.TicketID)
-		r.slot = a.Placement.Slot
-		r.cursor = d.Inputs.Cursor
-		return r.insert(tx)
-	})
-	if err != nil {
-		return RoleKey{}, err
+	out, err := s.PlaceRole(ctx, in, []RoleSite{{Device: in.Target.RunnerID, Generation: generation, Slots: 1, Observation: in.Observation, Allowed: in.Allowed, Quota: in.Quota}}, session, time.Now())
+	if err == nil && out.Reason != "" {
+		err = protocol.ErrDenied
 	}
-	return r.RoleKey, nil
+	return out.Key, err
 }
 
 func registeredRole(tx *sql.Tx, r trackedRole, generation int64) error {
@@ -232,17 +192,8 @@ func (s *Store) pathCheck(ctx context.Context, tx *sql.Tx, r trackedRole, in Han
 	if b.Binding.Revision != r.binding || b.Binding.RunnerID != r.device || b.Binding.State != "bound" {
 		return "binding_changed", nil
 	}
-	frozen, err := usageFrozen(ctx, tx, w.ID, r.role, r.binding)
-	if err != nil {
-		return "", err
-	}
-	var unknown bool
-	if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM provider_sends s JOIN provider_usage_requests u USING(request_id)
- WHERE u.work_id=? AND u.role=? AND s.state IN ('sending','unknown'))`, w.ID, r.role).Scan(&unknown); err != nil {
-		return "", err
-	}
-	if frozen || unknown {
-		return "outcome_unknown", nil
+	if why, err := bindingReady(ctx, tx, b.Binding); err != nil || why != "" {
+		return why, err
 	}
 	if r.role == "router" && in.RestoredGeneration == 0 {
 		var occupied bool
@@ -256,12 +207,36 @@ func (s *Store) pathCheck(ctx context.Context, tx *sql.Tx, r trackedRole, in Han
 	if in.RestoredGeneration == 0 && (in.Destination == r.device || in.Slots <= 0) {
 		return "no_capacity", nil
 	}
-	if !protocol.ValidRef(in.Destination) || in.Observation == nil || in.Observation.AuthClass != "login" || in.Observation.ObservedAt.After(in.At) {
+	return subscriptionPath(b, RoleSite{Device: in.Destination, Observation: in.Observation, Allowed: in.Allowed, Quota: in.Quota}, in.At)
+}
+
+func bindingReady(ctx context.Context, tx *sql.Tx, b provider.Binding) (string, error) {
+	frozen, err := usageFrozen(ctx, tx, b.WorkID, b.Role, b.Revision)
+	if err != nil {
+		return "", err
+	}
+	var unknown bool
+	if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM provider_sends s JOIN provider_usage_requests u USING(request_id)
+ WHERE u.work_id=? AND u.role=? AND s.state IN ('sending','unknown'))`, b.WorkID, b.Role).Scan(&unknown); err != nil {
+		return "", err
+	}
+	if frozen || unknown {
+		return "outcome_unknown", nil
+	}
+	return "", nil
+}
+
+// 设备可以不同，原配置和全部获准接收方必须仍然一致。
+func subscriptionPath(b provider.Selection, in RoleSite, at time.Time) (string, error) {
+	if in.Observation != nil && b.Binding.Profile.Manager != in.Observation.Manager {
+		return "binding_changed", nil
+	}
+	if !protocol.ValidRef(in.Device) || in.Observation == nil || in.Observation.AuthClass != "login" || in.Observation.ObservedAt.After(at) {
 		return "provider_unverified", nil
 	}
-	b.Binding.RunnerID = in.Destination
-	d := Dispatch{Target: provider.UsageTarget{WorkID: w.ID, Role: r.role, BindingRevision: r.binding, RunnerID: in.Destination}}
-	if err = d.checkRoutes(b, Preparation{Allowed: in.Allowed, Observation: in.Observation, Quota: in.Quota}); err != nil {
+	b.Binding.RunnerID = in.Device
+	d := Dispatch{Target: provider.UsageTarget{WorkID: b.Binding.WorkID, Role: b.Binding.Role, BindingRevision: b.Binding.Revision, RunnerID: in.Device}}
+	if err := d.checkRoutes(b, Preparation{Allowed: in.Allowed, Observation: in.Observation, Quota: in.Quota}); err != nil {
 		return "", err
 	}
 	if d.Decision == "paused" {

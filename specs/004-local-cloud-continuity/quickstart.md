@@ -227,3 +227,13 @@ git diff --cached --check
 两端旅程各 9 个顶层、28 个子例。普通和竞态全量每轮 Windows/WSL 分别为 510/509 个顶层，各 881 个子例。Windows 特有共享冲突测试，符号链接子例在 Windows 因权限跳过、WSL 通过。仓库工具 8 项以及 `spikes/` 下 issue_to_result、provider_subscription、task_control_recovery、client_protocol、sqlite_stop 五套实验共 116 项通过。另核本页的时序和 SQLite 顺序，Windows 复验回环背压 80 轮，WSL 无原生 pwsh。
 
 本机证据根为 `.sovra/b11/`。两端 `fullB11-src.json` 记录 250 个源码与依赖文件，规范化摘要为 `50dc2e264675ac7bcf7c20283186ebaf43eefc45c952df5f8bdb06bbbab6dd47`。`audit.json` 汇总命令、返回码和时钟采样。首次格式检查发现历史迁移夹具使用 CRLF。用 gofmt 统一为 LF 后，两端 `fullB11-format-lf` 通过。修正前后的 Git 对象和规范化源码摘要相同，沿用同一源码的全量结果，并补跑迁移竞态测试。详见 `first-error.md` 和 `eol.json`。上述结论只适用于隔离测试，未验真实云机、客户端、费用或渠道。
+
+## B12 角色位置与原工作区
+
+### F04:T008 逐角色选址
+
+2026-12-17，US-019，FR-001、FR-004。运行 `go test -race -count=1 -run '^TestB12(TrackGuards|Placement|LocalOnly)' ./tests/integration`。证据在本机 `.sovra/b12/` 的 windows、linux 子目录。
+
+旧登记入口在观测指向新默认配置、借用别机登录、额度耗尽、候选额外计费时都写入了角色记录。改选中的请求原来就会拒绝。双端 `red8` 保存这组对照。修正后四类请求均未登记，改选仍被拦截。两端 `green8` 联验 F02 双向协议替身、改选和 B11 接续，`risk8` 另验两角色接续后重连、撤权和三路争用。
+
+用已固定的 F02 配置分别选择两角色。新会话默认优先本机，显式云端优先和两种分机安排均可识别。两类合成客户端在四组云端搭配中各登记独立会话，本机工具无需登录，模型发送记录为零。已登记的有效会话重连后仍在原设备，额度不足时保留等待原因。目标观测、可用名额、许可和时间来自受信宿主，跨机只接受已核实的订阅候选。选址不授予发送或写入权限。
