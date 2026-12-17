@@ -117,6 +117,12 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/store/retention.go` 与迁移 038 在工单首次结束时按项目、全局或默认规则固定正文期限。修订可追溯，重开不重置旧期限。`internal/store/cloud_evidence.go` 在交接前拒绝过期正文，`internal/store/open.go` 启动回收和定时清理，`internal/store/restore.go` 从同源活动库逐项核对清理事实。用 `internal/store/retention_test.go` 验时钟边界与升级回滚，`tests/integration/retention_test.go` 验结束、重开、删除失败、重试、旧备份和交付物保留。
 
+### F04:T012 原设备工具路由
+
+`internal/engine/tool_route.go` 把工具桥的原意图交给 `internal/runner/remote_tool.go`，云端 stdio 会话只持有工作区引用。`internal/store/remote_tool.go` 复用 F01 原调用和 F04 写代次，在原设备领取和实际替换前复核。`internal/runner/bridge.go` 与 `session.go` 支持远程工具能力，不要求会话目录装入项目。`report.go` 通过原工具端复核版本后沿用原补丁交付。
+
+用 `tests/integration/dirty_workspace_test.go` 将本机未提交的 `rule.json` 设为必要只读依赖，核两个干净对照、云端 cwd、工具机无模型登录、离线等待、三投一次、人工修改和原对话补丁。该受信工具服务在隔离环境内调用同一 Engine，双机传输装配仍归后续任务。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

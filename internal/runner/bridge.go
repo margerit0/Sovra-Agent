@@ -715,11 +715,19 @@ func (b *Bridge) Execute(ctx context.Context, id string) (Result, error) {
 	b.mu.Lock()
 	call, exists := b.calls[id]
 	b.mu.Unlock()
-	if !exists || b.worker == nil || b.workspace == nil {
+	if !exists || b.worker == nil {
 		return Result{}, protocol.ErrDenied
 	}
 	ctx = store.WithRoleSessionLifetime(ctx, b.roleSnapshot(), b.ctx)
-	result, err := b.workspace.Run(ctx, b.worker, call.receipt, call.value)
+	var result Result
+	var err error
+	if tools, remote := b.worker.(RoutedTools); remote {
+		result, err = tools.RunTool(ctx, call.receipt, call.value)
+	} else if b.workspace != nil {
+		result, err = b.workspace.Run(ctx, b.worker, call.receipt, call.value)
+	} else {
+		return Result{}, protocol.ErrDenied
+	}
 	if err != nil {
 		return Result{}, err
 	}

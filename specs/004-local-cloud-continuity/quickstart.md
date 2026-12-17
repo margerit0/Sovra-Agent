@@ -311,3 +311,13 @@ git diff --cached --check
 ```
 
 WSL 仍观察到墙钟回拨。跨重启时间可信度、掉电与物理介质清除仍需另验。本批仅用合成资料、临时证书、隔离仓库和回环，未验真实云机、双机、客户端、外部渠道、第三方留存或 AC-02、AC-03、AC-05。
+
+## B14 原设备工具与重连核对
+
+按原编号依次验证 T012、T013、T016，逐项记录，真实操作另授权。
+
+### F04:T012 原工作区的读、改、测与补丁
+
+运行 `go test -race -count=1 -run '^TestB14(DirtyWorkspace|ToolOfflineAndAuthority|RemoteBridge|ToolRaceAndLastCheck)$' ./tests/integration`。`red12` 在旧接续路径中双端拒绝原设备读取；`green12`、`risk12` 和最终 `lfB14-journey` 覆盖两类无账号角色、实际 stdio 桥、原设备独有的未提交依赖、读改测及补丁取回。两个对照与云端 cwd 零写入，人工字段保留。三路登记和执行只完成一次，登记后撤权、换代或内容变动均不能执行旧动作。
+
+当前工具端复用同一受信 Engine 的隔离执行点；真实双机、模型与工作区迁移未验收。

@@ -60,6 +60,10 @@ func (r Router) Submit(ctx context.Context, b *runner.Workspace, in Report) erro
 	if b == nil || b.Ref() != in.Assignment.Workspace {
 		return protocol.ErrDenied
 	}
+	return r.submit(ctx, in, b.CheckVersion)
+}
+
+func (r Router) submit(ctx context.Context, in Report, check func(context.Context, string) error) error {
 	if in.QuestionRef != "" && (in.Status != "waiting" || !questionID.MatchString(in.QuestionRef)) {
 		return protocol.ErrDenied
 	}
@@ -68,5 +72,5 @@ func (r Router) Submit(ctx context.Context, b *runner.Workspace, in Report) erro
 	if err := r.Sync(ctx); err != nil {
 		return err
 	}
-	return r.Ledger.CommitReport(ctx, report, in.Patch.Data, b.CheckVersion)
+	return r.Ledger.CommitReport(ctx, report, in.Patch.Data, check)
 }

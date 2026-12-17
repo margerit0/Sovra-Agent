@@ -53,7 +53,7 @@
 - [X] T011 [US1] 在 `internal/store/cloud_evidence.go` 按单保存获准必要片段、差异、输出、日志，复用交接过滤；验：`tests/integration/evidence_test.go` 查磁盘及回复，模拟密钥、无关正文和未授权内容留存零项，撤权后引用/摘要不泄露，缺口不影响独立步骤。〔US-004、US-019、US-020；FR-003、FR-007；SC-001、SC-005；AC-03、AC-02、AC-05；依赖：T010、F02:T036；隔离〕
   - 按 [data-model.md](data-model.md)：`Evidence.evidence_id`、`Evidence.ticket_id`、`Evidence.project_ref`、`Evidence.origin_ref`、`Evidence.version_ref`、`Evidence.scope_ref`、`Evidence.body_ref`、`Evidence.expires_at`、`Evidence.state`。
 
-- [ ] T012 [US2] 在 `internal/runner/remote_tool.go`、`internal/engine/tool_route.go` 将工具桥意图送原设备，Engine 与工具端在领取和实际执行处核权；验：`tests/integration/dirty_workspace_test.go` 只含未提交修改时才通过，工具机断线保持等待，云端 cwd 及两对照目录零写入，原对话取回对应补丁。〔US-019；FR-003、FR-004、FR-005、FR-006；SC-003、SC-004、SC-005；AC-02、AC-04；依赖：T007、T008、T009、T011；隔离〕
+- [X] T012 [US2] 在 `internal/runner/remote_tool.go`、`internal/engine/tool_route.go` 将工具桥意图送原设备，Engine 与工具端在领取和实际执行处核权；验：`tests/integration/dirty_workspace_test.go` 只含未提交修改时才通过，工具机断线保持等待，云端 cwd 及两对照目录零写入，原对话取回对应补丁。〔US-019；FR-003、FR-004、FR-005、FR-006；SC-003、SC-004、SC-005；AC-02、AC-04；依赖：T007、T008、T009、T011；隔离〕
 
 ### Phase 5 · US3 / US-020 重连不破坏文件或重复提交
 

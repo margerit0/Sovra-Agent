@@ -237,7 +237,14 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 		return nil, err
 	}
 	if role.Request.Target.Role == "worker" {
-		if options.Worker == nil || options.Workspace == nil || options.Worker.Assignment() != role.Assignment || options.Workspace.Ref() != role.Assignment.Workspace {
+		if options.Worker == nil || options.Worker.Assignment() != role.Assignment {
+			return nil, store.ErrRoleSession
+		}
+		if tools, remote := options.Worker.(RoutedTools); remote {
+			if options.Workspace != nil || tools.WorkspaceRef() != role.Assignment.Workspace {
+				return nil, store.ErrRoleSession
+			}
+		} else if options.Workspace == nil || options.Workspace.Ref() != role.Assignment.Workspace {
 			return nil, store.ErrRoleSession
 		}
 	} else if options.Worker != nil || options.Workspace != nil {
