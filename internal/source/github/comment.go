@@ -119,6 +119,17 @@ func render(m engine.Message) (string, string, error) {
 	}
 	return body, marker, nil
 }
+
+func (c *Client) renderResult(ctx context.Context, m engine.Message) (string, string, error) {
+	link, err := c.ledger.PublishedPull(ctx, m.Address.Key, m.Address.Destination)
+	if err != nil {
+		return "", "", err
+	}
+	if link != "" {
+		m.Text += "\n\nPR：" + link
+	}
+	return render(m)
+}
 func (c *Client) matches(x commentObject, body string) bool {
 	a, err := x.User.identity()
 	return err == nil && a.ID == c.cfg.Policy.AgentID && x.ID > 0 && x.IssueURL == c.cfg.API+c.thread && x.Body == body
@@ -131,7 +142,7 @@ func (c *Client) Lookup(ctx context.Context, a engine.Address) (engine.Observati
 	if err != nil {
 		return o, err
 	}
-	body, marker, err := render(m)
+	body, marker, err := c.renderResult(ctx, m)
 	if err != nil {
 		return o, err
 	}
@@ -186,7 +197,7 @@ func (c *Client) Send(ctx context.Context, m engine.Message) (engine.Observation
 	if err != nil || m.TicketID != original.TicketID || m.Kind != original.Kind || m.Text != original.Text || m.Base != original.Base || !bytes.Equal(m.Patch, original.Patch) {
 		return o, protocol.ErrDenied
 	}
-	body, _, err := render(original)
+	body, _, err := c.renderResult(ctx, original)
 	if err != nil {
 		return o, err
 	}

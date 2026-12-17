@@ -67,7 +67,7 @@
 - [X] T015 [P] [US3] 在 `internal/store/retention.go` 实现项目、全局、默认期限及按工单提前清理，先拒读再删除与重试；验：`tests/integration/retention_test.go` 对结单及永久停止模拟 7/14/30 天，暂停等待受阻不计时，删除失败、重开和旧备份不复活，基础记录、他单及已取回补丁不删。〔US-020；FR-007；SC-005；AC-05；依赖：T011、F01:T027；隔离〕
   - 按 [data-model.md](data-model.md)：`RetentionPolicy.scope`、`RetentionPolicy.scope_ref`、`RetentionPolicy.revision`、`RetentionPolicy.days`。
 
-- [ ] T016 [P] [US3] 在 `internal/source/github/pull.go` 扩展 F01 交付核对，仅对单独获准的目标允许 PR 动作；验：`tests/integration/pull_test.go` 用假服务核仓库、头/基分支、提交、交付标识及已关闭对象，已建沿用，可证未建且仍获准才补做，空查、多义、失权零新增。〔US-020；FR-010；SC-008；AC-05；依赖：T013、F01:T028；隔离〕
+- [X] T016 [P] [US3] 在 `internal/source/github/pull.go` 扩展 F01 交付核对，仅对单独获准的目标允许 PR 动作；验：`tests/integration/pull_test.go` 用假服务核仓库、头/基分支、提交、交付标识及已关闭对象，已建沿用，可证未建且仍获准才补做，空查、多义、失权零新增。〔US-020；FR-010；SC-008；AC-05；依赖：T013、F01:T028；隔离〕
   - 按 [data-model.md](data-model.md)：`Delivery.effect_id`、`Delivery.ticket_id`、`Delivery.audience_ref`、`Delivery.result_rev`、`Delivery.target_ref`、`Delivery.state`、`Delivery.receipt_ref`。
 
 ### Phase 6 · 双部署控制与故障联装

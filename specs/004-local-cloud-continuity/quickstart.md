@@ -327,3 +327,36 @@ WSL 仍观察到墙钟回拨。跨重启时间可信度、掉电与物理介质�
 运行 `go test -race -count=1 -run '^TestB14Reconnect|^TestB14JournalProcessRestart|^TestRecovery$|Migration' ./...`。双端 `red13` 复现未同步即执行与旧终态拒绝重复核对。`green13initial` 保留私有目录夹具首错，改用构造器建立私有子目录后 `fix13directory` 通过。`green13` 的取消缺口和暂停/停止误带 call_id 已分别修正，`fix13control` 与 `risk13` 通过。详见本机 `.sovra/b14/first-error.md`。
 
 写入半途保持冲突保护，测试已结束但回执丢失则从原设备记录补事实；两断点各重连三次，换消息号不重跑、不切回，不推进新输入游标。新目标先同步，旧结果保留历史。缺记录、原进程消失和异文不解写保护。取消、暂停与永久停止各重连三次仍生效，旧控制快照被拒。独立记录运行标记后退出 81 是合成进程故障注入。核对不授予恢复、写入或发布权限。
+
+### F04:T016 PR 只核假服务与原授权
+
+运行 `go test -race -count=1 -run '^TestB14Pull|^TestGitHub|^TestDelivery|Migration' ./tests/integration ./internal/store ./internal/engine ./internal/source/github`。`red16` 复现旧评论查询无法核对已建 PR；`green16` 和 `risk16` 在 TLS 回环假服务上通过。精确核仓库及身份、头/基分支与提交、完整交付正文及标识、链接和已关闭对象。确认已建沿用原链接，单次空查和多义均不补发；只有假服务证明原操作未创建且独立许可仍有效，才补做一次。
+
+回执丢失、暂不可见、已撤权的迟到事实、最后发送前撤销、旧许可重投及三路并发均核实际对象与请求数。原对话只取回一份带已核实链接的结果。普通网络客户端没有同步创建能力；真实 GitHub、推送、账号与外部发布未验收。
+
+### B14 批末验证
+
+Windows 与 WSL 使用 Go 1.27.5、离线模块和独立测试根，源自同一份原始 Git blob。Windows 使用 `-p 2`，WSL 使用 `-p 3`，Go 测试加 `-v -timeout=2400s`，竞态全量错峰。两端 B14 旅程各 20 顶层、49 子例；普通和竞态全量每轮 Windows 552 顶层、WSL 551 顶层，各 986 子例。Windows 多出的顶层用例为平台专属 `TestB09MarkerSharingWindow`；`TestObserveFileGuards/symlink` 子例因权限跳过，WSL 实跑通过。
+
+```text
+go mod verify
+go test -race -count=1 -run '^TestB14' ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+go vet ./...
+gofmt -l cmd internal tests
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+本机证据根 `.sovra/b14/`：反例及首错见 `first-error.md`，逐项差异见 `task12/13/16.patch`，最终完整日志、命令、退出码、进程及资源采样见两平台 `lfB14-*`。288 个 Go/SQL 源码与依赖文件的原始清单 SHA-256 为 `4a1e3d5b01cb2263dfcb3ed9a4d957e0ac2148e8ff3dbcc6b406f1e64467b8ef`，起止与最终代码相同。初次默认归档被 Windows 过滤为 CRLF，保留错误归档后改用原始 blob，没有改变产品源码或择优选取测试结果。
+
+本次复现入口为 `python -B -X utf8 .sovra/b14/full.py`，依次运行 `prepare`、`journey`、`checks`、`test`、错峰 `race` 与 `finish`；各标签只创建一次，不覆盖原日志。无该本机证据目录的检出使用上面的仓库命令，并自行提供离线 SDK、模块缓存与独立临时根。测试关闭 Go/Git 的私人及系统配置、模块下载和交互提示，WSL 根置于 ext4，资源与双钟同步采样。单项反例和修正按上面各节的原判定复验。
+
+仓库工具 8 项、五套 Python 实验 116 项均通过，另核 12 组时序、三份消息及 SQLite 交错。Windows 回环背压 80 轮通过；WSL 无原生 pwsh，实际 Go 双路及工具回环在两端运行。WSL 墙钟回拨的采样继续保留，未认定时钟问题修复。
+
+各项使用独立索引准备完整暂存树，保存 `index12/13/16.json` 与对应补丁。从原始 blob 导出 Windows 与 WSL ext4 独立目录，逐树核 `go build ./...`、B14 定向测试、SDD、Git 差异及源码起止；正反补丁须返回准确的前后树。构建和测试记录见两平台 `index12/13/16-*`，提交的父版本、完整树和完整哈希见 `commit12/13/16.json`。本机入口为 `stage.py`、`trees.py` 和 `release.py`，只使用隔离索引和临时测试仓库。
+
+全部属于隔离验证。T014、T017 及后续未实施；真实云主机、双机、客户端、订阅、费用、渠道、掉电和介质持久性未验收，未宣称 AC-02 至 AC-05 或 MVP 通过。未推送、创建真实 PR 或发布。三项实现、测试和文档各随一项中文本地提交。

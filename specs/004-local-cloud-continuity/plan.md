@@ -129,6 +129,12 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/store/recover.go` 允许精确原终态幂等补记；`intent.go` 将待执行的远程意图纳入定向取消。迁移同步更新 `internal/store/testschema/legacy.go`。`tests/integration/reconnect_test.go` 用无账号原进程验证写入半途、测试结束后回执丢失、各三次重连、同键异文、独立记录丢失、控制变动和进程退出。私有记录经过文件同步和替换，当前只证明隔离进程中断恢复，不证明目标设备掉电持久性。
 
+### F04:T016 假服务 PR 与独立许可
+
+`internal/source/github/pull.go` 按原交付、仓库、头/基分支、两端提交和完整交付标识查询所有状态。`internal/store/pull.go` 与迁移 040 保存唯一原交付意图、独立维护许可和回执；权限不从仓库读取、补丁或评论发布推导。复用 F01 工单锁、出口锁与意图先落账的顺序，确认未创建且当前仍获准才消费一次发送许可。普通客户端只有查询能力，不能直接创建。`comment.go` 在原交付回复附已核实链接，沿用一次回复键。
+
+`tests/integration/pull_test.go` 仅以 TLS 回环假服务提供权威未创建证据，核已建、已关闭、空查、多义、错目标、迟到、撤权、许可重投和并发；`internal/store/pull_test.go` 核旧库升级与失败回滚。原始正文仍按 F01 当前访问权取数，无法读取时留待核对。真实 GitHub、推送和真实发布须另授权。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

@@ -200,6 +200,8 @@ pwsh -NoProfile -File spikes/task_control_recovery/test_local_pipe.ps1
 
 [F04 合盖与接续隔离验证](specs/004-local-cloud-continuity/quickstart.md#b11-隔离验证)覆盖本机补收、失联期限、角色交接与本机待办。设备重连仍须核对权限和版本，真实双机与远程工具尚未验收。
 
+[F04 B14 原设备工具与重连核对](specs/004-local-cloud-continuity/quickstart.md#b14-原设备工具与重连核对)已通过双端隔离验证。云端工具桥只操作绑定工作区，重连先同步控制再核原调用，未知保持保护；PR 仅用本机假服务核对目标与独立许可，普通客户端保持查询能力。真实双机、客户端及发布另行验收。
+
 F04 已有[生产任务清单](specs/004-local-cloud-continuity/tasks.md)，未执行双机验收。以下命令检查规划产物并复现 [ADR 002](docs/adr/002-storage.md) 的 SQLite 锁竞争与进程中断试验。[验证指南](specs/004-local-cloud-continuity/quickstart.md)另有 12 组时序样例的静态校验和 SQLite 顺序试验，不用真实账号。
 
 ```powershell
