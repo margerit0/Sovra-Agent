@@ -67,6 +67,7 @@ type ControlSpec struct {
 	Review      func(int64) engine.ResumePlan
 	Settings    func(string, string) (store.Settings, bool)
 	Signal      func(string) bool
+	Devices     func(context.Context, string) (protocol.Device, bool)
 }
 
 // Host 是受信 Go 能力，不是可加载的 DTO。独立程序不提供默认 Host。
@@ -210,7 +211,13 @@ func Open(ctx context.Context, c Config, h Host) (*App, error) {
 	}
 	api := control.Tickets{Scheduler: q, View: h.Control.View, Baseline: h.Control.Baseline,
 		Review: h.Control.Review, Settings: h.Control.Settings, Signal: h.Control.Signal}
-	ep, err := control.Listen(h.Control.Name, h.Control.Credentials, h.Control.Bindings, api.Routes())
+	routes := api.Routes()
+	continuity := control.ContinuityAdmin{Deployment: engine.Deployment{Ledger: s}, Maintainer: h.Maintainer.ID,
+		View: h.Control.View, Devices: h.Control.Devices}
+	for name, handler := range continuity.Routes() {
+		routes[name] = handler
+	}
+	ep, err := control.Listen(h.Control.Name, h.Control.Credentials, h.Control.Bindings, routes)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +236,7 @@ func Open(ctx context.Context, c Config, h Host) (*App, error) {
 			}
 			// Windows 管道是单请求入口，完成后按同一身份重新建立下一接收窗口。
 			// 不重发已收到的动作；重新监听失败时停止本次装配。
-			next, err := control.Listen(h.Control.Name, h.Control.Credentials, h.Control.Bindings, api.Routes())
+			next, err := control.Listen(h.Control.Name, h.Control.Credentials, h.Control.Bindings, routes)
 			if err != nil {
 				a.cancel()
 				a.control.Unlock()

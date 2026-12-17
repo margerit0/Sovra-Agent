@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
 	"sovra/internal/store"
 )
@@ -27,6 +28,9 @@ func command(args []string) (Request, error) {
 	q := Request{ID: rand.Text()}
 	if len(args) == 0 {
 		return q, ErrDenied
+	}
+	if args[0] == "continuity" {
+		return continuityCommand(args[1:])
 	}
 	q.Action = args[0]
 	var body any
@@ -105,7 +109,14 @@ func RunCTL(ctx context.Context, args []string, out io.Writer, send func(context
 		return 1
 	}
 	var result store.TicketReply
-	if err != nil || r.ID != q.ID || r.State != "ok" || decode(r.Data, &result) != nil {
+	if err != nil || r.ID != q.ID || r.State != "ok" {
+		fmt.Fprintln(out, "结果未确认")
+		return 1
+	}
+	if strings.HasPrefix(q.Action, "continuity") {
+		return printContinuity(q, r.Data, out)
+	}
+	if decode(r.Data, &result) != nil {
 		fmt.Fprintln(out, "结果未确认")
 		return 1
 	}

@@ -202,6 +202,8 @@ pwsh -NoProfile -File spikes/task_control_recovery/test_local_pipe.ps1
 
 [F04 B14 原设备工具与重连核对](specs/004-local-cloud-continuity/quickstart.md#b14-原设备工具与重连核对)已通过双端隔离验证。云端工具桥只操作绑定工作区，重连先同步控制再核原调用，未知保持保护；PR 仅用本机假服务核对目标与独立许可，普通客户端保持查询能力。真实双机、客户端及发布另行验收。
 
+[F04 B15 指定切回与同机管理](specs/004-local-cloud-continuity/quickstart.md#b15-指定切回与本机管理)提供 `sovra ctl continuity`。受信宿主在原同机人工入口管理配对/撤销、角色位置、断线秒数、指定切回、保留天数和清理；设备身份与工单许可不授予设置权。只有明确指定的角色会话可切回，已处理输入与原调用不重放。独立启动缺省关闭，双机装配和真实验收单列。
+
 F04 已有[生产任务清单](specs/004-local-cloud-continuity/tasks.md)，未执行双机验收。以下命令检查规划产物并复现 [ADR 002](docs/adr/002-storage.md) 的 SQLite 锁竞争与进程中断试验。[验证指南](specs/004-local-cloud-continuity/quickstart.md)另有 12 组时序样例的静态校验和 SQLite 顺序试验，不用真实账号。
 
 ```powershell

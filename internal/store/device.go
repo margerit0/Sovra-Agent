@@ -58,25 +58,29 @@ func (s *Store) Pair(ctx context.Context, expected int64, d protocol.Device) err
 	s.links.Lock()
 	defer s.links.Unlock()
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		var rev int64
-		err := tx.QueryRow("SELECT trust_rev FROM devices WHERE device_id=?", d.ID).Scan(&rev)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if rev != expected {
-			return protocol.ErrConflict
-		}
-		if _, err = tx.Exec("INSERT INTO device_keys VALUES(?,?,?)", d.CertRef, d.ID, d.TrustRev); err != nil {
-			return err
-		}
-		_, err = tx.Exec(`INSERT INTO devices VALUES(?,?,?,?,?,NULL)
- ON CONFLICT(device_id) DO UPDATE SET cert_ref=excluded.cert_ref,trust_rev=excluded.trust_rev,
- roles=excluded.roles,workspace_refs=excluded.workspace_refs,disabled_at=NULL`, d.ID, d.CertRef, d.TrustRev, string(roles), string(refs))
-		return err
+		return pairDevice(tx, expected, d, string(roles), string(refs))
 	})
 	if err == nil {
 		s.links.drop(d.ID)
 	}
+	return err
+}
+
+func pairDevice(tx *sql.Tx, expected int64, d protocol.Device, roles, refs string) error {
+	var rev int64
+	err := tx.QueryRow("SELECT trust_rev FROM devices WHERE device_id=?", d.ID).Scan(&rev)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if rev != expected {
+		return protocol.ErrConflict
+	}
+	if _, err = tx.Exec("INSERT INTO device_keys VALUES(?,?,?)", d.CertRef, d.ID, d.TrustRev); err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO devices VALUES(?,?,?,?,?,NULL)
+ ON CONFLICT(device_id) DO UPDATE SET cert_ref=excluded.cert_ref,trust_rev=excluded.trust_rev,
+ roles=excluded.roles,workspace_refs=excluded.workspace_refs,disabled_at=NULL`, d.ID, d.CertRef, d.TrustRev, roles, refs)
 	return err
 }
 

@@ -34,9 +34,17 @@ func loadLoss(tx *sql.Tx, id int64) (Loss, error) {
 }
 
 // DetectLoss 核当前控制代次和已登记的通知。心跳超时仍可接收同代迟到的休眠证据。
+func validGrace(now time.Time, grace int64) bool {
+	if now.IsZero() || grace < 0 || grace > int64((1<<63-1)/time.Second) {
+		return false
+	}
+	nanos := now.UnixNano()
+	return now.Equal(time.Unix(0, nanos)) && (nanos <= 0 || int64(time.Duration(grace)*time.Second) <= (1<<63-1)-nanos)
+}
+
 func (s *Store) DetectLoss(ctx context.Context, id string, gen int64, now time.Time, timeout time.Duration, grace int64, roles []RoleKey) (Loss, error) {
 	var l Loss
-	if len(roles) == 0 || gen <= 0 || timeout <= 0 || now.IsZero() || grace < 0 || grace > int64((1<<63-1)/time.Second) {
+	if len(roles) == 0 || gen <= 0 || timeout <= 0 || !validGrace(now, grace) {
 		return l, protocol.ErrDenied
 	}
 	err := s.write(ctx, func(tx *sql.Tx) error {

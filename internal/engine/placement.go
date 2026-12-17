@@ -25,7 +25,11 @@ func (d Deployment) Place(ctx context.Context, in store.Preparation, loc Locatio
 	sites := []store.RoleSite{loc.Local}
 	if d.Cloud {
 		sites = append(sites, loc.Cloud)
-		if loc.PreferCloud {
+		position, err := d.Ledger.RolePosition(ctx, in.Target.Role)
+		if err != nil {
+			return store.RolePlacement{}, err
+		}
+		if loc.PreferCloud || position == "cloud" {
 			sites[0], sites[1] = sites[1], sites[0]
 		}
 	}

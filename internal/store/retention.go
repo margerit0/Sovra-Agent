@@ -71,6 +71,11 @@ func (s *Store) expireEvidence(ctx context.Context, tx *sql.Tx, ticket int64) er
 }
 
 func (s *Store) purge(ctx context.Context, ticket int64) error {
+	return s.purgeEvidence(ctx, ticket, true)
+}
+
+// 管理请求重投只重试已失效的正文，不重新标记后来产生的证据。
+func (s *Store) purgeEvidence(ctx context.Context, ticket int64, mark bool) error {
 	s.retention.mu.Lock()
 	defer s.retention.mu.Unlock()
 	type pending struct {
@@ -79,7 +84,7 @@ func (s *Store) purge(ctx context.Context, ticket int64) error {
 	}
 	var bodies []pending
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		if ticket != 0 {
+		if ticket != 0 && mark {
 			var one int
 			if err := tx.QueryRow("SELECT 1 FROM tickets WHERE id=? AND phase IN ('closed','stopped')", ticket).Scan(&one); err != nil {
 				return ErrEvidence
@@ -87,8 +92,10 @@ func (s *Store) purge(ctx context.Context, ticket int64) error {
 			if _, err := tx.Exec("UPDATE cloud_evidence SET state='inaccessible',reason='early' WHERE ticket_id=? AND state<>'purged'", ticket); err != nil {
 				return err
 			}
-		} else if err := s.expireEvidence(ctx, tx, 0); err != nil {
-			return err
+		} else if ticket == 0 {
+			if err := s.expireEvidence(ctx, tx, 0); err != nil {
+				return err
+			}
 		}
 		earliest, _ := retentionBounds(s.retention.start, time.Now())
 		rows, err := tx.Query(`SELECT ticket_id,body_ref FROM cloud_evidence WHERE state='inaccessible'
