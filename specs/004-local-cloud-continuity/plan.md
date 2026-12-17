@@ -93,6 +93,10 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/protocol/control.go` 使用 Go 标准库处理 WSS 文本消息、分片和串行写入，不协商压缩扩展，候选库仍可另评。`internal/store/connection.go` 和迁移 032 在同一账本持久换代、分方向登记与审计冲突。`control_test.go` 覆盖帧与下行边界，`tests/contract/register_test.go` 在回环实测换代和提交失败。设备连接不授予人工管理或派工权。
 
+### B11 合盖与接续
+
+`internal/engine/deployment.go` 复用 F01 的逐页补收。设备通过 `internal/runner/presence.go` 停止领取并通知，`internal/store/presence.go` 只看 B10 当前控制代次。由 `tests/integration/wake_test.go` 对照本机唤醒与云端失联。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

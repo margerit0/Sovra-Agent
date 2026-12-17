@@ -28,7 +28,7 @@
 
 独验：双角色各跑断线边界。云端只接受一次，能据获准历史说明失败；等待本机的步骤不占住乙单。全本地唤醒只补收，不转云。
 
-- [ ] T004 [P] [US1] 在 `internal/engine/deployment.go`、`internal/runner/presence.go` 分离本地唤醒与云端失联，来源按游标补收，主动离线停止领取并通知；验：`tests/integration/wake_test.go` 可补收只生效一次、缺口可见，丢通知按意外失联，仅控制连接判活，重连有界随机退避，认证错误不循环。〔US-004；FR-001、FR-002；SC-002；AC-03、AC-04；依赖：T003、F01:T028；隔离〕
+- [X] T004 [P] [US1] 在 `internal/engine/deployment.go`、`internal/runner/presence.go` 分离本地唤醒与云端失联，来源按游标补收，主动离线停止领取并通知；验：`tests/integration/wake_test.go` 可补收只生效一次、缺口可见，丢通知按意外失联，仅控制连接判活，重连有界随机退避，认证错误不循环。〔US-004；FR-001、FR-002；SC-002；AC-03、AC-04；依赖：T003、F01:T028；隔离〕
 
 - [ ] T005 [P] [US1] 在 `internal/store/loss.go`、`internal/engine/deadline.go` 持久记录首次失联与期限，按角色和旧代次条件仲裁；验：`tests/contract/handoff_test.go` 按角色适用范围回放 `specs/004-local-cloud-continuity/contracts/handoff-cases.json` 全 12 例，含立即、29/30、9/10 秒、通知提前、重复、同刻两序、暂停和撤权。〔US-004；FR-002、FR-009；SC-002；AC-03、AC-04；依赖：T003；隔离〕
   - 按 [data-model.md](data-model.md)：`Loss.loss_id`、`Loss.device_id`、`Loss.generation`、`Loss.reason`、`Loss.detected_at`、`Loss.grace_s`、`Loss.due_at`、`Loss.state`、`Continuation.loss_id`、`Continuation.role_ref`、`Continuation.prior_epoch`、`Continuation.state`、`Continuation.next_epoch`、`Continuation.decision_ref`。
