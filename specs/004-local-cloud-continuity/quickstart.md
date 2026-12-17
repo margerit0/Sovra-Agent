@@ -202,3 +202,28 @@ go test -race -count=1 -v -run '^TestB10' ./...
 ### T006 交接和恢复
 
 旧入口在仅握手且期限已到时仍接受原判断。用 `TestB11OldDecision` 验两种合成客户端、缺 Router 保留原事件、三投一单一确认。`TestB11Worker` 复核原配置、目标许可、名额、可信时间和重启读取的原期限，缺 Worker 保留原单。三路并发只产生一个新尝试。`TestB11Atomic` 在插入待发时中断，检查旧尝试、接续决定和待发整笔回滚。另验撤权及两角色重连顺序。双端证据为 `red6`、`fix6`、`risk6`、`final6`、`risk7`。时钟可信度和已同步会话由受信 Engine 提供。仅验证指定订阅候选的隔离交接，额外计费候选保持等待，未开启真实发送。
+
+### T007 等待本机与独立分析
+
+原路径在设备失联时仍可领取且占用普通名额。`TestB11WaitDevice` 用两种合成客户端核甲单的追问、片段、失败日志和 v1 来源。历史答复标明 v1 失败，待办单独列出 v2 未验证。撤销访问后拒读，仍有独立追问时不能释放名额。仅余设备步骤时甲释放普通名额，乙能运行。原设备恢复后仍核名额和版本，三次领取仅一次进入受控收件端，v2 结果只在甲可查。双端证据为 `red7`、`fix7b`、`risk7`。这里只验原设备的隔离领取与结果回填，未实现远程工具执行、持久正文传输或工作区迁移。
+
+### B11 共同回归
+
+在 Windows 和 WSL 的独立测试根使用 Go 1.27.5，关闭在线模块下载。下列命令在仓库根运行，Go 测试附加 `-v -timeout=2400s`，Windows 用 `-p 2`，WSL 用 `-p 3`，竞态全量错峰。包级上限不改变业务期限。
+
+```text
+go mod verify
+go test -race -count=1 -run '^TestB11' ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+go vet ./...
+gofmt -l cmd internal tests
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+两端旅程各 9 个顶层、28 个子例。普通和竞态全量每轮 Windows/WSL 分别为 510/509 个顶层，各 881 个子例。Windows 特有共享冲突测试，符号链接子例在 Windows 因权限跳过、WSL 通过。仓库工具 8 项以及 `spikes/` 下 issue_to_result、provider_subscription、task_control_recovery、client_protocol、sqlite_stop 五套实验共 116 项通过。另核本页的时序和 SQLite 顺序，Windows 复验回环背压 80 轮，WSL 无原生 pwsh。
+
+本机证据根为 `.sovra/b11/`。两端 `fullB11-src.json` 记录 250 个源码与依赖文件，规范化摘要为 `50dc2e264675ac7bcf7c20283186ebaf43eefc45c952df5f8bdb06bbbab6dd47`。`audit.json` 汇总命令、返回码和时钟采样。首次格式检查发现历史迁移夹具使用 CRLF。用 gofmt 统一为 LF 后，两端 `fullB11-format-lf` 通过。修正前后的 Git 对象和规范化源码摘要相同，沿用同一源码的全量结果，并补跑迁移竞态测试。详见 `first-error.md` 和 `eol.json`。上述结论只适用于隔离测试，未验真实云机、客户端、费用或渠道。

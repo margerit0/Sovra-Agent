@@ -22,7 +22,7 @@ func registeredRunner(t *testing.T, s *store.Store) net.Conn {
 	return pc
 }
 
-func lostRole(t *testing.T, role, client string) (*exitCase, store.HandoffRequest) {
+func lostRole(t *testing.T, role, client string, before ...func(*exitCase)) (*exitCase, store.HandoffRequest) {
 	t.Helper()
 	ctx := t.Context()
 	x := exitWork(t, role, "subscription", domain.Patch, client)
@@ -33,6 +33,9 @@ func lostRole(t *testing.T, role, client string) (*exitCase, store.HandoffReques
 		a, err := s.ReplaceAttempt(ctx, x.in.Assignment, domain.Placement{RunnerID: "runner", SessionRef: "original", Slot: "ordinary"})
 		must(t, err)
 		x.in.Assignment = a
+	}
+	for _, prepare := range before {
+		prepare(x)
 	}
 	key, err := s.TrackRole(ctx, x.in, 1, "original")
 	must(t, err)

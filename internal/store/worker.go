@@ -121,13 +121,20 @@ func (s *Store) withCall(ctx context.Context, c protocol.Call, fn func(*sql.Tx, 
 }
 
 func (s *Store) PlanCall(ctx context.Context, a protocol.Assignment, op protocol.Operation) (protocol.Call, error) {
-	return s.planCall(ctx, a, op, "")
+	return s.planCall(ctx, a, op, "", false)
 }
 
-func (s *Store) planCall(ctx context.Context, a protocol.Assignment, op protocol.Operation, target string) (protocol.Call, error) {
+func (s *Store) planCall(ctx context.Context, a protocol.Assignment, op protocol.Operation, target string, device bool) (protocol.Call, error) {
 	c := protocol.Call{Assignment: a, Operation: op}
 	fp := c.Fingerprint()
 	err := s.withCall(ctx, c, func(tx *sql.Tx, state string) error {
+		var remote bool
+		if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM role_dispatch WHERE attempt_id=?)", a.AttemptID).Scan(&remote); err != nil {
+			return err
+		}
+		if remote != device {
+			return protocol.ErrDenied
+		}
 		if target != "" {
 			if err := reviewedOperation(tx, c, true); err != nil {
 				return err

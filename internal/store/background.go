@@ -23,11 +23,22 @@ func (s *Store) QueueCheck(ctx context.Context, a protocol.Assignment, op protoc
 	if op.Action != protocol.Verify || (target != "full" && target != "independent") {
 		return protocol.Call{}, protocol.ErrDenied
 	}
-	return s.planCall(ctx, a, op, target)
+	return s.planCall(ctx, a, op, target, false)
+}
+
+func (s *Store) QueueDevice(ctx context.Context, a protocol.Assignment, op protocol.Operation) (protocol.Call, error) {
+	if op.Action != protocol.Verify {
+		return protocol.Call{}, protocol.ErrDenied
+	}
+	return s.planCall(ctx, a, op, "independent", true)
 }
 
 // ClaimCheck 交付前落账。接收端必须只做有界启动，不能在回调内等待退出。
 func (s *Store) ClaimCheck(ctx context.Context, c protocol.Call, start func(string) bool) error {
+	return s.claimCheck(ctx, c, start, nil, 0)
+}
+
+func (s *Store) claimCheck(ctx context.Context, c protocol.Call, start func(string) bool, link *deviceLink, limit int) error {
 	if c.CallID == "" || start == nil {
 		return protocol.ErrDenied
 	}
@@ -40,6 +51,9 @@ func (s *Store) ClaimCheck(ctx context.Context, c protocol.Call, start func(stri
 	err := s.withCall(ctx, c, func(tx *sql.Tx, state string) error {
 		if state != "queued" {
 			return protocol.ErrConsumed
+		}
+		if err := verifyClaim(tx, c, link, limit); err != nil {
+			return err
 		}
 		var blocked bool
 		err := tx.QueryRow(`SELECT target,EXISTS(SELECT 1 FROM tool_calls WHERE ticket_id=? AND state IN ('unknown','dispatching','unconfirmed'))
