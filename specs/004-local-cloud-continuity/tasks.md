@@ -44,7 +44,7 @@
 
 - [X] T008 [P] [US2] 在 `internal/engine/placement.go` 独立选择两角色位置和工具能力；验：`tests/integration/placement_test.go` 新会话本机优先、显式云端、原绑定不重新继承、无登录工具端、四组合替身、额度不足及改选冲突，禁止借用登录态和隐式付费。〔US-019；FR-001、FR-004；SC-004、SC-005；AC-02；依赖：T006、F02:T039；隔离〕
 
-- [ ] T009 [P] [US2] 在 `internal/runner/binding.go` 将 F01 工作区绑定扩展到设备身份与独占写代次，复用 F03 内容复核；验：`internal/runner/binding_test.go` 换目录、同名副本、干净检出、身份不明、再次人工修改与迁移请求均不误写、不复制，独立修改保留。〔US-019、US-020；FR-005、FR-006；SC-004、SC-005；AC-02、AC-05；依赖：T003、F03:T041；隔离〕
+- [X] T009 [P] [US2] 在 `internal/runner/binding.go` 将 F01 工作区绑定扩展到设备身份与独占写代次，复用 F03 内容复核；验：`internal/runner/binding_test.go` 换目录、同名副本、干净检出、身份不明、再次人工修改与迁移请求均不误写、不复制，独立修改保留。〔US-019、US-020；FR-005、FR-006；SC-004、SC-005；AC-02、AC-05；依赖：T003、F03:T041；隔离〕
   - 按 [data-model.md](data-model.md)：`WorkspaceBinding.ticket_id`、`WorkspaceBinding.workspace_ref`、`WorkspaceBinding.device_id`、`WorkspaceBinding.identity_ref`、`WorkspaceBinding.base_ref`、`WorkspaceBinding.content_ref`、`WorkspaceBinding.writer_epoch`。
 
 - [ ] T010 [P] [US2] 在 `internal/protocol/transfer.go`、`internal/store/transfer.go` 由 Runner 发起独立 HTTPS，引用绑定用途/版本并限流限量，复核后一次发布；验：`tests/contract/transfer_test.go` 断控制、过期、错代、错方向、半包、摘要不符、重复完成均不越权，正文断开不触发换机。〔US-019、US-020；FR-005、FR-007、FR-009；SC-005、SC-007；AC-02、AC-05；依赖：T003；隔离〕

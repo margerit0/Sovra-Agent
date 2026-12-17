@@ -237,3 +237,32 @@ git diff --cached --check
 旧登记入口在观测指向新默认配置、借用别机登录、额度耗尽、候选额外计费时都写入了角色记录。改选中的请求原来就会拒绝。双端 `red8` 保存这组对照。修正后四类请求均未登记，改选仍被拦截。两端 `green8` 联验 F02 双向协议替身、改选和 B11 接续，`risk8` 另验两角色接续后重连、撤权和三路争用。
 
 用已固定的 F02 配置分别选择两角色。新会话默认优先本机，显式云端优先和两种分机安排均可识别。两类合成客户端在四组云端搭配中各登记独立会话，本机工具无需登录，模型发送记录为零。已登记的有效会话重连后仍在原设备，额度不足时保留等待原因。目标观测、可用名额、许可和时间来自受信宿主，跨机只接受已核实的订阅候选。选址不授予发送或写入权限。
+
+### F04:T009 原设备写入
+
+US-019、US-020，FR-005、FR-006。运行 `go test -race -count=1 -run '^TestB12|^TestWorkspace|^TestReview|Migration' ./internal/runner ./internal/store ./tests/integration`。双端 `red9` 中，原入口能识别同名副本、干净检出和再次改动，但移动目录重绑、连接身份丢失、换代或断线时仍会写入。第二台设备声明同一工作区时也没有迁移拒绝入口。
+
+`green9`、`risk9`、`joint9` 复查真实临时 Git 文件、账本及迁移。三次并发续权只有一次生效，旧代次与未带绑定的编辑均失败。同文件的独立修改保留，目标冲突、依赖矛盾或不明、再次人工修改、移动和替换目录均未覆盖文件。明确拒绝迁移，无法通过再次首绑改换设备。撤销设备后重开仍能核对原记录，不能复活权限。034 升级未凭空授予设备写权，注入冲突保留旧版本和原绑定。
+
+`TestB12CloudAndOriginalWriter` 在同一账本登记两个云端角色，在原设备的隔离仓库执行一次本地编辑，人工字段保留，写代次由 1 变为 2。覆盖范围沿用 F01 根级 JSON 和 F03 的可选只读依赖。首次绑定由受信宿主指定已授权目录和设备。替换前核对身份、内容、权限与代次，不能保证与不遵守该协议的外部编辑器跨进程原子互斥。结果未知时保持阻断。
+
+### B12 双端共同回归
+
+Go 1.27.5，Windows 用 `-p 2`，WSL 用 `-p 3`，Go 测试均加 `-v -timeout=2400s`。两端临时目录独立，竞态全量错峰执行。
+
+```text
+go mod verify
+go test -race -count=1 -run '^TestB12' ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+go vet ./...
+gofmt -l cmd internal tests
+python tools/check_sdd.py
+python -B -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+两端 B12 旅程各通过 10 个顶层用例、35 个子例。普通和竞态全量每轮 Windows 520 个顶层用例、WSL 519 个，各 916 个子例。Windows 特有共享冲突测试，符号链接子例因权限跳过，WSL 实跑通过。仓库工具 8 项以及 `spikes/` 下 issue_to_result、provider_subscription、task_control_recovery、client_protocol、sqlite_stop 五套实验共 116 项通过。另验时序、消息样例和 SQLite 顺序，Windows 复验回环背压 80 轮，WSL 无原生 pwsh。
+
+本机证据见 `.sovra/b12/` 的 `audit.json`、`eol.json` 和两端 `fullB12-*`。冻结的 259 个源码与依赖文件摘要为 `99fc124f9b42814b0003062ee142814ef7614ec4693666a2ad387b0ec1c47f52`，结束时一致。冻结前 16 个历史 SQL 仅统一换行，逐字节符合 Git 原始对象。专项和全量采样中 WSL 墙钟有回拨，双端单调时钟未回退。未验证真实订阅、云主机、双机执行、正文传输、费用或外部渠道，AC-02、AC-05 和 MVP 仍待真实验收。

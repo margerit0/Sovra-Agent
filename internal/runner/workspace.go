@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-
 	"io"
 	"os"
 	"path/filepath"
@@ -12,13 +11,15 @@ import (
 	"unicode/utf8"
 
 	"sovra/internal/protocol"
+	"sovra/internal/store"
 )
 
 type Workspace struct {
-	dir   string
-	ref   protocol.Workspace
-	check Check
-	rule  string
+	writer *workspaceWriter
+	dir    string
+	ref    protocol.Workspace
+	check  Check
+	rule   string
 }
 
 func (w *Workspace) Ref() protocol.Workspace { return w.ref }
@@ -73,6 +74,10 @@ func (w *Workspace) snapshot(ctx context.Context, root *os.Root) ([]byte, string
 	if err != nil || id != w.ref.ID || head != w.ref.Base {
 		return nil, "", 0, ErrChanged
 	}
+	return w.snapshotFile(root)
+}
+
+func (w *Workspace) snapshotFile(root *os.Root) ([]byte, string, os.FileMode, error) {
 	actual, err := root.Stat(".")
 	if err != nil {
 		return nil, "", 0, err
@@ -105,7 +110,7 @@ func (w *Workspace) snapshot(ctx context.Context, root *os.Root) ([]byte, string
 	return data, file, st.Mode().Perm(), nil
 }
 
-func (w *Workspace) write(ctx context.Context, root *os.Root, old, next []byte, id, version string, mode os.FileMode) error {
+func (w *Workspace) write(ctx context.Context, root *os.Root, old, next []byte, id, version string, mode os.FileMode, c protocol.Call) error {
 	name := ".sovra-" + rand.Text()
 	f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
@@ -129,6 +134,19 @@ func (w *Workspace) write(ctx context.Context, root *os.Root, old, next []byte, 
 	}
 	if currentVersion, err := w.version(root, current); err != nil || currentVersion != version {
 		return ErrChanged
+	}
+	if w.writer != nil {
+		return w.writer.ledger.ReplaceWorkspace(ctx, c, func() error {
+			// 排队取得写连接期间文件仍可能被人工改动。
+			data, latest, modeNow, e := w.snapshotFile(root)
+			if e != nil || latest != id || modeNow != mode || !bytes.Equal(data, old) {
+				return ErrChanged
+			}
+			if v, e := w.version(root, data); e != nil || v != version || ctx.Err() != nil {
+				return ErrChanged
+			}
+			return root.Rename(name, w.ref.Scope)
+		})
 	}
 	return root.Rename(name, w.ref.Scope)
 }
@@ -173,6 +191,11 @@ func (w *Workspace) Run(ctx context.Context, worker LocalExecutor, r protocol.Re
 	if c.Workspace != w.ref || !c.Allows(op) || !utf8.ValidString(value) || len(value) > 4096 ||
 		(op.Action == protocol.Edit && (value == "" || op.Parameter != Digest([]byte(value)))) || (op.Action != protocol.Edit && value != "") {
 		return Result{}, protocol.ErrDenied
+	}
+	var action store.WorkspaceAction
+	if w.writer != nil {
+		action.Binding = w.writer.binding
+		ctx = store.WithWorkspaceAction(ctx, &action)
 	}
 	result := Result{Call: c}
 	err := worker.Execute(ctx, r, func() (string, error) {
@@ -220,12 +243,18 @@ func (w *Workspace) Run(ctx context.Context, worker LocalExecutor, r protocol.Re
 			if err != nil {
 				return "", err
 			}
-			if err = w.write(ctx, root, data, next, file, result.Version, perm); err != nil {
+			if err = w.write(ctx, root, data, next, file, result.Version, perm, c); err != nil {
 				return "", err
 			}
 			result.Version, err = w.version(root, next)
 			if err != nil {
 				return "", err
+			}
+			if w.writer != nil {
+				action.Next, err = w.Baseline(ctx)
+				if err != nil || !strings.HasSuffix(action.Next, "."+result.Version) {
+					return "", ErrChanged
+				}
 			}
 		case protocol.Patch:
 			if got != w.check.Want {

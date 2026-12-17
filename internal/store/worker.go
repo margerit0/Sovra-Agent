@@ -225,6 +225,15 @@ func (s *Store) DispatchLocal(ctx context.Context, r protocol.Receipt, effect fu
 	if c.CallID == "" || r.MessageID == "" {
 		return protocol.ErrDenied
 	}
+	action, _ := ctx.Value(workspaceKey{}).(*WorkspaceAction)
+	if action != nil {
+		s.links.Lock()
+		online := s.connected(action.Binding.DeviceID, action.Binding.Generation)
+		s.links.Unlock()
+		if !online {
+			return protocol.ErrDenied
+		}
+	}
 	fp := c.Fingerprint()
 	f := s.fence(c.TicketID)
 	f.Lock()
@@ -254,6 +263,9 @@ func (s *Store) DispatchLocal(ctx context.Context, r protocol.Receipt, effect fu
 		if !recorded || state != "recorded" {
 			return protocol.ErrDenied
 		}
+		if err := verifyWriter(ctx, tx, c, action); err != nil {
+			return err
+		}
 		return setCallState(tx, c.CallID, "dispatching", "")
 	})
 	if err != nil {
@@ -267,7 +279,18 @@ func (s *Store) DispatchLocal(ctx context.Context, r protocol.Receipt, effect fu
 		result = ""
 		runErr = errors.Join(protocol.ErrUnknown, runErr)
 	}
-	err = s.write(context.WithoutCancel(ctx), func(tx *sql.Tx) error { return setCallState(tx, c.CallID, state, result) })
+	err = s.write(context.WithoutCancel(ctx), func(tx *sql.Tx) error {
+		if action != nil && state == "completed" && c.Operation.Action == protocol.Edit {
+			if action.Next == "" {
+				return protocol.ErrUnknown
+			}
+			var epoch int64
+			if err := tx.QueryRow("UPDATE workspace_writers SET content_ref=?,writer_epoch=writer_epoch+1 WHERE ticket_id=? AND writer_epoch=? RETURNING writer_epoch", action.Next, c.TicketID, action.Binding.WriterEpoch).Scan(&epoch); err != nil {
+				return err
+			}
+		}
+		return setCallState(tx, c.CallID, state, result)
+	})
 	return errors.Join(runErr, err)
 }
 

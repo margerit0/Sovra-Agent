@@ -51,11 +51,7 @@ func (s *Store) WorkspaceAvailable(ctx context.Context, a protocol.Assignment, i
 		if err := currentWorker(tx, a); err != nil {
 			return err
 		}
-		return tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM device_connections c JOIN devices d USING(device_id,trust_rev)
- WHERE device_id=? AND generation=? AND state='online' AND disabled_at IS NULL
- AND EXISTS(SELECT 1 FROM json_each(c.capabilities,'$.workspace_refs') WHERE value=?)
- AND NOT EXISTS(SELECT 1 FROM control_messages m WHERE m.device_id=c.device_id AND m.generation=c.generation AND kind='offline_notice')
- AND NOT EXISTS(SELECT 1 FROM losses l WHERE l.device_id=c.device_id AND l.generation=c.generation))`, id, generation, a.Workspace.ID).Scan(&ok)
+		return workspaceOnline(tx, a, id, generation, &ok)
 	})
 	return ok && err == nil, err
 }
@@ -231,4 +227,13 @@ func registerPlacement(tx *sql.Tx, r *trackedRole, site RoleSite, session string
 		}
 	}
 	return a, nil
+}
+
+func workspaceOnline(tx *sql.Tx, a protocol.Assignment, id string, generation int64, ok *bool) error {
+	return tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM device_connections c JOIN devices d USING(device_id,trust_rev)
+ WHERE device_id=? AND generation=? AND state='online' AND disabled_at IS NULL
+ AND EXISTS(SELECT 1 FROM json_each(c.capabilities,'$.workspace_refs') WHERE value=?)
+ AND NOT EXISTS(SELECT 1 FROM control_messages m WHERE m.device_id=c.device_id AND m.generation=c.generation AND kind='offline_notice')
+ AND NOT EXISTS(SELECT 1 FROM losses l WHERE l.device_id=c.device_id AND l.generation=c.generation)
+ AND NOT EXISTS(SELECT 1 FROM workspace_writers w WHERE w.ticket_id=? AND w.device_id<>c.device_id))`, id, generation, a.Workspace.ID, a.TicketID).Scan(ok)
 }
