@@ -47,7 +47,7 @@
 - [X] T009 [P] [US2] 在 `internal/runner/binding.go` 将 F01 工作区绑定扩展到设备身份与独占写代次，复用 F03 内容复核；验：`internal/runner/binding_test.go` 换目录、同名副本、干净检出、身份不明、再次人工修改与迁移请求均不误写、不复制，独立修改保留。〔US-019、US-020；FR-005、FR-006；SC-004、SC-005；AC-02、AC-05；依赖：T003、F03:T041；隔离〕
   - 按 [data-model.md](data-model.md)：`WorkspaceBinding.ticket_id`、`WorkspaceBinding.workspace_ref`、`WorkspaceBinding.device_id`、`WorkspaceBinding.identity_ref`、`WorkspaceBinding.base_ref`、`WorkspaceBinding.content_ref`、`WorkspaceBinding.writer_epoch`。
 
-- [ ] T010 [P] [US2] 在 `internal/protocol/transfer.go`、`internal/store/transfer.go` 由 Runner 发起独立 HTTPS，引用绑定用途/版本并限流限量，复核后一次发布；验：`tests/contract/transfer_test.go` 断控制、过期、错代、错方向、半包、摘要不符、重复完成均不越权，正文断开不触发换机。〔US-019、US-020；FR-005、FR-007、FR-009；SC-005、SC-007；AC-02、AC-05；依赖：T003；隔离〕
+- [X] T010 [P] [US2] 在 `internal/protocol/transfer.go`、`internal/store/transfer.go` 由 Runner 发起独立 HTTPS，引用绑定用途/版本并限流限量，复核后一次发布；验：`tests/contract/transfer_test.go` 断控制、过期、错代、错方向、半包、摘要不符、重复完成均不越权，正文断开不触发换机。〔US-019、US-020；FR-005、FR-007、FR-009；SC-005、SC-007；AC-02、AC-05；依赖：T003；隔离〕
   - 按 [data-model.md](data-model.md)：`Transfer.transfer_id`、`Transfer.device_id`、`Transfer.generation`、`Transfer.ticket_id`、`Transfer.direction`、`Transfer.purpose`、`Transfer.content_ref`、`Transfer.version_ref`、`Transfer.size`、`Transfer.digest`、`Transfer.scope_ref`、`Transfer.expires_at`、`Transfer.state`。
 
 - [ ] T011 [US1] 在 `internal/store/cloud_evidence.go` 按单保存获准必要片段、差异、输出、日志，复用交接过滤；验：`tests/integration/evidence_test.go` 查磁盘及回复，模拟密钥、无关正文和未授权内容留存零项，撤权后引用/摘要不泄露，缺口不影响独立步骤。〔US-004、US-019、US-020；FR-003、FR-007；SC-001、SC-005；AC-03、AC-02、AC-05；依赖：T010、F02:T036；隔离〕

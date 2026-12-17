@@ -266,3 +266,13 @@ git diff --cached --check
 两端 B12 旅程各通过 10 个顶层用例、35 个子例。普通和竞态全量每轮 Windows 520 个顶层用例、WSL 519 个，各 916 个子例。Windows 特有共享冲突测试，符号链接子例因权限跳过，WSL 实跑通过。仓库工具 8 项以及 `spikes/` 下 issue_to_result、provider_subscription、task_control_recovery、client_protocol、sqlite_stop 五套实验共 116 项通过。另验时序、消息样例和 SQLite 顺序，Windows 复验回环背压 80 轮，WSL 无原生 pwsh。
 
 本机证据见 `.sovra/b12/` 的 `audit.json`、`eol.json` 和两端 `fullB12-*`。冻结的 259 个源码与依赖文件摘要为 `99fc124f9b42814b0003062ee142814ef7614ec4693666a2ad387b0ec1c47f52`，结束时一致。冻结前 16 个历史 SQL 仅统一换行，逐字节符合 Git 原始对象。专项和全量采样中 WSL 墙钟有回拨，双端单调时钟未回退。未验证真实订阅、云主机、双机执行、正文传输、费用或外部渠道，AC-02、AC-05 和 MVP 仍待真实验收。
+
+## B13 受限正文与证据清理
+
+### F04:T010 独立传输与一次发布
+
+2026-12-17，Windows 与 WSL，Go 1.27.5。复现用 `go test -race -count=1 -run '^Test(B13Transfer|B10|B12Writer)' ./internal/store ./internal/protocol ./tests/contract`。本机证据位于 `.sovra/b13/` 两个平台子目录，命令和退出码见同名 JSON。
+
+`red10` 的对照仅用原设备握手和测试接收端，七种异常仍送达。新入口核完整许可指纹，单个处理器最多两条并发正文，每条上限 4 MiB，每 16 KiB 至少等待 8 毫秒。三路并发上传只接收一次，三次确认不重发。双端 `green10b`、`risk10b` 包括旧代、断控制、改向、改版本、短包、错误摘要、失效、半途撤权及迁移。中途撤权补记本地读写进度，已进入套接字的字节不能撤回，提交至内存接收之间崩溃仍需核对。
+
+`green10` 先修正测试漏引包。`risk10` 在 WSL 出现短许可签发被拒，同轮见墙钟回拨。用握手基线与单调时长计算测试期限，加回拨用例并记录双钟，生产校验保持拒绝过期。未认定宿主时钟已修复。

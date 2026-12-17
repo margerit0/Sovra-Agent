@@ -137,7 +137,7 @@ func (e *Endpoint) Open(ctx context.Context, control bool) (*http.Response, erro
 }
 
 func (e *Endpoint) roundTrip(req *http.Request) (*http.Response, error) {
-	tr := &http.Transport{TLSClientConfig: e.config, DisableCompression: true, DisableKeepAlives: true, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 5 * time.Second}
+	tr := &http.Transport{TLSClientConfig: e.config, DisableCompression: true, ExpectContinueTimeout: 15 * time.Second, DisableKeepAlives: true, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 5 * time.Second}
 	resp, err := tr.RoundTrip(req)
 	if err != nil {
 		return nil, err

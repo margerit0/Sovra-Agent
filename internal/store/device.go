@@ -17,6 +17,7 @@ import (
 type deviceLink struct {
 	protocol.Device
 	expiry     *time.Timer
+	boundAt    time.Time
 	generation int64
 }
 type deviceLinks struct {
@@ -116,7 +117,7 @@ func (s *Store) BindDevice(ctx context.Context, conn net.Conn, cert string, expi
 	if _, exists := s.links.live[conn]; exists || !expires.After(time.Now()) {
 		return protocol.ErrDenied
 	}
-	s.links.live[conn] = deviceLink{Device: d, expiry: time.AfterFunc(time.Until(expires), func() {
+	s.links.live[conn] = deviceLink{Device: d, boundAt: time.Now(), expiry: time.AfterFunc(time.Until(expires), func() {
 		s.CloseControl(conn)
 		s.UnbindDevice(conn)
 		conn.Close()

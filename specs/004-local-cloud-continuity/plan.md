@@ -109,6 +109,10 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `internal/runner/binding.go` 在 F01 目录上复用 F03 内容复核。`internal/store/workspace_writer.go` 和迁移 035 以原绑定为键保存设备、身份摘要、内容基线与写代次。`internal/store/placement.go` 查询工具时排除异机，`internal/store/worker.go` 和 `internal/runner/workspace.go` 在本机交付与替换文件时复核。旧库夹具见 `internal/store/testschema/legacy.go`。由 `internal/runner/binding_test.go`、`internal/store/workspace_writer_test.go`、`tests/integration/placement_writer_test.go` 分别验证写入交错、升级回滚和同单两种位置。
 
+### B13 受限正文与证据清理
+
+`internal/protocol/transfer.go` 复用 `trust.go` 的双向 TLS，上传和下载由 Runner 新建 HTTPS 请求。`internal/store/device.go` 保留握手时间，`internal/store/transfer.go` 在控制连接锁与短事务内核代次、当前授权、指令、有效期和发布状态。迁移 036 不放正文。用 `tests/contract/transfer_test.go` 验回环双路，`internal/store/transfer_test.go` 验时间和迁移。各项增量更新 `internal/store/testschema/legacy.go`，旧版工作区测试也从对应版本开始。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。

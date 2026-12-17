@@ -21,7 +21,7 @@ func TestB12WriterMigration(t *testing.T) {
 			if _, err := s.Assign(t.Context(), o.TicketID, b); err != nil {
 				t.Fatal(err)
 			}
-			sql := "DROP TABLE workspace_writers; PRAGMA user_version=34;"
+			sql := testschema.DropTransfer + "DROP TABLE workspace_writers; PRAGMA user_version=34;"
 			if fail {
 				sql += "CREATE TABLE workspace_writers(collision INTEGER);"
 			}
