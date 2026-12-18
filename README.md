@@ -206,6 +206,8 @@ pwsh -NoProfile -File spikes/task_control_recovery/test_local_pipe.ps1
 
 F04 已有[生产任务清单](specs/004-local-cloud-continuity/tasks.md)，未执行双机验收。以下命令检查规划产物并复现 [ADR 002](docs/adr/002-storage.md) 的 SQLite 锁竞争与进程中断试验。[验证指南](specs/004-local-cloud-continuity/quickstart.md)另有 12 组时序样例的静态校验和 SQLite 顺序试验，不用真实账号。
 
+[F04:T017 控制背压](specs/004-local-cloud-continuity/quickstart.md#f04t017-控制持续读取与独立名额)已通过双端定向与风险验证。普通/控制队列及未确认名额分别保留，正文仍走独立池；TLS 慢写、普通满载、双向回执互等及断线按原消息核对。独立无账号接收进程分别留下撤权提交、实收、登记和实际退出证据。运行 `go test -race -count=1 -v -run '^TestB16Queue|^TestB16Backpressure' ./internal/protocol ./tests/integration` 复查，隔离验证不替代真实双机验收。
+
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/004-local-cloud-continuity').Path
 python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json

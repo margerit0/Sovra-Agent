@@ -74,7 +74,7 @@
 
 先用本机回环、受控进程和合成正文核对实际接收，不能把传输回执当退出证据。
 
-- [ ] T017 [P] 在 `internal/protocol/queue.go` 持续读、按方向串行写，为控制保留队列和未确认名额，正文池独立；验：`tests/integration/backpressure_test.go` 双向慢读、普通队列满、写超时及断线，核撤权提交、送达、登记、退出四时点，超时不重发旧操作。〔US-020；FR-008、FR-009；SC-006、SC-007；AC-05；依赖：T010、T013；隔离〕
+- [X] T017 [P] 在 `internal/protocol/queue.go` 持续读、按方向串行写，为控制保留队列和未确认名额，正文池独立；验：`tests/integration/backpressure_test.go` 双向慢读、普通队列满、写超时及断线，核撤权提交、送达、登记、退出四时点，超时不重发旧操作。〔US-020；FR-008、FR-009；SC-006、SC-007；AC-05；依赖：T010、T013；隔离〕
 
 - [X] T018 在 `internal/control/continuity.go` 注册配对/撤销、角色位置、断线秒数、指定切回、保留天数和清理操作；验：`internal/control/continuity_test.go` 按受众显示实际位置与等待原因，普通工单权限、设备身份、旧请求均不能更改设置。〔US-004、US-019、US-020；FR-001、FR-002、FR-004、FR-007；SC-002、SC-004、SC-005、SC-006；AC-03、AC-02、AC-05；依赖：T014、T015、F03:T048；隔离〕
 

@@ -27,6 +27,12 @@ type ControlLedger interface {
 
 // ControlHandler 仅挂在 DeviceServer 后。HTTP 失败不能退回其他控制通道。
 func ControlHandler(db ControlLedger) http.Handler {
+	return ControlHandlerWithConnect(db, nil)
+}
+
+// connected 仅由受信 Go 宿主提供，注册和队列建立后取得当前控制通道。
+// 回调及传输均不提供工单执行权。
+func ControlHandlerWithConnect(db ControlLedger, connected func(context.Context, net.Conn, *Control, Envelope) error) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := r.Context().Value(socketKey{}).(net.Conn)
 		key := r.Header.Get("Sec-WebSocket-Key")
@@ -57,16 +63,22 @@ func ControlHandler(db ControlLedger) http.Handler {
 			return
 		}
 		c.SetReadDeadline(time.Time{})
-		for {
-			msg, err := socket.read()
-			if err != nil {
-				return
-			}
-			reply, err = db.RecordControl(r.Context(), raw, FromRunner, msg)
-			if err != nil || len(reply) > 0 && socket.Write(reply) != nil {
-				return
-			}
+		registered, err := Decode(bytes.NewReader(reply), FromEngine)
+		if err != nil {
+			return
 		}
+		socket.registration, socket.generation = registered, registered.Generation
+		socket.queueClosed = func() { db.CloseControl(raw); db.UnbindDevice(raw) }
+		if err = socket.StartQueue(r.Context(), FromEngine, func(ctx context.Context, msg []byte) ([]byte, error) {
+			return db.RecordControl(ctx, raw, FromRunner, msg)
+		}); err != nil {
+			return
+		}
+		defer socket.Close()
+		if connected != nil && connected(r.Context(), raw, socket, registered) != nil {
+			return
+		}
+		_ = socket.WaitQueue(r.Context())
 	})
 }
 
@@ -100,7 +112,7 @@ func (e *Endpoint) DialControl(ctx context.Context) (*Control, error) {
 		return nil, err
 	}
 	socket := &Control{conn: c, client: true}
-	socket.stop = context.AfterFunc(ctx, func() { c.Close() })
+	socket.stop = context.AfterFunc(ctx, func() { socket.Close() })
 	ok := false
 	defer func() {
 		if !ok {
@@ -138,23 +150,41 @@ func (e *Endpoint) DialControl(ctx context.Context) (*Control, error) {
 
 // Control 只协商文本，无扩展。单读者，控制帧和数据帧共用串行写者。
 type Control struct {
-	conn   net.Conn
-	reader *bufio.Reader
-	client bool
-	stop   func() bool
-	writer sync.Mutex
+	conn        net.Conn
+	reader      *bufio.Reader
+	client      bool
+	stop        func() bool
+	writer      sync.Mutex
+	queueMu     sync.RWMutex
+	queue       *controlQueue
+	queueClosed func()
 	// 首条上行消息由写者记录，后续代次仅由单读者维护。
 	registration Envelope
 	generation   int64
 }
 
 func (c *Control) Close() error {
+	if q := c.queued(); q != nil {
+		q.fail(io.EOF)
+	}
 	if c.stop != nil {
 		c.stop()
+	}
+	return c.closeTransport()
+}
+
+func (c *Control) closeTransport() error {
+	// tls.Conn.Close 会等待正在写入的 TLS 锁。先关闭同一条底层连接，
+	// 让慢写、告警和读者都退出，不能再等一个写期限。
+	if tlsConn, ok := c.conn.(*tls.Conn); ok {
+		_ = tlsConn.NetConn().Close()
 	}
 	return c.conn.Close()
 }
 func (c *Control) Receive() (Envelope, error) {
+	if c.queued() != nil {
+		return Envelope{}, ErrDenied
+	}
 	msg, err := c.read()
 	if err != nil {
 		c.Close()
@@ -182,6 +212,9 @@ func (c *Control) Receive() (Envelope, error) {
 }
 
 func (c *Control) Write(msg []byte) error {
+	if c.queued() != nil {
+		return ErrDenied
+	}
 	if len(msg) > MaxMessage {
 		return ErrEnvelope
 	}
@@ -215,6 +248,9 @@ func (c *Control) writeFrame(op byte, msg []byte) error {
 		frame = append(frame, msg...)
 	}
 	c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	// TLS 的失败告警也可能写入同一慢连接；期限独立关连接，不能额外等待。
+	timeout := time.AfterFunc(5*time.Second, func() { c.Close() })
+	defer timeout.Stop()
 	_, err := c.conn.Write(frame)
 	if err != nil {
 		c.Close()
@@ -268,10 +304,12 @@ func (c *Control) read() ([]byte, error) {
 		}
 		switch op {
 		case 8:
-			c.writeFrame(8, nil)
+			if c.queued() == nil {
+				c.writeFrame(8, nil)
+			}
 			return nil, io.EOF
 		case 9:
-			if err := c.writeFrame(10, data); err != nil {
+			if err := c.replyFrame(10, data); err != nil {
 				return nil, err
 			}
 			continue

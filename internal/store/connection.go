@@ -135,7 +135,7 @@ func (s *Store) RecordControl(ctx context.Context, conn net.Conn, dir protocol.D
 			return err
 		}
 		switch e.Type {
-		case "request_tool":
+		case "request_tool", "stop_assignment", "interrupt_assignment":
 			if dir != protocol.FromEngine {
 				return protocol.ErrDenied
 			}
@@ -145,6 +145,10 @@ func (s *Store) RecordControl(ctx context.Context, conn net.Conn, dir protocol.D
 				return protocol.ErrDenied
 			}
 			return insertControl(tx, e, dir, wire, nil)
+		case "cancel_tool", "reconcile":
+			if dir == protocol.FromEngine {
+				return insertControl(tx, e, dir, wire, nil)
+			}
 		case "offline_notice":
 		// 本批只登记通知。离线判定与接续留给 Engine。
 		case "heartbeat", "capabilities":
@@ -163,7 +167,12 @@ func (s *Store) RecordControl(ctx context.Context, conn net.Conn, dir protocol.D
 		default:
 			return protocol.ErrDenied
 		}
-		body, _ := json.Marshal(map[string]string{"ref_id": e.ID})
+		refs := map[string]string{"ref_id": e.ID}
+		if e.Type == "cancel_tool" || e.Type == "reconcile" {
+			_ = json.Unmarshal(e.Body, &refs)
+			refs["ref_id"] = e.ID
+		}
+		body, _ := json.Marshal(refs)
 		ack := protocol.Envelope{Version: 1, ID: "ack-" + protocol.Digest(wire), Type: "recorded", DeviceID: link.ID, Generation: link.generation, Body: body}
 		reply, err = json.Marshal(ack)
 		if err != nil {
@@ -190,14 +199,17 @@ func matchesRequest(tx *sql.Tx, e protocol.Envelope) bool {
 	}
 	var raw string
 	if tx.QueryRow(`SELECT body FROM control_messages WHERE device_id=? AND generation=?
- AND direction='engine' AND id=? AND kind='request_tool'`, e.DeviceID, e.Generation, receipt["ref_id"]).Scan(&raw) != nil {
+ AND direction='engine' AND id=? AND kind IN ('request_tool','stop_assignment','interrupt_assignment','cancel_tool','reconcile')`, e.DeviceID, e.Generation, receipt["ref_id"]).Scan(&raw) != nil {
 		return false
 	}
 	var request map[string]json.RawMessage
 	if json.Unmarshal([]byte(raw), &request) != nil {
 		return false
 	}
-	for _, k := range []string{"ticket_id", "operation_id", "call_id"} {
+	for _, k := range []string{"ticket_id", "operation_id", "call_id", "decision_id"} {
+		if _, ok := request[k]; !ok {
+			continue
+		}
 		var want string
 		if json.Unmarshal(request[k], &want) != nil || receipt[k] != want {
 			return false

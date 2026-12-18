@@ -104,6 +104,23 @@ func (e Envelope) validBody(dir Direction) bool {
 	case "offline_notice":
 		var body struct{ Reason string }
 		return dir == FromRunner && fields(b, "reason") && json.Unmarshal(b, &body) == nil && (body.Reason == "sleep" || body.Reason == "voluntary")
+	case "stop_assignment", "interrupt_assignment":
+		required := "ticket_id decision_id attempt_id"
+		if e.Type == "interrupt_assignment" {
+			required += " pause_id"
+		}
+		var m map[string]json.RawMessage
+		if dir != FromEngine || !fields(b, required+" epoch") || json.Unmarshal(b, &m) != nil {
+			return false
+		}
+		var epoch int64
+		if json.Unmarshal(m["epoch"], &epoch) != nil || epoch <= 0 {
+			return false
+		}
+		return bodyRefs(m, required)
+	case "cancel_tool", "reconcile":
+		var m map[string]json.RawMessage
+		return fields(b, "ticket_id operation_id call_id") && json.Unmarshal(b, &m) == nil && bodyRefs(m, "ticket_id operation_id call_id")
 	case "recorded", "request_tool":
 		var m map[string]json.RawMessage
 		if json.Unmarshal(b, &m) != nil {
@@ -114,6 +131,8 @@ func (e Envelope) validBody(dir Direction) bool {
 			required += " ref_id"
 			if len(m) == 1 {
 				required = "ref_id"
+			} else if _, ok := m["decision_id"]; ok {
+				required = "ref_id ticket_id decision_id"
 			}
 		} else {
 			required += " attempt_id workspace_ref expected_ref"
@@ -139,13 +158,17 @@ func (e Envelope) validBody(dir Direction) bool {
 		if e.Type == "recorded" && !fields(b, required) {
 			return false
 		}
-		for _, k := range strings.Fields(required) {
-			var v string
-			if json.Unmarshal(m[k], &v) != nil || !ValidRef(v) {
-				return false
-			}
-		}
-		return true
+		return bodyRefs(m, required)
 	}
 	return false
+}
+
+func bodyRefs(m map[string]json.RawMessage, required string) bool {
+	for _, k := range strings.Fields(required) {
+		var v string
+		if json.Unmarshal(m[k], &v) != nil || !ValidRef(v) {
+			return false
+		}
+	}
+	return true
 }
