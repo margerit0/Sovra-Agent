@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"sovra/internal/domain"
@@ -365,60 +366,86 @@ func TestChargeOverrunRollbackAndFreeze(t *testing.T) {
 }
 
 func TestChargeStopRevokeRestoreAndLateProof(t *testing.T) {
+	// 该旅程核停止、恢复及迟到费用；按合成稳定时序推进，不依赖宿主校时。
+	synctest.Test(t, func(t *testing.T) {
+		x := chargeFixture(t, "strict")
+		a := x.request(t, "a")
+		f := x.facts(t, a, 300)
+		x.check(t, f, "prepared", 300)
+		x.delivery(t, a, "possible")
+		ctx := t.Context()
+		snapshot, dst := location(t), location(t)
+		if err := x.s.Backup(ctx, snapshot); err != nil {
+			t.Fatal(err)
+		}
+		if err := Restore(ctx, snapshot, dst); err != nil {
+			t.Fatal(err)
+		}
+		restored := mustOpen(t, dst)
+		if _, err := restored.ReserveCharge(ctx, x.ref, "repair", f); !errors.Is(err, ErrRestoring) {
+			t.Fatal(err)
+		}
+		e := x.payment(a, 123)
+		if _, err := restored.ReconcileUsage(ctx, "a", &e); !errors.Is(err, ErrRestoring) {
+			t.Fatal(err)
+		}
+		ev := event()
+		if _, err := x.s.SetPolicy(ctx, 0, domain.Policy{RuleID: "charge", Enabled: true, Source: ev.Key.Source, AgentID: "sovra-agent",
+			Requester: ev.AuthorID, Repository: ev.Key.Repository, Scope: ev.Scope, MaxStrength: ev.Strength}); err != nil {
+			t.Fatal(err)
+		}
+		assessment, _, err := x.s.BeginEval(ctx, x.ref.TriggerID)
+		if err != nil || assessment == nil {
+			t.Fatal(err)
+		}
+		out, err := x.s.FinishEval(ctx, Proposal{Ref: assessment.Ref, Action: Accept})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = x.s.Revoke(ctx, out.TicketID); err != nil {
+			t.Fatal(err)
+		}
+		grantMust(t, x.s, x.profile, provider.GrantChange{GrantID: "grant-1", OperationID: "revoke", Action: "revoke", ProfileID: x.profile.ID, ExpectedRevision: 1})
+		x.restart(t)
+		var held int64
+		if err = x.s.reader.QueryRow("SELECT hold FROM provider_charges WHERE request_id='a'").Scan(&held); err != nil || held != 300 {
+			t.Fatal(held, err)
+		}
+		if u := usageApply(t, x.s, a, e); u.Amount != nil {
+			t.Fatal(u)
+		}
+		x.delivery(t, a, "sent")
+		if err = x.s.reader.QueryRow("SELECT actual FROM provider_charges WHERE request_id='a' AND hold IS NULL").Scan(&held); err != nil || held != 123 {
+			t.Fatal(held, err)
+		}
+		if _, err = x.reserve(ctx, f); err == nil {
+			t.Fatal("已撤权仍预留")
+		}
+		usageCount(t, x.s, "assignments", 0)
+	})
+}
+
+// B16 的 WSL 实测有墙钟回拨。生产拒绝倒序费用变更，合成回放必须保留此边界。
+func TestB16ChargeClockGuard(t *testing.T) {
 	x := chargeFixture(t, "strict")
-	a := x.request(t, "a")
-	f := x.facts(t, a, 300)
-	x.check(t, f, "prepared", 300)
-	x.delivery(t, a, "possible")
-	ctx := t.Context()
-	snapshot, dst := location(t), location(t)
-	if err := x.s.Backup(ctx, snapshot); err != nil {
-		t.Fatal(err)
-	}
-	if err := Restore(ctx, snapshot, dst); err != nil {
-		t.Fatal(err)
-	}
-	restored := mustOpen(t, dst)
-	if _, err := restored.ReserveCharge(ctx, x.ref, "repair", f); !errors.Is(err, ErrRestoring) {
-		t.Fatal(err)
-	}
-	e := x.payment(a, 123)
-	if _, err := restored.ReconcileUsage(ctx, "a", &e); !errors.Is(err, ErrRestoring) {
-		t.Fatal(err)
-	}
-	ev := event()
-	if _, err := x.s.SetPolicy(ctx, 0, domain.Policy{RuleID: "charge", Enabled: true, Source: ev.Key.Source, AgentID: "sovra-agent",
-		Requester: ev.AuthorID, Repository: ev.Key.Repository, Scope: ev.Scope, MaxStrength: ev.Strength}); err != nil {
-		t.Fatal(err)
-	}
-	assessment, _, err := x.s.BeginEval(ctx, x.ref.TriggerID)
-	if err != nil || assessment == nil {
-		t.Fatal(err)
-	}
-	out, err := x.s.FinishEval(ctx, Proposal{Ref: assessment.Ref, Action: Accept})
+	previous, err := x.s.PaidGrant(t.Context(), "grant-1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = x.s.Revoke(ctx, out.TicketID); err != nil {
-		t.Fatal(err)
+	change := provider.GrantChange{GrantID: "grant-1", OperationID: "clock-revoke", Action: "revoke", ProfileID: x.profile.ID, ExpectedRevision: 1}
+	for _, offset := range []time.Duration{-time.Nanosecond, 0, time.Nanosecond} {
+		next, err := provider.RevisePaidGrant(x.profile, change, &previous, "owner", previous.EffectiveAt.Add(offset))
+		if offset < 0 {
+			if !errors.Is(err, provider.ErrGrantChange) {
+				t.Fatal("回拨费用变更没有拒绝", next, err)
+			}
+		} else if err != nil || next.State != "revoked" || next.Revision != previous.Revision+1 {
+			t.Fatal("按序撤销没有生效", next, err)
+		}
+		if previous.State != "active" || previous.Revision != 1 {
+			t.Fatal("反例修改原许可")
+		}
 	}
-	grantMust(t, x.s, x.profile, provider.GrantChange{GrantID: "grant-1", OperationID: "revoke", Action: "revoke", ProfileID: x.profile.ID, ExpectedRevision: 1})
-	x.restart(t)
-	var held int64
-	if err = x.s.reader.QueryRow("SELECT hold FROM provider_charges WHERE request_id='a'").Scan(&held); err != nil || held != 300 {
-		t.Fatal(held, err)
-	}
-	if u := usageApply(t, x.s, a, e); u.Amount != nil {
-		t.Fatal(u)
-	}
-	x.delivery(t, a, "sent")
-	if err = x.s.reader.QueryRow("SELECT actual FROM provider_charges WHERE request_id='a' AND hold IS NULL").Scan(&held); err != nil || held != 123 {
-		t.Fatal(held, err)
-	}
-	if _, err = x.reserve(ctx, f); err == nil {
-		t.Fatal("已撤权仍预留")
-	}
-	usageCount(t, x.s, "assignments", 0)
 }
 
 func TestChargeProcessBoundaries(t *testing.T) {

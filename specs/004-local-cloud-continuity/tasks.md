@@ -80,7 +80,7 @@
 
 - [X] T019 在 `cmd/sovra/engine.go`、`cmd/sovra/runner.go` 集成双机启动并复用本地授权；验：`tests/contract/parity_test.go` 对本地及回环运行相同操作和撤权序列，比较原业务键、实际接收次数及不可用原因，失联设备不能成为第二 Engine。〔US-004、US-019、US-020；FR-001、FR-003、FR-005、FR-008、FR-009；SC-002、SC-003、SC-004、SC-006、SC-007；AC-03、AC-04、AC-02、AC-05；依赖：T016、T017、T018、F01:T029；隔离〕
 
-- [ ] T020 在 `tests/integration/final_boundary_test.go` 分别在排队后、最后核权后及已收未回执断线，穿插撤权、改令、重启；验：独立接收端证明撤权先到时工作区、模型、渠道零新增，不可判定不重放、不解写保护；更新 `README.md` 与 `specs/004-local-cloud-continuity/quickstart.md`。〔US-020；FR-006、FR-008、FR-009；SC-006、SC-007；AC-05；依赖：T019；隔离〕
+- [X] T020 在 `tests/integration/final_boundary_test.go` 分别在排队后、最后核权后及已收未回执断线，穿插撤权、改令、重启；验：独立接收端证明撤权先到时工作区、模型、渠道零新增，不可判定不重放、不解写保护；更新 `README.md` 与 `specs/004-local-cloud-continuity/quickstart.md`。〔US-020；FR-006、FR-008、FR-009；SC-006、SC-007；AC-05；依赖：T019；隔离〕
 
 ### Phase 7 · 授权后的真实联验
 

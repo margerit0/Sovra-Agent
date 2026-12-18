@@ -210,6 +210,10 @@ F04 已有[生产任务清单](specs/004-local-cloud-continuity/tasks.md)，未�
 
 [F04:T019 双部署装配](specs/004-local-cloud-continuity/quickstart.md#f04t019-隔离本地与回环装配)增加 `sovra engine --config <文件>` 与 `sovra runner --config <文件>`。配置仅选择非敏感引用，受信 Go 宿主提供临时身份、回环连接和原设备能力；独立程序缺少这些能力时明确关闭。Engine 复用本地旅程、唯一账本及原授权，Runner 仅持久登记原消息。运行 `go test -race -count=1 -v -run '^TestB16Deployment|^TestB16Cloud|^TestB16ToolControl' ./cmd/sovra ./tests/contract ./tests/integration`，比较四种角色搭配、原调用、实收次数、不可用原因与实际位置；断线和新消息号不能重复原未知操作。
 
+[F04:T020 最终接收边界](specs/004-local-cloud-continuity/quickstart.md#f04t020-最终接收与撤权交错)用独立无账号进程核工作区、模型及原回复的真实接收。在排队后、最终核权后、已收未回执处断开交接，穿插改令、停止与重启：撤权先到零新增，已收未明保持原键与写保护。固定模型管道仅由测试 Go 宿主显式连接，三秒超时或取消关闭原管道，不启动真实客户端。运行 `go test -race -count=1 -v -run '^TestB16Final' ./tests/integration`；收件、工具完成、进程退出与业务验证分别判断。
+
+B16 的[最终共同验证](specs/004-local-cloud-continuity/quickstart.md#b16-最终共同验证与提交依据)已在相同冻结代码上通过：Windows / WSL 普通及错峰 race 全量、模块校验、vet、格式、SDD、工具及适用实验。Windows 一项既有符号链接用例因权限跳过，B16 用例无跳过；WSL 墙钟回拨仍留证。交付按 F04:T017、T019、T020 三项独立本地提交判定，真实双机、客户端、账号、费用和外部渠道仍未验收。
+
 ```powershell
 $env:SPECIFY_FEATURE_DIRECTORY = (Resolve-Path 'specs/004-local-cloud-continuity').Path
 python .specify/scripts/python/check_prerequisites.py --require-spec --require-tasks --include-tasks --json

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -18,12 +19,15 @@ type SendResult struct {
 	Budget                    provider.BudgetDecision
 }
 
-// SyntheticReceiver 是隔离测试的最终接收方。没有二次队列、重试、联网或自定义回调。
-// 只计数，收到的正文不保留。
+// SyntheticReceiver 是隔离测试的最终接收方。默认只在进程内计数；
+// 显式 Go 宿主可连接固定无账号管道，没有二次队列、重试、联网或自由回调。
 type SyntheticReceiver struct {
 	route provider.Route
 	count atomic.Int64
 	last  atomic.Pointer[provider.UsageTarget]
+	mu    sync.Mutex
+	pipe  *syntheticPipe
+	used  bool
 }
 
 func NewSyntheticReceiver(route provider.Route) *SyntheticReceiver {
@@ -39,18 +43,28 @@ func (r *SyntheticReceiver) Last() provider.UsageTarget {
 }
 
 // 接收实际文本，按该客户端的输入协议独立核对。接收时刻决定费用归期。
-func (r *SyntheticReceiver) accept(ctx context.Context, t provider.UsageTarget, text string, w Window, period string) (time.Time, bool) {
+func (r *SyntheticReceiver) accept(ctx context.Context, t provider.UsageTarget, text string, w Window, period string) (time.Time, string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.used = true
 	fp, err := provider.InputFingerprint(t.Client, text)
 	if err != nil || fp != t.Fingerprint || ctx.Err() != nil || w.ID() != period {
-		return time.Time{}, false
+		return time.Time{}, "not_sent"
 	}
 	at := time.Now().UTC()
 	if !w.End.IsZero() && (at.Before(w.Start) || !at.Before(w.End)) {
-		return time.Time{}, false
+		return time.Time{}, "not_sent"
+	}
+	if r.pipe != nil {
+		var state string
+		at, state = r.pipe.receive(ctx, t, text, w, period)
+		if state != "sent" {
+			return at, state
+		}
 	}
 	r.last.Store(&t)
 	r.count.Add(1)
-	return at, true
+	return at, "sent"
 }
 
 func canDispatch(u provider.Usage, sending string) bool {
@@ -212,6 +226,7 @@ func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string
 	var d Dispatch
 	var at time.Time
 	var window Window
+	var received string
 	// beginSend 已经通过恢复库保护。只有此处持有写连接到合成接收完成。
 	err = s.transactThen(ctx, func(tx *sql.Tx) error {
 		var err error
@@ -229,9 +244,8 @@ func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string
 		if d.Decision != "prepared" {
 			return
 		}
-		var accepted bool
-		at, accepted = receiver.accept(ctx, t, text, window, d.PeriodID)
-		if !accepted {
+		at, received = receiver.accept(ctx, t, text, window, d.PeriodID)
+		if received == "not_sent" {
 			d.pause("bound_unknown", "交接中断或跨期，请重新核对。")
 		}
 	})
@@ -242,6 +256,9 @@ func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string
 	if d.Decision != "prepared" {
 		at = time.Now().UTC()
 		result = SendResult{State: "not_sent", Reason: d.Reason, NextAction: d.NextAction}
+	} else if received == "unknown" {
+		at = time.Now().UTC()
+		result = unknown
 	}
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		r, err := loadUsageRequest(ctx, tx, t.RequestID)
@@ -282,6 +299,9 @@ func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string
 	})
 	if err != nil {
 		return unknown, err
+	}
+	if received == "unknown" {
+		return result, protocol.ErrUnknown
 	}
 	return result, nil
 }

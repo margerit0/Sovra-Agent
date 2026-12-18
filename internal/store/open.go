@@ -308,7 +308,7 @@ func (s *Store) transact(ctx context.Context, fn func(*sql.Tx) error) error {
 	return s.transactThen(ctx, fn, nil)
 }
 
-// 单写连接归还前只允许有界的进程内接收。事务先提交，提交失败绝不交接。
+// 单写连接归还前只允许有界、同步的隔离接收。事务先提交，提交失败绝不交接。
 // 独占活动 Engine 和单写连接共同保证其他控制写入不能插在提交和接收之间。
 func (s *Store) transactThen(ctx context.Context, fn func(*sql.Tx) error, receive func()) error {
 	s.priority.RLock()
