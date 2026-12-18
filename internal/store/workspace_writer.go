@@ -105,7 +105,8 @@ func verifyWriter(ctx context.Context, tx *sql.Tx, c protocol.Call, action *Work
 	if err != nil {
 		return err
 	}
-	if action == nil || action.Binding != b || b.AttemptID != c.AttemptID || !strings.HasSuffix(b.ContentRef, "."+c.Operation.Expected) {
+	if action == nil || action.Binding != b || b.AttemptID != c.AttemptID ||
+		!strings.HasSuffix(b.ContentRef, "."+c.Operation.Expected) && !(c.Operation.Action == protocol.Read && c.Operation.Expected == c.Workspace.Base) {
 		return protocol.ErrDenied
 	}
 	var ok bool

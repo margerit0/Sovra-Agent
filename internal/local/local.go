@@ -50,6 +50,7 @@ type RoleCall struct {
 	Assessment  store.Assessment
 	Worker      *engine.Worker
 	Workspace   *runner.Workspace
+	Tools       *engine.ToolRoute
 	Text        string
 }
 
@@ -85,6 +86,8 @@ type Host struct {
 	Router, Worker                               RoleSpec
 	Control                                      ControlSpec
 	Isolated                                     bool
+	Engine                                       *EngineHost
+	Runner                                       *RunnerHost
 }
 
 func (*Host) UnmarshalJSON([]byte) error    { return ErrDisabled }
@@ -112,6 +115,7 @@ type App struct {
 	source     sync.Mutex
 	issue      sync.Mutex
 	closed     bool
+	remote     *remoteWorkspace
 }
 
 func (*App) Format(s fmt.State, _ rune) { _, _ = io.WriteString(s, "local.App") }
@@ -175,6 +179,13 @@ func (h Host) validate(c Config) error {
 
 // Open 先核对宿主，再取得唯一 Engine 锁。重开不覆盖已有规则、许可和并发修订。
 func Open(ctx context.Context, c Config, h Host) (*App, error) {
+	if h.Engine != nil || h.Runner != nil {
+		return nil, ErrDisabled
+	}
+	return open(ctx, c, h, false, nil)
+}
+
+func open(ctx context.Context, c Config, h Host, cloud bool, remote *remoteWorkspace) (*App, error) {
 	if err := h.validate(c); err != nil {
 		return nil, err
 	}
@@ -212,7 +223,7 @@ func Open(ctx context.Context, c Config, h Host) (*App, error) {
 	api := control.Tickets{Scheduler: q, View: h.Control.View, Baseline: h.Control.Baseline,
 		Review: h.Control.Review, Settings: h.Control.Settings, Signal: h.Control.Signal}
 	routes := api.Routes()
-	continuity := control.ContinuityAdmin{Deployment: engine.Deployment{Ledger: s}, Maintainer: h.Maintainer.ID,
+	continuity := control.ContinuityAdmin{Deployment: engine.Deployment{Ledger: s, Cloud: cloud}, Maintainer: h.Maintainer.ID,
 		View: h.Control.View, Devices: h.Control.Devices}
 	for name, handler := range continuity.Routes() {
 		routes[name] = handler
@@ -222,7 +233,7 @@ func Open(ctx context.Context, c Config, h Host) (*App, error) {
 		return nil, err
 	}
 	live, cancel := context.WithCancel(ctx)
-	a := &App{config: c, host: h, ledger: s, scheduler: q, runner: v, endpoint: ep, generation: 1, context: live, cancel: cancel, done: make(chan struct{})}
+	a := &App{config: c, host: h, ledger: s, scheduler: q, runner: v, endpoint: ep, generation: 1, context: live, cancel: cancel, done: make(chan struct{}), remote: remote}
 	go func() {
 		defer close(a.done)
 		for live.Err() == nil {
@@ -356,12 +367,28 @@ func (a *App) role(ctx context.Context, spec RoleSpec, call RoleCall) (result Ro
 	if err != nil {
 		return result, err
 	}
+	in := call.Preparation
+	in.Target = call.Dispatch.Target
+	position, err := a.ledger.PlaceRole(ctx, in, []store.RoleSite{{Device: a.host.RunnerID,
+		Slots: a.config.Slots, Observation: in.Observation, Allowed: in.Allowed, Quota: in.Quota}}, "", time.Now())
+	if err != nil {
+		return result, err
+	}
+	if position.Reason != "" {
+		return result, fmt.Errorf("%w: %s", store.ErrRoleUnknown, position.Reason)
+	}
+	if position.Device != a.host.RunnerID || position.Assignment != in.Assignment {
+		return result, protocol.ErrDenied
+	}
 	call.Ledger = a.ledger
 	call.Role = store.RoleSession{Request: u.Request, Assignment: call.Preparation.Assignment,
 		ClientVersion: call.Preparation.Observation.ClientVersion, SessionID: spec.SessionID}
 	options := runner.SessionOptions{Role: call.Role}
 	if u.Request.Target.Role == "worker" {
 		options.Worker, options.Workspace = call.Worker, call.Workspace
+		if call.Tools != nil {
+			options.Worker, options.Workspace = call.Tools, nil
+		}
 	}
 	session, err := a.runner.Start(ctx, options)
 	if err != nil {
@@ -452,11 +479,18 @@ func (a *App) prepare(ctx context.Context, id int64, event domain.Event) (Result
 		return result, protocol.ErrDenied
 	}
 	p := a.host.Project
-	b, err := runner.Bind(ctx, p.Directory, p.Repository, p.Scope, p.Check)
-	if err != nil {
-		return result, err
+	var b *runner.Workspace
+	var workspace protocol.Workspace
+	if a.remote != nil {
+		workspace = a.remote.ref
+	} else {
+		b, err = runner.Bind(ctx, p.Directory, p.Repository, p.Scope, p.Check)
+		if err != nil {
+			return result, err
+		}
+		workspace = b.Ref()
 	}
-	if err = a.scheduler.Enqueue(o.TicketID, b.Ref(), domain.Placement{RunnerID: a.host.RunnerID, SessionRef: "local-worker-" + strconv.FormatInt(o.TicketID, 10)}); err != nil {
+	if err = a.scheduler.Enqueue(o.TicketID, workspace, domain.Placement{RunnerID: a.host.RunnerID, SessionRef: "local-worker-" + strconv.FormatInt(o.TicketID, 10)}); err != nil {
 		return result, err
 	}
 	w, err := a.scheduler.Next(ctx)
@@ -465,6 +499,13 @@ func (a *App) prepare(ctx context.Context, id int64, event domain.Event) (Result
 	}
 	if w == nil || w.Assignment().TicketID != o.TicketID {
 		return result, store.ErrThreadBusy
+	}
+	var tools *engine.ToolRoute
+	if a.remote != nil {
+		tools, err = a.remote.open(ctx, a.ledger, w.Assignment())
+		if err != nil {
+			return result, err
+		}
 	}
 	in, err = a.preparation(ctx, a.host.Worker)
 	if err != nil {
@@ -495,14 +536,19 @@ func (a *App) prepare(ctx context.Context, id int64, event domain.Event) (Result
 	if d.Decision != "prepared" {
 		return result, store.ErrRoleUnknown
 	}
-	worked, err := a.role(ctx, a.host.Worker, RoleCall{Preparation: in, Dispatch: d, Worker: w, Workspace: b, Text: original.Body})
+	worked, err := a.role(ctx, a.host.Worker, RoleCall{Preparation: in, Dispatch: d, Worker: w, Workspace: b, Tools: tools, Text: original.Body})
 	if err != nil {
 		return result, err
 	}
 	if worked.Report.Assignment != w.Assignment() {
 		return result, protocol.ErrDenied
 	}
-	if err = router.Submit(ctx, b, worked.Report); err != nil {
+	if tools != nil {
+		err = router.SubmitTool(ctx, tools, worked.Report)
+	} else {
+		err = router.Submit(ctx, b, worked.Report)
+	}
+	if err != nil {
 		return result, err
 	}
 	return result, a.Flush(ctx, o.TicketID, time.Now())

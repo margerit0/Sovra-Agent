@@ -93,7 +93,7 @@ func (r *RemoteTool) Record(ctx context.Context, message string, c protocol.Call
 	if err != nil {
 		return protocol.Receipt{}, err
 	}
-	if !strings.HasSuffix(b.writer.binding.ContentRef, "."+c.Operation.Expected) {
+	if !strings.HasSuffix(b.writer.binding.ContentRef, "."+c.Operation.Expected) && !(c.Operation.Action == protocol.Read && c.Operation.Expected == c.Workspace.Base) {
 		return protocol.Receipt{}, ErrChanged
 	}
 	local, err := r.journal.Lookup(ctx, c)

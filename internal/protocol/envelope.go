@@ -136,7 +136,15 @@ func (e Envelope) validBody(dir Direction) bool {
 			}
 		} else {
 			required += " attempt_id workspace_ref expected_ref"
-			if !fields(b, required+" epoch instruction_rev action") {
+			extra := ""
+			if ref, ok := m["request_ref"]; ok {
+				var value string
+				if json.Unmarshal(ref, &value) != nil || len(value) != 64 || !ValidRef(value) {
+					return false
+				}
+				extra = " request_ref"
+			}
+			if !fields(b, required+" epoch instruction_rev action"+extra) {
 				return false
 			}
 			for _, k := range []string{"epoch", "instruction_rev"} {

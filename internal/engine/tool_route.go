@@ -13,15 +13,24 @@ import (
 type ToolRoute struct {
 	ledger     *store.Store
 	assignment protocol.Assignment
-	device     *runner.RemoteTool
+	device     ToolDevice
 }
 
-func NewToolRoute(ctx context.Context, s *store.Store, a protocol.Assignment, device *runner.RemoteTool) (*ToolRoute, error) {
-	if s == nil || device == nil || device.WorkspaceRef() != a.Workspace {
+// ToolDevice 由受信装配绑定原设备。传输包装不提供自由回调或第二份账本。
+type ToolDevice interface {
+	WorkspaceRef() protocol.Workspace
+	Matches(*store.Store, string) bool
+	Record(context.Context, string, protocol.Call) (protocol.Receipt, error)
+	Run(context.Context, protocol.Receipt, string) (runner.Result, error)
+	CheckVersion(context.Context, protocol.Assignment, string) error
+}
+
+func NewToolRoute(ctx context.Context, s *store.Store, a protocol.Assignment, device ToolDevice) (*ToolRoute, error) {
+	if s == nil || device == nil {
 		return nil, protocol.ErrDenied
 	}
 	b, err := s.WorkspaceWriter(ctx, a.TicketID)
-	if err != nil || !device.Matches(s, b.DeviceID) {
+	if err != nil || !device.Matches(s, b.DeviceID) || device.WorkspaceRef() != a.Workspace {
 		return nil, protocol.ErrDenied
 	}
 	return &ToolRoute{ledger: s, assignment: a, device: device}, nil

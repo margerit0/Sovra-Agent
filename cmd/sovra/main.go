@@ -24,8 +24,12 @@ func runHost(ctx context.Context, args []string, out io.Writer, client control.C
 		return runCTL(ctx, args[1:], out, client)
 	case "local":
 		return runLocal(ctx, args[1:], out, host)
+	case "engine":
+		return runEngine(ctx, args[1:], out, host)
+	case "runner":
+		return runRunner(ctx, args[1:], out, host.Runner)
 	case "--help", "-h":
-		_, _ = io.WriteString(out, "用法：sovra local --config <非敏感配置文件>；sovra ctl <命令>。身份与出口须由受信宿主装配。\n")
+		_, _ = io.WriteString(out, "用法：sovra local|engine|runner --config <非敏感配置文件>；sovra ctl <命令>。身份与出口须由受信宿主装配。\n")
 		return 0
 	}
 	return 2

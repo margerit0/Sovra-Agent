@@ -161,6 +161,16 @@ tests/integration/         # 默认隔离，真实客户端及真实写入另行
 
 `tests/integration/backpressure_test.go` 在 TLS 回环先复现旧同步回执阻读、普通满载和断线，使用独立无账号进程核撤权提交、实收、持久登记与实际退出四点，并在双向正文池满时完成控制往返。`internal/protocol/queue_test.go` 核双向未确认名额、回执互等、优先顺序、错回执、异文和断线。记录通道不占监听器接入名额，夹具错误和产品 TLS 期限反例分别留证。最终执行仍复用 F03/F04 的原授权、代次与未知保护；真实双机另验。
 
+### F04:T019 本地与回环装配
+
+`cmd/sovra/engine.go`、`runner.go` 解析各自的非敏感配置引用；默认没有 Host，合法配置也不能选择程序、替身、证书或维护者身份。`internal/local/deployment_config.go` 复用本地严格解析。`engine.go` 在受控回环注册 WSS 与独立正文入口，复用 `App`、唯一 `Store`、Scheduler、F02 原绑定与费用以及 F03 同机管理。Engine 只有工作区引用；受信宿主将原工具能力接入现有 `ToolRoute`，不创建第二份授权或工作区。
+
+`internal/local/runner.go` 只以临时 mTLS 身份登记能力、持续读取并写原 `LocalJournal`，没有 Engine、调度器或模型启动器。`local.go` 在启动角色前用现有 `PlaceRole` 登记宿主自身的位置（generation 0），复用 Worker 原尝试和逻辑会话，客户端会话仍独立。状态明确显示实际分配设备及等待原因。
+
+`protocol/tool.go` 将完整原调用指纹放入可选 `request_ref`。`store/tool_control.go` 只提交首次传输意图，确认后才由 `wireTool` 进入原工具端；未知、换连接或换消息号均不重发。持久回执不是执行或退出事实。`runner/control.go` 保存认证连接的原消息与业务关联，最后执行继续核原设备、授权、内容和写权。
+
+`tests/integration/deployment_test.go` 核四种角色搭配、三投一次、原设备五次工具收件、位置、缺设备、角色失败和唯一 Engine；`tests/contract/parity_test.go` 用独立无账号进程核本地/回环原键及完成、未知、撤权后的实收次数，另核三次重连和并发首发。只用临时数据、证书、进程和隔离仓库，不能外推为真实双机验收。
+
 ### F04 接续顺序与验收归属 · 2026-12-13 复核
 
 1. **US-004**：`cmd/sovra/` 增加 engine / runner 两种启动方式；`internal/protocol/` 在 F01 进程内契约外实现远程连接、设备认证和持久回执；`internal/engine/` 按角色仲裁接续，`internal/store/` 记录连接代次与失联期限。复用 F01 补收、F02 原绑定与 F03 调度，不在 Runner 重建 Engine。
