@@ -1,6 +1,6 @@
 # Tasks: F03 干预和恢复正在执行的工作
 
-[规格](spec.md) · [计划](plan.md) · [控制契约](contracts/task-control.md) · [验证指南](quickstart.md)。`[US1]`～`[US6]` 按规格顺序对应下列全局故事，均为 P0。使用模拟控制输入和独立出口计数，不连接实际客户端或对系统进程发信号。勾选仅表示完成该项指定层级的验证。
+[规格](spec.md) · [计划](plan.md) · [控制契约](contracts/task-control.md) · [验证指南](quickstart.md)。`[US1]`～`[US6]` 按规格顺序对应下列全局故事，均为 P0。T001–T024 使用模拟控制输入和独立出口计数；T026 单项授权可丢弃的无账号自建进程，真实客户端与其他路径逐项另授权。勾选仅表示完成该项指定层级的验证。
 
 ## Phase 1：准备
 
@@ -69,6 +69,7 @@
 
 - [ ] T025 [US2] 按 `specs/003-task-control-recovery/quickstart.md` 与 F02 联验真实 Codex 和 Claude Code 的同会话改令、定向取消及两份实际用量记录（AC-09、SC-002）。
 - [ ] T026 [US3] 在授权的可丢弃环境验证 Windows 和 Linux 独占工作的退出证据、真实写入与撤权顺序，在 `specs/003-task-control-recovery/quickstart.md` 记录跨平台结果（EX-11、SC-003、SC-008）。
+  - 2026-12-19：2026-12-18 获准的无账号 Windows/WSL 阶段专项及最终普通/race 全量通过，成果按本项独立本地提交，见 [T026 记录](quickstart.md#f03t026-无账号系统边界联验)。原 race/接收进程首错保留，未判根因；真实身份、客户端、渠道和 Linux 自有云等范围未验，全项保持未勾选，不放行 F04:T021。
 - [ ] T027 [US4] 与 F01/F04 检查真实工作区、跨机唯一写权限、实际渠道回执和断线恢复，在 `specs/003-task-control-recovery/quickstart.md` 记录脱敏证据（SC-004、SC-007）。
 - [ ] T028 [US5] 与 F05/F07 核对真实对话身份、控制意图、通知受众、问答与规则生效，按 `specs/003-task-control-recovery/quickstart.md` 保留待验项（SC-005、SC-006、SC-009）。
 

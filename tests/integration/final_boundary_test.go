@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"sovra/internal/provider"
 	"sovra/internal/runner"
 	"sovra/internal/store"
+	"sovra/tests/processfixture"
 )
 
 type b16ModelPipe interface {
@@ -40,56 +42,106 @@ func TestB16FinalReceiverProcess(t *testing.T) {
 	if root == "" {
 		return
 	}
+	must(t, b16FinalReceiver(root))
+}
+
+// 固定独立接收进程直接处理原协议；不运行父测试框架，不写 PASS 帧。
+// race 仍启用，任何原接收错误或进程退出异常都由父原 Wait 判失败。
+func b16FinalReceiverMain() {
+	root := os.Getenv("SOVRA_B16_FINAL_ROOT")
+	if root == "" {
+		return
+	}
+	if err := b16FinalReceiver(root); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(93)
+	}
+	os.Exit(0)
+}
+
+func b16FinalReceiver(root string) error {
 	mode := os.Getenv("SOVRA_B16_FINAL_MODE")
 	var received []b16BoundaryRequest
-	must(t, os.WriteFile(filepath.Join(root, "received.json"), []byte("[]"), 0600))
-	must(t, os.WriteFile(filepath.Join(root, "started"), []byte("ready"), 0600))
+	if err := os.WriteFile(filepath.Join(root, "received.json"), []byte("[]"), 0600); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(root, "started"), []byte("ready"), 0600); err != nil {
+		return err
+	}
 	d, e := json.NewDecoder(bufio.NewReader(os.Stdin)), json.NewEncoder(os.Stdout)
 	for {
 		var request b16BoundaryRequest
 		if err := d.Decode(&request); errors.Is(err, io.EOF) {
-			return
+			return nil
 		} else if err != nil {
-			t.Fatal(err)
+			return err
 		}
 		if request.Target.RequestID != "" {
 			request.Kind, request.Key = "model", request.Target.RequestID
 			fp, err := provider.InputFingerprint(request.Target.Client, request.Text)
 			if err != nil || fp != request.Target.Fingerprint {
-				t.Fatal("接收端原模型键或正文不一致")
+				return errors.New("接收端原模型键或正文不一致")
 			}
 		}
-		must(t, os.WriteFile(filepath.Join(root, "authorized"), []byte(request.Kind), 0600))
+		if err := os.WriteFile(filepath.Join(root, "authorized"), []byte(request.Kind), 0600); err != nil {
+			return err
+		}
 		if mode == "authorized" {
-			b14Await(t, root, "abort")
-			os.Exit(0) // 已关闭 stdout 后不再写测试框架的 PASS 帧。
+			return b16AwaitMarker(root, "abort")
 		}
 		if mode == "ordered" {
-			b14Await(t, root, "release")
+			if err := b16AwaitMarker(root, "release"); err != nil {
+				return err
+			}
 		}
 		if request.Kind == "workspace" {
 			file := filepath.Join(os.Getenv("SOVRA_B16_FINAL_WORKSPACE"), "labels.json")
 			old, err := os.ReadFile(file)
-			must(t, err)
-			if protocol.Digest(old) != request.Call.Operation.Expected || request.Call.Operation.Parameter != protocol.Digest([]byte("Sign in")) {
-				t.Fatal("最终原工作区版本或参数不一致")
+			if err != nil {
+				return err
 			}
-			must(t, os.WriteFile(file, []byte(strings.Replace(string(old), "Sing in", "Sign in", 1)), 0600))
+			if protocol.Digest(old) != request.Call.Operation.Expected || request.Call.Operation.Parameter != protocol.Digest([]byte("Sign in")) {
+				return errors.New("最终原工作区版本或参数不一致")
+			}
+			if err = os.WriteFile(file, []byte(strings.Replace(string(old), "Sing in", "Sign in", 1)), 0600); err != nil {
+				return err
+			}
 		}
 		received = append(received, request)
 		raw, err := json.Marshal(received)
-		must(t, err)
-		must(t, os.WriteFile(filepath.Join(root, "received.json"), raw, 0600))
-		must(t, os.WriteFile(filepath.Join(root, "executed"), []byte(request.Kind), 0600))
+		if err != nil {
+			return err
+		}
+		if err = os.WriteFile(filepath.Join(root, "received.json"), raw, 0600); err != nil {
+			return err
+		}
+		if err = os.WriteFile(filepath.Join(root, "executed"), []byte(request.Kind), 0600); err != nil {
+			return err
+		}
 		if mode == "received" {
-			os.Exit(0) // 已执行但不回执；Engine 不得把 EOF 当成未收。
+			return nil // 已执行但不回执；Engine 不得把 EOF 当成未收。
 		}
 		receipt := store.SyntheticModelReceipt{Target: request.Target, ReceivedNS: time.Now().UnixNano()}
 		if mode == "mismatch" {
 			receipt.Target.RequestID = "another-original"
 		}
-		must(t, e.Encode(receipt))
+		if err := e.Encode(receipt); err != nil {
+			return err
+		}
 	}
+}
+
+func b16AwaitMarker(root, name string) error {
+	begin := time.Now()
+	for time.Since(begin) < 10*time.Second {
+		if _, err := os.Stat(filepath.Join(root, name)); err == nil {
+			return nil
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return fmt.Errorf("原设备进程未到达 %s", name)
 }
 
 type b16BoundaryPeer struct {
@@ -104,6 +156,7 @@ func b16FinalPeer(t *testing.T, mode, workspace string) *b16BoundaryPeer {
 	p := &b16BoundaryPeer{root: t.TempDir()}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 60*time.Second)
 	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestB16FinalReceiverProcess$")
+	processfixture.ConfigureCommand(cmd)
 	cmd.Env = []string{"SOVRA_B16_FINAL_ROOT=" + p.root, "SOVRA_B16_FINAL_MODE=" + mode, "SOVRA_B16_FINAL_WORKSPACE=" + workspace,
 		"PATH=", "SystemRoot=" + os.Getenv("SystemRoot"), "TEMP=" + p.root, "TMP=" + p.root, "TMPDIR=" + p.root}
 	in, err := cmd.StdinPipe()

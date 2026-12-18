@@ -54,6 +54,8 @@ F03:T048 已验证[满载时的本机控制和回执](specs/003-task-control-rec
 
 F03:T049 已用[两种入口和三个接收端](specs/003-task-control-recovery/quickstart.md#b08-撤权与三个出口)核对撤权顺序。普通网络渠道没有同步收件能力，不能通过交付入口发送。真实写入、模型和渠道仍待授权验证。
 
+F03:T026 已获准并完成[无账号 Windows/WSL 专项与共同验证](specs/003-task-control-recovery/quickstart.md#f03t026-无账号系统边界联验)：用受限自建进程核人工材料隔离、原父子退出、锁与提交故障，以及两入口和三个独立接收端的撤权顺序。实际 Wait、通知与收件分别取证，未知不重放；批末回归和提交状态见同节。真实身份、客户端、渠道与 Linux 自有云仍未验收，T026 全项保持未勾选。
+
 F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装配)把受信来源、两角色、本地 Runner、原对话与 CLI 接到同一 Engine 账本。`go test -p 1 -race -count=1 -v -run '^TestB09|^TestIdentity' ./...` 可复现四种搭配、身份拒绝、撤权和失败时的实际接收。配置只选择已登记的非敏感引用；`sovra local --config <文件>` 的独立程序没有已放行的身份、真实启动器或外部出口，保持禁用。原对话能在 Worker 等待期间处理停止，正常结单仍可撤回原授权，重开不重新发送已取消回复。
 
 ## 从哪里开始
@@ -90,11 +92,12 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 │   ├── local/                          # 非敏感配置引用、唯一 Engine 与本机用户旅程装配
 │   ├── protocol/                       # 全本地操作、执行尝试、登记回执与 Runner 消息校验、设备双向认证及 WSS 注册
 │   ├── provider/                       # 配置与改选意图、用量、费用许可、预算及 Codex/Claude 文本协议
-│   ├── runner/                         # 获准观测、独立角色进程、受限 MCP 桥与隔离 Git 工具
+│   ├── runner/                         # 获准观测、独立角色进程、受限 MCP 桥、Job/cgroup 观察与隔离 Git 工具
 │   ├── store/                          # SQLite、设备信任与连接代次、绑定修订、持久冻结、许可/预算、交接事实、预留结算与恢复保护
 │   └── source/github/                  # Issue 与评论只读补收、身份核对和授权投递
 ├── tests/contract/                     # 本地操作、重投、撤权、预算与 Runner 消息契约
 ├── tests/integration/                  # 受控输入、真实账本与进程恢复
+├── tests/processfixture/               # T026 固定无账号协作进程与平台探针
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围
 │   ├── mvp-delivery.md                 # 隔离开发批次、分层验证和验收归属

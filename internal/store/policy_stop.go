@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
+	"strconv"
 
 	"sovra/internal/domain"
 	"sovra/internal/protocol"
@@ -46,7 +48,32 @@ func (s *Store) BeginStopEval(ctx context.Context, id int64, c domain.Control) (
 	if !c.Actor.Human() || !c.Visible || !c.Explicit || c.Action != "stop" || c.Ticket <= 0 || e.Kind != domain.Comment {
 		return nil, Outcome{}, protocol.ErrDenied
 	}
-	return s.beginEval(ctx, id, &c)
+	a, out, err := s.beginEval(ctx, id, &c)
+	if err != nil {
+		// Eval 写入未明不等于没有停止请求。只对重新核实仍获准的原事件
+		// 留持久阻断；没有 Eval 的持久决定仍不得称为撤权或自动补交。
+		err = errors.Join(protocol.ErrUnknown, err, s.holdFailedStopEval(ctx, id, c))
+	}
+	return a, out, err
+}
+
+func (s *Store) holdFailedStopEval(ctx context.Context, id int64, c domain.Control) error {
+	f := s.fence(c.Ticket)
+	f.Lock()
+	defer f.Unlock()
+	s.priority.Lock()
+	defer s.priority.Unlock()
+	if _, err := s.ControlInput(ctx, id, c); err != nil {
+		return err
+	}
+	d, err := evaluateControl(ctx, s.reader, c)
+	if err != nil {
+		return err
+	}
+	if d.State != "authorized" {
+		return protocol.ErrDenied
+	}
+	return s.sealStop(c.Ticket, filepath.Join(filepath.Dir(s.lock.Name()), holdPrefix+strconv.FormatInt(c.Ticket, 10)))
 }
 
 // 调用方已独占停止优先通道，直至撤权与评估结果一同提交。

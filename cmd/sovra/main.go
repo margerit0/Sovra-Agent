@@ -8,6 +8,7 @@ import (
 
 	"sovra/internal/control"
 	"sovra/internal/local"
+	"sovra/internal/runner"
 )
 
 func run(ctx context.Context, args []string, out io.Writer, client control.Client) int {
@@ -36,6 +37,13 @@ func runHost(ctx context.Context, args []string, out io.Writer, client control.C
 }
 
 func main() {
+	if child, err := runner.ProcessChild(os.Args[1:]); child {
+		if err != nil {
+			_, _ = io.WriteString(os.Stderr, err.Error()+"\n")
+			os.Exit(125)
+		}
+		os.Exit(0)
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	os.Exit(run(ctx, os.Args[1:], os.Stdout, control.Client{}))

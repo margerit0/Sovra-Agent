@@ -99,6 +99,19 @@ func (s *Store) IntentReceipt(ctx context.Context, r IntentRequest) (IntentOutco
 	if s.snapshotID != "" {
 		return IntentOutcome{}, false, ErrRestoring
 	}
+	if r.Kind == "stop" {
+		// 明确停止的只读查重不能先竞争写锁，阻止其到达核权和封单。
+		// 权威动作仍在后续写事务内查重；同键异义继续走原冲突留痕。
+		tx, err := s.reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			return IntentOutcome{}, false, err
+		}
+		out, replay, err := readIntent(ctx, tx, r)
+		_ = tx.Rollback()
+		if !errors.Is(err, protocol.ErrConflict) {
+			return out, replay, err
+		}
+	}
 	var out IntentOutcome
 	var replay, conflict bool
 	err := s.write(ctx, func(tx *sql.Tx) error {
