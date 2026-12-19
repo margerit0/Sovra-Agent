@@ -242,3 +242,57 @@ git diff --cached --check
 普通与 race 全量：Windows 各 496 项、WSL 各 495 项，均 847 子例，名称只差该 Windows 专项，无竞争报告。Windows 两轮仅 `TestObserveFileGuards/symlink` 因权限跳过，WSL 两轮实跑通过。模块校验、vet、gofmt、SDD、Git 差异检查、每端 8 项仓库工具与 116 项 Python 实验通过。原命令与计数、跳过原因、资源及实际接收对照见本机 `audit.json` 和两端 `fullB09-*`。WSL 本轮墙钟回拨保留采样，单调时钟未回退，不据通过宣称修复宿主时钟或历史进程启动故障。
 
 提交前以完整暂存树独立导出，核与冻结源码一致、双端构建及入口/配置测试，另在隔离副本检查正向应用、反向应用和批前文件恢复。仅做一个 F01:T029 中文本地提交，完整树、差异和验证保存在本机 `index29.json`、`index29.patch` 与两端 `index29-*`，完整提交号由最新交接核实。该项只完成隔离验证，不解除真实门槛；独立入口与真实出口仍禁用。
+
+## F01:T030 GitHub 来源 URL 大小写修复
+
+2026-12-19，基线 `9448ac83f6305506eb1cd62cc6e3ecad0b30c481`。F01:T012 的原生只读补收先核数值身份、私有测试仓库与合成 Issue，三个 GET 均退出 0 / HTTP 200；原 `Client.Poll` 退出 1，未继续读取、派工或回复。服务端返回的 canonical 仓库名保留大小写，固定 Policy 使用小写，完整 URL 相等检查误拒同一对象。旧首错见本机 `.sovra/a01-f01-t012-native-source-9448ac8-results/`，保留原命令、退出码与过滤字段。
+
+新增 T030 直接依赖 T028。仅对 `/repos/` 后 owner/repository 两段允许 ASCII 大小写差异，Issue、评论及原回执共用严格对象 URL 检查；命名仓库分页复用路径规则，原数值仓库路径与下一页参数仍独立核对。源站、协议、端点、ID/编号、PR 类型、权限、正文及版本仍按原契约判断，用户信息、空或非空查询/片段及编码对象路径拒绝。分页只使用原固定请求路径。
+
+### 双端反例与验证命令
+
+Windows 与 WSL Ubuntu-24.04 在独立临时树使用 Go 1.27.5 与已核离线模块；race 分别使用原 LLVM-MinGW clang 和 GCC 13.3。先只加入合成测试，在旧实现运行下列 Canonical 命令：两端原退出码均为 1，三个顶层测试、四个大小写子例因有效来源被拒而失败，其余 30 子例通过；没有编译失败。对应本机记录为 `.sovra/a01-f01-t030-results/{windows,linux}/red-canonical.*`。
+
+```text
+go test -json -p 1 -count=1 -timeout=180s -run '^TestGitHubCanonical(Issue|Comment|Pagination)URLCase$' ./internal/source/github
+go test -json -p 1 -race -count=3 -timeout=900s -run '^TestGitHub|^TestRestore|^TestIssueRestart|^TestOriginalCall|^TestDeliveryRace' ./internal/source/github ./tests/integration ./tests/contract ./internal/engine
+go mod verify
+go test -json -p 1 -count=1 -timeout=1800s ./...
+go test -json -p 1 -race -count=1 -timeout=1800s ./...
+go vet -p 1 ./...
+gofmt -l <全部 Go 文件>
+python -B -X utf8 tools/check_sdd.py
+python -B -X utf8 -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+WSL 使用 `python3`。冻结最终代码后按上述命令核定向与原三轮专项，再做双端普通/race 全量、格式、模块、SDD、工具与链接检查。原 Canonical 三项修复后，两端各 3 顶层、58 子例通过；与 F04:T025 合并核风险专项，两端各 87 顶层、252 子例通过，保持原三轮要求。
+
+### 最终共同验证 · 2026-12-20
+
+本批按 F04:T025、F01:T030 顺序分别提交，完整 Go、契约与迁移文件的共同指纹为 `74a0785bc4964e40be2554d588df98a3719d7a25a282306189fc989df214853b`。Windows 与 WSL 的最终隔离树及当前工作树逐文件核相同原始字节；各提交的原始 Git 对象另导出，核独立任务的构建、专项与文档。共同记录在本机 `.sovra/a01-f04-t025-final-results/`、`.sovra/a01-resume-20261220-results/` 与 `.sovra/a01-continue-20261220/`。
+
+| 检查 | Windows | WSL |
+|---|---|---|
+| Canonical 原来源与反例 | 3 顶层、58 子例，退出 0 | 3 顶层、58 子例，退出 0 |
+| F04 四点顺序及原独立接收 | 2 顶层、9 子例，退出 0 | 2 顶层、9 子例，退出 0 |
+| 原三轮风险专项 | 87 顶层、252 子例，退出 0 | 87 顶层、252 子例，退出 0 |
+| 普通全量 | 619 顶层、1,242 子例，退出 0 | 618 顶层、1,243 子例，退出 0 |
+| race 全量 | 619 顶层、1,242 子例，退出 0 | 618 顶层、1,243 子例，退出 0 |
+| 模块、vet、gofmt | 通过，格式零差异 | 通过，格式零差异 |
+| SDD、仓库工具、文档链接 | 通过，21 项工具测试 | 通过，21 项工具测试 |
+
+原普通全量先发现四点相同采样的误拒，按 [F04:T025](../004-local-cloud-continuity/quickstart.md#f04t025-四点顺序与相同时间采样)修正验证判据；不改产品时钟或授权。WSL 原实际 cgroup 用例缺少委派，按既有验证要求在专属用户 scope 中核原失败路径后通过。上述原首错、退出码和源码均保留。
+
+完整 race 的 900 秒包期限在 Windows 与 WSL 均不足，原完整超时保留；最终以 1,800 秒包期限和足以覆盖串行编译及多包运行的外层期限完成同一源码。Windows 总命令 1,929.704 秒、WSL 1,423.078 秒，不以命令总耗时混同单包期限；业务期限、用例、断言及三轮专项未改变。
+
+Windows 普通全量曾在 SQLite/libc 互斥锁释放处出现内存访问异常。分配器与账本诊断未复现；随后对未加入额外 TestMain 或 GC 夹具的原集成测试二进制进行独立原生采样，902 个测试通过、原退出码 0、未捕获访问异常，再完成原 Go 普通全量。保留完整原失败与可再次采样的准备，不宣称历史内存异常的根因已修复。Windows 仅既有 `TestObserveFileGuards/symlink` 因当前权限不足跳过，WSL 实测该用例，本批新增用例无跳过。
+
+### 获准的原 Issue 单次只读复验
+
+本窗口明确授权后，在全部双端离线检查通过且 F04:T025 已提交的工作树上执行一次原 `Client.Poll`。固定六个 GET 分别核读取主体、原私有测试仓库、原合成 Issue、其第一页、空评论和请求人权限；均原退出 0、HTTP 200，数值身份、对象、正文及原 write 权限保持，未遇额外分页或评论。仓库名称保留大小写仍可通过严格原对象核验。
+
+原接入器退出 0，隔离账本只有 1 个原事件，内容与前期已验的三次重投输入完全一致；eval、ticket、mandate、确认、派工、工作区绑定、工具调用和 outbox 均为 0，实际工作区未改动。没有配置 Worker 或外发渠道，没有新增外部写入、模型调用、自动重试、推送或发布。脱敏原始记录保存在本机 `.sovra/a01-continue-20261220/github-native-read/`，成功清理仅限本项新建临时目录。
+
+上述结果完成 T030 的来源修复与单次只读复验。F01:T012 的叫停先于执行和无害接收端仍待独立授权验证，T012 不因来源修复而完成。

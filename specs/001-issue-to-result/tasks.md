@@ -90,6 +90,10 @@ T026 是首个可交付的生产代码切片，不是 AC-01；后续仍只使用
 
 F01:T029 的反例、双端最终回归与入口边界见 [B09 本机装配](quickstart.md#b09-本机装配)。
 
+### 后续修复 · GitHub 原来源绑定
+
+- [X] T030 在 `internal/source/github/poll.go`、`internal/source/github/comment.go` 修正固定 owner/repository 的 ASCII 大小写匹配；缺陷来自 F01:T012 原生补收对同一原对象的误拒。验：`internal/source/github/url_case_test.go` 先在旧实现实测 Issue、评论/原回执及分页反例，再核同一仓库名称大小写差异可接受，错源、编码路径、端点、对象和权限不符仍拒绝；完成双端定向、三轮原 GitHub/恢复专项及同一最终源码的普通/race 全量，单独获准后对原 Issue 一次只读复验并记录，不自动完成 T012。〔US-013、US-015；FR-001、FR-006、FR-007；SC-002、SC-004；EX-01、EX-03；依赖：T028；隔离〕
+
 ### 原联验的依赖与取证（不另建任务）
 
 按原复选框记录进度。证据只写入 `specs/001-issue-to-result/quickstart.md`，按动作分别授权。

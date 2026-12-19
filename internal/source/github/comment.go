@@ -28,7 +28,7 @@ func (c *Client) comments(ctx context.Context, n int64) ([]commentObject, bool, 
 		return nil, false, errResponse
 	}
 	for _, item := range list {
-		if item.ID <= 0 || item.IssueURL != c.cfg.API+c.thread {
+		if item.ID <= 0 || !c.objectURL(item.IssueURL, c.thread) {
 			return nil, false, errResponse
 		}
 	}
@@ -132,7 +132,7 @@ func (c *Client) renderResult(ctx context.Context, m engine.Message) (string, st
 }
 func (c *Client) matches(x commentObject, body string) bool {
 	a, err := x.User.identity()
-	return err == nil && a.ID == c.cfg.Policy.AgentID && x.ID > 0 && x.IssueURL == c.cfg.API+c.thread && x.Body == body
+	return err == nil && a.ID == c.cfg.Policy.AgentID && x.ID > 0 && c.objectURL(x.IssueURL, c.thread) && x.Body == body
 }
 
 // Lookup 从头查全部页，不能复用入站补收断点。空集只代表此刻不可见，不授权重发。
