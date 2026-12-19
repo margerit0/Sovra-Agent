@@ -1315,3 +1315,35 @@ git diff --cached --check
 [生产任务](tasks.md#go-生产任务) T036–T039 已通过隔离验证。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 按[分层验证](../../docs/mvp-delivery.md#分层验证)执行。逐项在 Windows 与 WSL 实测反例、定向回归和相关风险，核对实际接收数与状态顺序。批末集中记录同一版本的双端全量结果，各项分别列出证据与缺口。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。
+
+## F02:T040 Windows Codex 无账号声明与准入缺口
+
+2026-12-20（本地日期，Asia/Shanghai）。前一窗口对固定 Windows 桌面内置 Codex 原版可执行文件逐项获得无账号声明检查授权，当前仅由 EVID:T004 补录已取得的结果，不继续执行客户端。其文件 SHA-256 为 `3f3cf63676a1904bdaeebd3cfa55e6d112f81b3612f4eb1244ac6995a488a9bd`，实际 `--version` 为 **0.179.0-alpha.5.1**。公开包元数据或初始化响应不能替代这份原可执行文件版本证据；原产品适配器的支持范围仍为 [0.177.1 默认文本协议](#go-codex-app-server-协议)。
+
+### 原命令与结果
+
+四条命令在本项新建的空临时目录执行，每条最多一次、期限 30 秒，标准输入关闭。子进程仅继承必要 Windows 系统变量，并明确使用空 HOME、USERPROFILE、CODEX_HOME 与临时配置目录；未传账号、项目、提示词或代理变量。
+
+```text
+codex.exe --version
+codex.exe app-server --help
+codex.exe app-server generate-json-schema --out default
+codex.exe app-server generate-json-schema --out experimental --experimental
+```
+
+全部原退出码为 0；只执行版本、帮助与静态类型导出，未启动 app-server 服务或模型轮次。默认及实验声明分别保留 ClientRequest 原始字节，核 `thread/start`、`thread/resume`、`turn/start`、`turn/steer`、`turn/interrupt` 与 `account/read` 六个方法唯一存在；恢复所需 threadId、改令所需 threadId/expectedTurnId/input、取消所需 threadId/turnId 均在对应必需字段中。account/read 仅查类型，不发送身份请求。实验声明用于对照，不启用产品实验能力。
+
+| 请求声明 | 方法数 | 原文件 SHA-256 |
+|---|---:|---|
+| 默认 | 110 | `7cd844aed36deb8cf1692e6a7b826ecfa831837297ce1f83f408976c4e849141` |
+| experimental | 196 | `5851566096cb36aca43d565e88ba76c277c3367d9aebae677c27eed34693d7a0` |
+
+### 证据、清理与限制
+
+原四次命令、退出、版本与摘要保存在本机 `.sovra/a01-continue-20261220/codex-no-account-result.json`，请求类型为同目录的 `codex-default-ClientRequest.json` 和 `codex-experimental-ClientRequest.json`。成功后核精确独占目录与链接状态，清理本项临时根及其 842 个条目；共享 SDK、缓存和其他失败现场保留，见 `cleanup-codex-no-account.json`。未读取真实账号或私人配置，模型调用为 0，费用为 0，无真实外发。当前补录复用这些原记录，不重跑声明或清理。
+
+上述结果仅证明所检查的请求声明。**实测版本与支持版本不符，不能据方法名与必需字段相同认定兼容。** 原记录未保存初始化响应、服务端通知、审批请求与相应响应的完整类型；须先补齐这些声明并按原适配器逐字段核对，再决定是否需要独立兼容修复。不得仅改版本常量、关闭版本检查或启用 experimental 来放行。空目录和最小环境也不证明操作系统隔离、系统密钥库不可达或全部出口可控。
+
+T040 保持未勾选。当前还缺逐机逐角色的原版版本及使用条件、操作系统隔离、获准的真实只读身份与可控出口证据；Claude Code 和独立 Linux 设备另核。未来每次真实操作仍按 [A01 与逐项授权](../../docs/mvp-delivery.md#同一窗口内推进)准备，操作前重核具体文件、权限与环境。此记录不放行设备或角色，不证明订阅、真实用量、完整 T017、F03:T025 或 MVP。
+
+本轮仅修改本指南、T040 的证据链接和工具清单。双端文档、链接、SDD、21 项工具及 Git 检查通过后，EVID:T004 独立本地提交；产品源码、依赖和测试未变，复用 [A01 最终共同回归](../001-issue-to-result/quickstart.md#最终共同验证--2026-12-20)，不重复 Go 全量。
