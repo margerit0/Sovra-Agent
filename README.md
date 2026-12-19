@@ -2,7 +2,7 @@
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
-**当前进度：F01:T016–T029 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护、GitHub 本机假服务收发及 B09 本机装配。真实验收尚未开始。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。CLI 已接入隔离管理通道，独立启动时保持关闭。面板尚未实现。
+**当前进度：F01:T016–T029 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护、GitHub 本机假服务收发及 B09 本机装配。F03:T026 部分专项已通过，真实验收按[批次](docs/mvp-delivery.md#真实验收批次)推进。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。CLI 已接入隔离管理通道，独立启动时保持关闭。面板尚未实现。
 
 F02:T023–T026 已通过两端[只读配置检查](specs/002-provider-subscription/quickstart.md#go-只读配置检查)、[初始绑定](specs/002-provider-subscription/quickstart.md#go-初始配置绑定)、[获准设备观测](specs/002-provider-subscription/quickstart.md#go-获准设备配置观测)和[原请求用量核对](specs/002-provider-subscription/quickstart.md#go-原请求用量核对)的隔离验证。Runner 只读取显式登记的脱敏元数据文件，按原配置 ID、修订和设备核对；读取失败不降低选择层，未知不由预期补齐。两设备、四种客户端搭配及外部 A/角色 B/任务 C 并行不串用，事件转工单、重投和重启保留原账本绑定。用量按原工作、角色、业务操作及当时绑定追加，分别核对发送事实、业务结果、来源和结算；重复持久去重，矛盾保留历史并冻结原角色路径，池级证据不猜账户或单请求金额。`go test -count=1 -v -run 'TestReconcile|TestUsage|TestManaged|TestObserve|TestSelection|TestBinding' ./internal/provider ./internal/runner ./internal/store ./tests/integration` 可复现。核对不产生发送许可；真实身份、管理工具隔离、真实用量和模型会话仍待分别验证。
 
@@ -54,7 +54,7 @@ F03:T048 已验证[满载时的本机控制和回执](specs/003-task-control-rec
 
 F03:T049 已用[两种入口和三个接收端](specs/003-task-control-recovery/quickstart.md#b08-撤权与三个出口)核对撤权顺序。普通网络渠道没有同步收件能力，不能通过交付入口发送。真实写入、模型和渠道仍待授权验证。
 
-F03:T026 已获准并完成[无账号 Windows/WSL 专项与共同验证](specs/003-task-control-recovery/quickstart.md#f03t026-无账号系统边界联验)：用受限自建进程核人工材料隔离、原父子退出、锁与提交故障，以及两入口和三个独立接收端的撤权顺序。实际 Wait、通知与收件分别取证，未知不重放；批末回归和提交状态见同节。真实身份、客户端、渠道与 Linux 自有云仍未验收，T026 全项保持未勾选。
+F03:T026 已获准并完成[无账号 Windows/WSL 专项与共同验证](specs/003-task-control-recovery/quickstart.md#f03t026-无账号系统边界联验)：用受限自建进程核人工材料隔离、原父子退出、锁与提交故障，以及两入口和三个独立接收端的撤权顺序。实际 Wait、通知与收件分别取证，未知不重放；批末回归和提交状态见同节。后续 [Windows 与 WSL 同机人工管理专项](specs/003-task-control-recovery/quickstart.md#f03t026-双端人工管理专项补录)已通过。T026 全项仍未勾选，见[完成条件](docs/mvp-delivery.md#f03t026-完成条件)。真实原对话、客户端、渠道及自有云按路径另验。
 
 F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装配)把受信来源、两角色、本地 Runner、原对话与 CLI 接到同一 Engine 账本。`go test -p 1 -race -count=1 -v -run '^TestB09|^TestIdentity' ./...` 可复现四种搭配、身份拒绝、撤权和失败时的实际接收。配置只选择已登记的非敏感引用；`sovra local --config <文件>` 的独立程序没有已放行的身份、真实启动器或外部出口，保持禁用。原对话能在 Worker 等待期间处理停止，正常结单仍可撤回原授权，重开不重新发送已取消回复。
 
@@ -63,7 +63,7 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 | 你想了解什么 | 入口 |
 |---|---|
 | 如何换窗口继续开发 | 在同一工作区的新会话里说“继续”或“继续开发”即可[接续](docs/development-handoff.md#简短续接)。也可按本机 `.sovra/next-prompt.txt` 的[模型建议](docs/development-handoff.md#新窗口模型推荐)手动选模型并粘贴完整委托。若只待授权或决定，在当前窗口答复即可。 |
-| 下一步从哪里开发、哪些任务要先授权 | 从[隔离开发批次](docs/mvp-delivery.md#隔离开发批次)按各功能清单找首个未完成批次。每批通常 2–4 项，逐项验证反例和相关行为，批末统一回归，通过后[一个任务一个 commit](docs/mvp-delivery.md#任务提交)，整批交接一次。[真实验收](docs/mvp-delivery.md#放行与阻断)逐项授权，同一项内可按[授权范围](AGENTS.md#授权范围与安全边界)一次列明准备至清理的操作 |
+| 下一步从哪里开发、哪些任务要先授权 | [隔离开发 B01–B16](docs/mvp-delivery.md#隔离开发批次)与[真实验收 A01–A07](docs/mvp-delivery.md#真实验收批次)均默认一轮一批。按功能清单和直接依赖选项，真实操作[逐项授权](AGENTS.md#授权范围与安全边界)，同窗继续。按[验证和提交约定](docs/mvp-delivery.md#任务提交)逐项交付，批末交接一次。 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -100,7 +100,7 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 ├── tests/processfixture/               # T026 固定无账号协作进程与平台探针
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围
-│   ├── mvp-delivery.md                 # 隔离开发批次、分层验证和验收归属
+│   ├── mvp-delivery.md                 # 隔离开发与真实验收批次、分层验证和验收归属
 │   ├── development-handoff.md          # 本机交接、启动说明与模型推荐
 │   ├── git-commit-identity.md          # 维护者身份与提交检查
 │   ├── tech-stack.md                   # MVP 选型状态和改选条件
