@@ -19,7 +19,9 @@ python tools/check_commit_identity.py
 
 WSL 将 `python` 换为 `python3`。同一仓库的 linked worktree 共用配置与钩子；新克隆须再次安装。安装器不修改全局配置，遇到已有其他钩子或 `core.hooksPath` 时停止并保留它们，须先协调既有配置。
 
-正常开发提交沿用 Git 配置，不加身份覆盖或钩子覆盖。每次提交前在同一环境运行检查器，提交后执行：
+## 日常提交
+
+按[任务提交](mvp-delivery.md#任务提交)核对暂存内容。每次提交前后按[验证与提交](../AGENTS.md#验证与提交)执行检查。前置检查须确认实际 author 和 committer 都等于本仓库固定身份，钩子检查失败也须停止提交。提交后立即核对写入的元数据。
 
 ```powershell
 python tools/check_commit_identity.py --commit HEAD
@@ -29,7 +31,9 @@ python tools/check_commit_identity.py --commit HEAD
 
 `--no-verify` 不能跳过此 `prepare-commit-msg` 钩子。显式覆盖 `core.hooksPath`、删除钩子或直接使用 `commit-tree` 仍可绕开 Git 钩子，因此项目约定禁止这些提交方式，独立检查器也会拒绝异常钩子配置。钩子是开发防错措施，不是对恶意进程的安全隔离。
 
-不要运行 `.sovra/` 中历史批次的提交脚本；它们包含旧基线、旧暂存树和旧身份覆盖，只保留作追溯。后续脚本须重新编写并遵守当前约定。
+禁止通过 `-c user.name`、`-c user.email`、`--author`、`GIT_AUTHOR_*` 或 `GIT_COMMITTER_*` 覆盖身份。隔离验证隐藏全局配置时仍保留本仓库身份，合成身份只用于临时测试仓库。
+
+`.sovra/` 中历史批次的提交脚本只保留作追溯，不得复用。新脚本须先核对身份和提交钩子。
 
 ## 隔离回归
 

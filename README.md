@@ -62,8 +62,8 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 
 | 你想了解什么 | 入口 |
 |---|---|
-| 如何换窗口继续开发 | 有新动作和明确完成条件时，按“新窗口提示词”或本机 `.sovra/next-prompt.txt` 首行的[模型建议](AGENTS.md#新窗口模型推荐)手动选择模型，复制全文。若只待授权或决定，在当前窗口答复即可。看到“暂无可执行委托”时无需复制或另开窗口。交接文件仅保留在当前工作区，见[开发交接约定](AGENTS.md#下一窗口必须有实质进展) |
-| 下一步从哪里开发、哪些任务要先授权 | 从[隔离开发批次](docs/mvp-delivery.md#隔离开发批次)按各功能清单找首个未完成批次。每批通常 2–4 项，逐项验证反例和相关行为，批末统一回归，通过后[一个任务一个 commit](AGENTS.md#任务提交与跨阶段验收)，整批交接一次。[真实验收](docs/mvp-delivery.md#放行与阻断)逐项授权，同一项内可按[授权范围](AGENTS.md#授权范围与安全边界)一次列明准备至清理的操作 |
+| 如何换窗口继续开发 | 有新动作和明确完成条件时，按“新窗口提示词”或本机 `.sovra/next-prompt.txt` 首行的[模型建议](docs/development-handoff.md#新窗口模型推荐)手动选择模型，复制全文。若只待授权或决定，在当前窗口答复即可。看到“暂无可执行委托”时无需复制或另开窗口。交接文件仅保留在当前工作区，见[开发交接约定](docs/development-handoff.md#下一窗口必须有实质进展) |
+| 下一步从哪里开发、哪些任务要先授权 | 从[隔离开发批次](docs/mvp-delivery.md#隔离开发批次)按各功能清单找首个未完成批次。每批通常 2–4 项，逐项验证反例和相关行为，批末统一回归，通过后[一个任务一个 commit](docs/mvp-delivery.md#任务提交)，整批交接一次。[真实验收](docs/mvp-delivery.md#放行与阻断)逐项授权，同一项内可按[授权范围](AGENTS.md#授权范围与安全边界)一次列明准备至清理的操作 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
@@ -81,7 +81,7 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 ```text
 .
 ├── README.md                           # 项目入口与本地验证
-├── AGENTS.md                           # Agent 开发约定与文件归属
+├── AGENTS.md                           # 常驻约束与按需阅读入口
 ├── orca-claude-codex-architecture.md   # 架构基线与第一版验收场景
 ├── go.mod、go.sum                      # 单模块 sovra，Go 1.27.5 与依赖校验
 ├── cmd/sovra/                          # 唯一 main、本机装配与 ctl；独立启动保持禁用
@@ -101,6 +101,8 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 ├── docs/
 │   ├── user-story-map.md               # 用户故事、优先级与版本范围
 │   ├── mvp-delivery.md                 # 隔离开发批次、分层验证和验收归属
+│   ├── development-handoff.md          # 本机交接、启动说明与模型推荐
+│   ├── git-commit-identity.md          # 维护者身份与提交检查
 │   ├── tech-stack.md                   # MVP 选型状态和改选条件
 │   ├── system-architecture.md          # 两种部署与执行边界
 │   └── adr/                            # 五项技术决策的理由与替代方案
@@ -145,6 +147,9 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 │   ├── runner_transport/               # ADR 003 控制消息与大块输出的本机回环试验
 │   └── client_protocol/                # ADR 004 客户端接口声明检查与反例测试
 ├── tools/
+│   ├── tasks.md                        # 仓库工具与流程维护任务
+│   ├── check_commit_identity.py        # 维护者身份与提交钩子检查
+│   ├── test_check_commit_identity.py   # 临时仓库提交测试
 │   ├── check_sdd.py                    # 故事、规格、生产任务及依赖检查
 │   └── test_check_sdd.py               # 追踪检查的回归与反例
 ├── .specify/                           # Spec Kit 配置、模板、脚本与工作流
@@ -152,7 +157,13 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 └── .agents/skills/                     # 仓库内的 Spec Kit 技能
 ```
 
-[生产目录](specs/004-local-cloud-continuity/plan.md#project-structure)随旅程逐步建立。`spikes/` 中是彼此独立的实验，不是待拼装的生产模块。各实验的归属见对应计划的 `Project Structure`。
+### 目录与文件归属
+
+- [故事地图](docs/user-story-map.md)维护用户故事与发布范围，[架构正文](orca-claude-codex-architecture.md)维护系统行为与 `AC-xx` 基线。功能规格引用全局编号，不复制整张故事表。
+- 功能目录用三位编号 `specs/NNN-short-name/`，如 F01 对应 `001-issue-to-result`。需求写入 `spec.md`，代码和测试路径及理由写入 `plan.md` 的 `Project Structure`，进度写入 `tasks.md`，复现步骤与证据写入 `quickstart.md`。
+- 隔离实验及测试放在 `spikes/<实验名>/`，跨功能工具放在 `tools/`。[生产目录](specs/004-local-cloud-continuity/plan.md#project-structure)按功能计划逐步建立，不直接依赖实验代码。
+- [项目宪法](.specify/memory/constitution.md)维护项目原则。仅工作流本身的任务可修改 `.specify/` 脚手架或 `.agents/skills/` 技能。
+- 主要目录或运行入口变化时同步更新 README 和相关功能计划。归属规则变化时更新本节。
 
 ## 本地验证
 
