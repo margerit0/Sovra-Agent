@@ -472,3 +472,35 @@ Windows 仅既有 `TestObserveFileGuards/symlink` 因当前身份缺少创建文
 各独立树在直接前置上导出完整原始 blob，双端 `go build ./...` 与 SDD 通过。T017 的 `treeB16-17-test` 各 11 顶层 / 11 子例通过；T019 的 `treeB16-19-test` 各 8 / 29 通过；T020 的 `treeB16-20-build3/sdd3` 通过，其 Go 指纹与本次完整普通及 race 全量一致。各项的实现、测试、清单与相关文档按任务提交，正反补丁、完整索引及身份前后检查记录在本机 `.sovra/b16/release-*/`，不合并任务、不另做收尾提交。
 
 上述均为隔离验证。未启动真实模型或客户端，未读取私人账号配置或客户端凭据，未调用付费 API、向真实渠道发信、推送、创建 PR 或发布。真实双机、订阅、费用、渠道、休眠/掉电及介质持久性仍需按 F03:T026 与 F04:T021–T024 逐项授权，不以本次实验宣称 AC-02 至 AC-05 或 MVP 已验收。
+
+## F04:T025 四点顺序与相同时间采样
+
+2026-12-19。A01 的 F01:T030 在基线 `9448ac83f6305506eb1cd62cc6e3ecad0b30c481` 上修复来源 URL 后，Windows 普通全量原退出 1，唯一顶层失败为 `TestB16BackpressureStopFourPoints`。四点名称顺序正确，撤权提交与控制送达的单调采样均为 144394400，旧严格递增断言误拒；原实际接收与退出断言没有失败。完整首错、命令、源码与退出码保存在本机 `.sovra/a01-f01-t030-results/windows/final-full.*`，没有重复旧测试择优放行。
+
+独立时钟诊断不改系统或产品：200,000 对连续采样有 199,999 对相同；10,000 对由无缓冲通道明确排序的采样有 9,993 对相同，均无倒退。见同目录 `clock-diagnostic.json`、`clock-probe.*`。该结果说明采样相同不能否定独立顺序证据，不证明宿主时钟可信或已经修复。
+
+仅改原测试判据。四个原观察点在短互斥区取得 1–4 连续序号并发布采样，名称、点数、唯一连续序号与单调不倒退共同核对。保持原撤权提交、固定控制发送、持久登记、独立无账号接收、真实退出及零新增执行断言；不增加延迟、假时钟或对异常退出的容忍。新增 `TestB16StopPointOrder` 覆盖相同/递增采样，以及错序、重复、缺号、缺点、多点和倒退。
+
+```text
+go test -json -p 1 -count=1 -timeout=900s -run '^TestB16StopPointOrder$|^TestB16BackpressureStopFourPoints$' ./tests/integration
+go test -json -p 1 -race -count=3 -timeout=900s -run '^TestB16Backpressure|^TestB16StopPointOrder|^TestGitHub|^TestRestore|^TestIssueRestart|^TestOriginalCall|^TestDeliveryRace' ./internal/source/github ./tests/integration ./tests/contract ./internal/engine
+go mod verify
+go test -json -p 1 -count=1 -timeout=1800s ./...
+go test -json -p 1 -race -count=1 -timeout=1800s ./...
+go vet -p 1 ./...
+gofmt -l <全部 Go 文件>
+python -B -X utf8 tools/check_sdd.py
+python -B -X utf8 -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+两端使用同一最终源码和已核 Go 1.27.5，race 分别使用原 clang/GCC；WSL 的实际 cgroup 进程在本项专属用户 scope 中执行，命令外包 `systemd-run --user --scope --collect --property=Delegate=yes`，不使用默认未委派的 init.scope。F01:T030 原全量的 WSL 首错保留，专属 scope 复验其三个失败路径后 3 顶层、9 子例通过。
+
+2026-12-20 最终验证通过。双端顺序与独立接收专项各 2 顶层、9 子例通过；保留原三轮要求的背压、GitHub 与恢复专项各 87 顶层、252 子例通过。仅含 T025 的候选树在原直接前置上分别导出，两端构建、SDD 和原顺序/背压旅程均通过，候选中不含 F01:T030 的来源修改。记录在本机 `.sovra/a01-f04-t025-final-results/`。
+
+共同最终代码指纹为 `74a0785bc4964e40be2554d588df98a3719d7a25a282306189fc989df214853b`。Windows 普通与 race 全量各 619 顶层、1,242 子例通过；WSL 各 618 顶层、1,243 子例通过。原 race 的 900 秒包期限不足，在保留完整原超时和源码后，以 1,800 秒期限完成相同代码与判据；不缩减测试、不修改业务期限。共同命令、检查与首错汇总随本批最后一项 F01:T030 记录。
+
+Windows 普通全量曾在 SQLite/libc 的互斥锁释放处发生内存访问异常。先完成分配器与账本诊断，再对未加入额外 GC 夹具的原集成测试二进制进行独立原生采样：902 个测试通过、原退出码 0，未捕获访问异常。随后原 Go 普通全量通过；新记录在 `.sovra/a01-continue-20261220/`，原失败保留且不宣称历史内存异常的根因已修复。Windows 仅既有文件符号链接用例因权限不足跳过，WSL 实测该用例，本项无跳过。
+
+本项独立本地提交后勾选 T025。F01:T012、F04:T021–T024 与完整 MVP 不因隔离验证通过而放行。
