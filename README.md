@@ -63,7 +63,7 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 | 你想了解什么 | 入口 |
 |---|---|
 | 如何换窗口继续开发 | 在同一工作区的新会话里说“继续”或“继续开发”即可[接续](docs/development-handoff.md#简短续接)。也可按本机 `.sovra/next-prompt.txt` 的[模型建议](docs/development-handoff.md#新窗口模型推荐)手动选模型并粘贴完整委托。若只待授权或决定，在当前窗口答复即可。 |
-| 下一步从哪里开发、哪些任务要先授权 | [隔离开发 B01–B16](docs/mvp-delivery.md#隔离开发批次)与[真实验收 A01–A07](docs/mvp-delivery.md#真实验收批次)均默认一轮一批。按功能清单和直接依赖选项，真实操作[逐项授权](AGENTS.md#授权范围与安全边界)，同窗继续。按[验证和提交约定](docs/mvp-delivery.md#任务提交)逐项交付，批末交接一次。 |
+| 下一步从哪里开发、哪些任务要先授权 | [隔离开发 B01–B16](docs/mvp-delivery.md#隔离开发批次)与[真实验收 A01–A07](docs/mvp-delivery.md#真实验收批次)均默认一轮一批。按功能清单和直接依赖选项，真实操作逐项核权，[有效授权跨窗口继承](docs/development-handoff.md#授权续接)，只问缺口。按[验证和提交约定](docs/mvp-delivery.md#任务提交)逐项交付，批末交接一次。 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
