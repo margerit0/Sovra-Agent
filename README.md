@@ -148,6 +148,8 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 │   └── client_protocol/                # ADR 004 客户端接口声明检查与反例测试
 ├── tools/
 │   ├── tasks.md                        # 仓库工具与流程维护任务
+│   ├── acceptance.py                   # 离线构建验收程序、只读汇总专项记录
+│   ├── test_acceptance.py              # 缓存隔离、失败保留与汇总反例
 │   ├── check_commit_identity.py        # 维护者身份与提交钩子检查
 │   ├── test_check_commit_identity.py   # 临时仓库提交测试
 │   ├── check_sdd.py                    # 故事、规格、生产任务及依赖检查
@@ -183,6 +185,8 @@ python -X utf8 -m unittest discover -s spikes/task_control_recovery -v
 ```
 
 前两条检查故事、规格、验收编号及 P0 任务依赖，并运行检查器反例。它们不检查业务实现或真实证据。随后分别演练 F01 补丁交付、F02 供应商选择与费用控制、F03 工单控制与恢复。三项实验只操作临时样例，不向任何平台发消息。
+
+准备真实验收时，按[专项构建与进度汇总](docs/mvp-delivery.md#专项构建与进度汇总)复用批内编译缓存。运行 `python -B -X utf8 tools/acceptance.py report <专项目录> ...` 可只读查看各次构建、执行耗时和记录状态。工具不会启动验收程序或变更授权。
 
 ## SDD 工作流
 
