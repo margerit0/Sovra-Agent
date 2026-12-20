@@ -21,7 +21,7 @@ type TreeProof struct {
 }
 
 // Request 必须在实际接收点原子比对所给快照，变化或失联则拒绝。
-// 本阶段只接入受控替身，不提供操作系统终止入口。
+// 受信宿主可提供 ProcessTrees；替身只用于契约，不证明系统进程退出。
 type Trees interface {
 	Inspect(store.TreeTarget) TreeProof
 	Request(TreeProof, bool) bool

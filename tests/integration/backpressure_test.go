@@ -363,14 +363,15 @@ func TestB16BackpressureStopFourPoints(t *testing.T) {
 		}
 	}()
 	begin := time.Now()
-	type point struct {
-		Name            string
-		Wall, Monotonic int64
-	}
-	points := make(chan point, 8)
+	points := make(chan b16StopPoint, 8)
+	var pointLock sync.Mutex
+	var sequence int64
 	mark := func(name string) {
+		pointLock.Lock()
+		defer pointLock.Unlock()
 		now := time.Now()
-		points <- point{name, now.UnixNano(), now.Sub(begin).Nanoseconds()}
+		sequence++
+		points <- b16StopPoint{name, now.UnixNano(), now.Sub(begin).Nanoseconds(), sequence}
 	}
 	must(t, c.StartQueue(ctx, protocol.FromRunner, func(ctx context.Context, b []byte) ([]byte, error) {
 		e, err := protocol.Decode(strings.NewReader(string(b)), protocol.FromEngine)
@@ -448,17 +449,15 @@ func TestB16BackpressureStopFourPoints(t *testing.T) {
 	}
 	mark("process_exited")
 	close(points)
-	var evidence []point
+	var evidence []b16StopPoint
 	for p := range points {
 		evidence = append(evidence, p)
 	}
 	if len(evidence) != 4 {
 		t.Fatal(evidence)
 	}
-	for i, name := range []string{"revocation_committed", "control_delivered", "receiver_recorded", "process_exited"} {
-		if evidence[i].Name != name || i > 0 && evidence[i].Monotonic <= evidence[i-1].Monotonic {
-			t.Fatal(evidence)
-		}
+	if !b16StopPointsOrdered(evidence) {
+		t.Fatal(evidence)
 	}
 	data, _ := json.Marshal(evidence)
 	t.Logf("原工单 1，独立无账号 PID %d，真实退出码 0，四点=%s", cmd.Process.Pid, data)
@@ -605,4 +604,58 @@ func TestB16BackpressureIndependentBodyPool(t *testing.T) {
 		t.Fatal(g.completed)
 	}
 	t.Log("TLS 上传与下载同时占满两个正文名额，第三路拒绝；正文尚未结束时控制实收和登记回执往返，原正文各发布一次")
+}
+
+// 序号在互斥区与原记录一同发布，证明四个实际观察点的顺序。
+// 相邻 Go 单调采样可相等；倒退、错点、缺点和重复序号仍拒绝。
+type b16StopPoint struct {
+	Name            string
+	Wall, Monotonic int64
+	Sequence        int64
+}
+
+func b16StopPointsOrdered(points []b16StopPoint) bool {
+	names := []string{"revocation_committed", "control_delivered", "receiver_recorded", "process_exited"}
+	if len(points) != len(names) {
+		return false
+	}
+	for index, name := range names {
+		if points[index].Name != name || points[index].Sequence != int64(index+1) ||
+			points[index].Monotonic < 0 || index > 0 && points[index].Monotonic < points[index-1].Monotonic {
+			return false
+		}
+	}
+	return true
+}
+
+func TestB16StopPointOrder(t *testing.T) {
+	base := []b16StopPoint{{"revocation_committed", 1, 10, 1}, {"control_delivered", 1, 10, 2},
+		{"receiver_recorded", 1, 10, 3}, {"process_exited", 1, 10, 4}}
+	for _, test := range []struct {
+		name   string
+		change func([]b16StopPoint) []b16StopPoint
+		allow  bool
+	}{
+		{"equal-samples", func(p []b16StopPoint) []b16StopPoint { return p }, true},
+		{"increasing-samples", func(p []b16StopPoint) []b16StopPoint {
+			for i := range p {
+				p[i].Monotonic = int64(10 * (i + 1))
+			}
+			return p
+		}, true},
+		{"clock-backward", func(p []b16StopPoint) []b16StopPoint { p[2].Monotonic = 9; return p }, false},
+		{"wrong-event-order", func(p []b16StopPoint) []b16StopPoint { p[0].Name, p[1].Name = p[1].Name, p[0].Name; return p }, false},
+		{"duplicate-event", func(p []b16StopPoint) []b16StopPoint { p[1].Name = p[0].Name; return p }, false},
+		{"duplicate-sequence", func(p []b16StopPoint) []b16StopPoint { p[2].Sequence = 2; return p }, false},
+		{"sequence-gap", func(p []b16StopPoint) []b16StopPoint { p[1].Sequence = 3; return p }, false},
+		{"missing-point", func(p []b16StopPoint) []b16StopPoint { return p[:3] }, false},
+		{"extra-point", func(p []b16StopPoint) []b16StopPoint { return append(p, p[3]) }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			points := test.change(append([]b16StopPoint(nil), base...))
+			if got := b16StopPointsOrdered(points); got != test.allow {
+				t.Fatalf("ordered=%v, want=%v: %+v", got, test.allow, points)
+			}
+		})
+	}
 }

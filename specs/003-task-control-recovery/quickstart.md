@@ -436,4 +436,184 @@ git diff --cached --check
 
 两端旅程各 22 项、83 个子例。普通和竞态全量各 478 项、751 个子例，顶层名称一致。Windows 两轮仅符号链接权限子例 `TestObserveFileGuards/symlink` 跳过，WSL 通过该子例。模块、vet、格式、SDD、Git 和仓库工具检查通过。各端另用 `python -B -m unittest discover -s spikes/目录名 -v` 依次运行 issue_to_result、provider_subscription、task_control_recovery、client_protocol 和 sqlite_stop。仓库工具 8 项，五套实验合计 116 项。详见本机 fullB08 日志、资源采样和 audit.json。
 
-仅验证隔离单机。未验真实管理身份、原版客户端、真实模型与订阅、费用、外部写入或跨机顺序。未装配 F01:T029，真实验收 T025–T028 仍需逐项授权。
+仅验证隔离单机。未验真实管理身份、原版客户端、真实模型与订阅、费用、外部写入或跨机顺序。该 B08 阶段未装配 F01:T029；后续 T026 无账号阶段见下一节，真实验收 T025–T028 仍需逐项授权。
+
+## F03:T026 无账号系统边界联验
+
+2026-12-18，单项授权范围为可丢弃 Windows 与 WSL/Linux 环境、固定无账号父子进程、临时 Git/SQLite、合成身份和可计数无害接收端，以及本项必要适配与一个中文本地提交。前置 T049、F01:T029 已独立完成。本节只记录当时获准的安全阶段；该提交当时 T026 全项未勾选，F04:T021 未放行。后续全项判定见 [A01 记录](#f03t026-a01-全项判定)。
+
+本机证据根为 `.sovra/f03-t026-continuation-4a8e7c1c6c05460582ba96fe71b6ac4b/`，原始反例另留 `.sovra/f03-t026-63061239ada34ab3a8323bd1bd4253e8/`。源码、命令、原日志、真实退出码、PID、双钟和 SQLite schema 分别保存，不提交这些本机证据。私钥只来自合成夹具，精确临时文件用后删除，不写日志或 Git。
+
+### 原反例与最小适配
+
+- 原共享控制材料允许同账号自动进程永久停止；原协作替身的停止通知不能证明实际进程退出。两端原始 `red` 均保留。正式路径实测自动进程无法读取合成钥匙、打开宿主进程或连接管理端点，受信人工入口仍可提交一次停止。
+- 原对话明确停止遇到 SQLite 写锁时，查回执先竞争写锁，未到封单；释放锁后旧工作区、模型和渠道各接收一次。停止查重改用只读快照，Eval 写入失败后在原锁内复核来源和当前控制权，为仍获准的原请求持久阻断。它不代表已撤权，不自动补交。无权请求不封单，原工作仍能正常执行。
+- Windows 受限进程自行创建后代失败，保留 `probe10`–`probe12` 原错误。宿主改为只登记同映像、同受限令牌、独立桌面和原 Job 的后代，在暂停状态下核实真实父 PID。原父正常退出 0 时后代仍存活；期限后只对原 Job 强停一次，原后代 Wait 为 124。没有放宽任务权限。
+- 原生 Wait 的错误曾被忽略。Windows `wait-red15` 因误记已退出失败；Linux 初次反例暴露缺 PID 的夹具诊断问题，补安全诊断后 `wait-red16` 同样因误记已退出失败。修复后保存 `wait-failed` 与错误，不生成退出凭据；实际非零退出 91 保留为失败结果，Linux SIGKILL 的原始 waitpid 状态另留证。
+- `final18/focus-linux` 的 race 首错来自独立接收进程 testing 初始化，报告的读写栈都标为 main goroutine；不能认定为生产业务竞争。原日志、退出 1 和 schema 已保留。固定接收进程改为在 `TestMain` 直接运行相同协议，保留 race 与父原 Wait，不关闭探测或容忍异常退出。
+- 同组 WSL 原墙钟样例超过 250ms 偏差，正确保留 `clock_untrusted`、强停 0 和待核对；该样例未通过，不能以重跑宣称时钟修复。无账号宽限夹具另以 Windows QPC / Linux CLOCK_MONOTONIC 原生计数和 Go 单调增量交叉核验，在一次原墙钟锚点后计时，分别保存墙钟可信度。计数异常仍禁止强停，实际进程 ACK 到强停另须满三秒；生产 Clock、期限与信任标准不变。
+- 父先退的审查补证在 `parent-red21` 复现 Linux 缺少单独父 Wait 记录。`fix-parent22` 的 Windows 新断言错误要求 Job 成员只减少一项，实际记录为 4 到 2，原失败保留。正式取证用原父句柄 / PID 1 的原生 Wait 退出 0，并确认整组仍有成员，按完整原边界等待后代；不按固定成员减少数猜父退出。
+
+`ProcessTrees` 只接受当前受信宿主可执行文件，按原工单、调用、尝试和随机边界代次登记。Windows 先暂停创建、归入匿名独占 Job 再恢复，只继承明确的标准管道，禁止 breakaway 与关闭 Job 即杀。Linux 仅在专属用户 scope 已委派的 cgroup 中创建，配合新 user/mount/PID/net 命名空间、chroot 和私有 `/proc`；只复制当前 ELF 明确依赖的公开系统库，不暴露宿主材料或迁移入口。PID 1 保留并回收后代。能力不足即关闭该路径，不使用 sudo 或接管已有进程。
+
+正常退出的发送、原进程 ACK、强停请求、原父 Wait、全边界 Wait 和全部成员归零为不同事实。Windows 原父 `native-parent-exit` 在等待后代前由原句柄产生，Linux `parent-exit` 由 PID 1 的原生 Wait 产生；两端都先证父退出 0，再处理仍存活后代。原生观察失败、归属或风险变化时不强停；`Close` 仅释放已确认退出的边界，不能隐式终止仍运行的后代。共享、高风险、离线、不完整归属、不可信时钟和信号未知继续由受控拒绝替身验证，不创建真实危险目标。
+
+### 六组专项与风险复验
+
+在本轮隔离源码目录使用离线 Go 1.27.5、已声明的离线模块、`GOMAXPROCS=2`、`GOMEMLIMIT=512MiB`、`GOPROXY=off`、`GOSUMDB=off`、`GOENV=off` 和 `GOTOOLCHAIN=local`。构建宿主关闭外部 Git 配置发现，自动任务仅继承白名单环境，PATH 为空。Windows race 构建显式使用已安装的 LLVM MinGW clang，`CGO_ENABLED=1`；Linux 使用系统 gcc。普通和 race 分开缓存、临时目录与日志。
+
+WSL 的源码、编译和测试数据置于已核实的 ext4 根。所有需要实际 cgroup 的测试都在新建专属用户 scope 下运行，例如 `systemd-run --user --scope --collect --property=Delegate=yes <离线 Go SDK> test ...`；不直接使用默认未委派的 cgroup，不在 `/mnt/d` 跑业务测试。Windows 使用本轮唯一临时根。短 Unix socket 路径避免超过系统上限；原超长路径失败仍保留。
+
+```text
+go test -p 1 -v -timeout=900s -count=1 -run '^TestF03T026|^TestProcessWaitFailure$' ./internal/runner ./tests/integration
+go test -p 1 -race -v -timeout=900s -count=1 -run '^TestF03T026|^TestProcessWaitFailure$|^TestProcessClock$|^TestIdentity|^TestTerminate|^TestStop|^TestB08|^TestB09LocalRevocation|^TestB09LocalReceiptLoss|^TestB09LocalClosedStopOnly|^TestB16Final' ./internal/control ./internal/runner ./internal/store ./internal/engine ./tests/processfixture ./tests/integration
+go test -p 1 -race -v -timeout=1800s -count=3 -run '^TestF03T026|^TestProcessWaitFailure$|^TestProcessClock$|^TestTerminate|^TestStopRace|^TestB08Order' ./internal/runner ./internal/store ./tests/processfixture ./tests/integration
+```
+
+这里的 `go` 是各平台的确切离线 SDK。六组新增测试均在 `tests/integration/`，原生 Wait 失败单独位于 `internal/runner/`。不以零命中、编译或布尔隔离标记判通过。`final17/cases17-*` 两端各 7 顶层、96 子例通过，无跳过；下表只统计六组集成测试的子例，含 Replay 的两个入口父子例。
+
+| 测试组 | 子例数 | 观察结果 |
+|---|---:|---|
+| `TestF03T026Identity` | 3 | 自动进程三项实际访问均被拒；两入口旧单项许可不能继续生效 |
+| `TestF03T026ProcessExit` | 2 | 两入口各给两项正常请求；宽限内强停 0，到期只对仍运行的一项强停 1；无关进程继续运行 |
+| `TestF03T026ExitSafety` | 4 | 父先退后代仍活、旧尝试/代次、风险变化与实际非零退出独立核对 |
+| `TestF03T026StopFailures` | 13 | 两入口的锁、SQLITE_FULL、事务中止、封单失败和提交前后 91/92 原生退出；无权锁竞争不封单 |
+| `TestF03T026Boundaries` | 24 | 两入口 × 三出口 × 排队后、最终核权后中断、最终核权后先收、已收未回执 |
+| `TestF03T026Replay` | 50 | 两入口各 24 排列及两个入口父子例；原键三次重投和重开均无新增 |
+
+独立接收进程不去重，按实际文件替换、合成模型和合成渠道的原键记录逐次实收。撤权先到时零新增；先实收则保留一次原事实，后到停止不能抹除。最终核权持锁时，停止请求可排队，独立读连接须证明尚未提交；不能将排队说成撤权已生效。回执未知不换键、不重放、不解除写保护；模型业务仍 unknown，合成预算 hold=200 保留，不据收件或超时释放。
+
+身份、默认权限、单项动作、引文/机器人、双向证书与继承连接，另复用 `TestIdentity*`、`TestStop*` 和 B08 用例。共享/高风险/离线、不可信时钟及信号未知复用 `TestTerminateSafety`、`TestTerminateClockAndLoss`、`TestTerminateLostForce`。复验统计不能把这些契约替身写成真实系统目标。
+
+`tests/processfixture/TestProcessClock` 在两端独立读取计数器，另验读取失败和倒序不授予信任；实际 ProcessExit 两入口都先实测不可信 Clock 不强停，再按已核验的本例计数器完成原期限。它只证明同一存活测试宿主内的真实流逝，不证明跨机、重启后的钟或生产时间来源。
+
+### 最终共同验证与提交依据
+
+2026-12-19：获准的无账号阶段专项及最终共同验证通过。最终源码 `final26` 冻结 442 个文件，其中 287 个 Go 文件、331 份 Go/SQL/模块输入，SHA-256 为 `990c2636c6b1675a976887287c550d8c22ed002273c1cb861892173449015d41`。双端起止、索引与提交代码逐字节核对；随后仅补本节和清单等文档，不改变运行输入。该阶段当时 T026 全项未勾选，所列真实范围未验；后续结论见 [A01 记录](#f03t026-a01-全项判定)。
+
+| 平台 | 验证 | 顶层 / 子例通过 | 原命令耗时 | 跳过 |
+|---|---|---|---|---|
+| Windows | 普通全量 | 615 / 1175 | 742.3 秒 | 既有符号链接权限跳过 1 |
+| Windows | race 全量 | 615 / 1175 | 2288.8 秒 | 既有符号链接权限跳过 1 |
+| WSL/Linux | 普通全量 | 614 / 1176 | 310.4 秒 | 无跳过 |
+| WSL/Linux | race 全量 | 614 / 1176 | 1423.5 秒 | 无跳过 |
+
+四条命令均退出 0，每端普通/race 顶层名称一致，T026 每轮六组 6 顶层 / 96 子例均通过且无跳过。双端模块校验、独立构建、vet、287 文件格式、SDD、21 项仓库工具与 116 项 Python 实验通过。原始记录在两端 `final26/`，完整核对见 `final26-ready.json`、`final26-risk-basis.json` 和最终审计；实际提交与完整哈希以本地 Git 历史为准。
+
+`final24/full-race-linux` 原退出 1，保留标准库 ML-KEM/TLS 的同 goroutine 写栈报告，以及 `TestB16DeploymentParity/completed/local` 独立接收进程退出 1。业务实收 1、撤权后新增 0 的断言通过不能抵消异常退出。原因未确定，不宣称假阳性、SDK 损坏或已修复，不关闭 race、ML-KEM 或降低 TLS。`diag25` 以一个业务 goroutine 做 2,000 次标准库 ML-KEM 往返，SDK 自带 TestRoundTrip 在原缓存和全新缓存各三轮，以及原 TLS 用例十次均通过，未复现原错误。
+
+`tests/contract/parity_test.go` 仅补独立接收进程 stderr、尾部 stdout、PID、原 Wait/退出码和取消前上下文诊断，保持原协议、不去重和异常退出即失败。`final26/protocol-order26` 的协议整包三轮通过 21 顶层 / 36 子例；`receiver26` 两端各三轮通过 3 顶层 / 18 子例，原接收进程均退出 0。再次出现失败时必须使用新增完整诊断定位，不靠再次全量挑通过。
+
+`final24` 双端三次风险各 45 顶层 / 369 子例通过，其中 T026 六组为 18 顶层 / 288 子例，无跳过。`final26-risk-basis.json` 逐字节核实 330 份编译输入未变；唯一改变的 Go 文件为不参与该风险编译的 `parity_test.go`。引用原风险记录及来源，不复制旧日志冒充新跑；最终普通/race 全量仍重新在 `final26` 双端执行。
+
+`final19/repair19-*` 针对 Wait、原生时钟、故障与实际分级退出，以 race、`-count=3` 在两端各通过 12 顶层 / 54 子例，无跳过。原生计数、实际三秒和不可信 Clock 拒绝均保留断言。`final19` 的双端模块、vet、287 文件格式、SDD、工具与五套实验通过；完整拟提交树还须统一验证，不能拼用旧源码的全量结果。
+
+`final20` 的双端 race 定向各 46 顶层 / 170 子例，三次风险各 45 / 369 通过；该版本早于单独父 Wait 补证，只留作前序记录。`fix-parent23/parent-proof-*` 对新增父退出证据与 Wait 失败以 race / count=3 各通过 6 顶层 / 12 子例，两端原父退出 0、后代仍活均有独立凭据。最终源码重新冻结后再统一验证。
+
+所引用 `final24` 三次完整风险在 Windows 实测约 928 秒，Linux 约 759 秒，均保留通过记录。为容纳三轮与构建，整条风险命令的总超时设 1800 秒；每个屏障 10 秒、自建进程观察 60 秒、原 Wait 5 秒和实际三秒宽限不变，不放宽单例判据。
+
+```text
+go mod verify
+go vet -p 1 ./...
+go test -p 1 -v -timeout=2400s -count=1 ./...
+go test -p 1 -v -timeout=2400s -race -count=1 ./...
+gofmt -l <清单中全部 Go 文件>
+python -B -X utf8 tools/check_sdd.py
+python -B -X utf8 -m unittest discover -s tools -v
+python -B -X utf8 -m unittest discover -s spikes/issue_to_result -v
+python -B -X utf8 -m unittest discover -s spikes/provider_subscription -v
+python -B -X utf8 -m unittest discover -s spikes/task_control_recovery -v
+python -B -X utf8 -m unittest discover -s spikes/sqlite_stop -v
+python -B -X utf8 -m unittest discover -s spikes/client_protocol -v
+git diff --check
+git diff --cached --check
+```
+
+Linux 将 Python 换为 python3。Git 差异及维护者身份检查在实际仓库执行，不能在没有 `.git` 的源码导出中报通过。提交前后在同一进程环境分别运行 `python tools/check_commit_identity.py` 和 `python tools/check_commit_identity.py --commit HEAD`；只提交本项，一个中文本地 commit，标题以 `F03:T026` 开头，不覆盖身份或绕过钩子。
+
+Windows 既有符号链接权限缺口、历史 WSL 墙钟回拨与 SQL 风险继续分别记录。原墙钟路径超过明示 250ms 偏差仍禁止到期强停；本例单调计数的交叉核验也使用 250ms 界限，异常禁止强停，另核实际三秒宽限，不改变生产时间标准。历史问题未复现时不宣称修复，当前失败不能择优重跑。
+
+以上无账号阶段未验证真实人工登记、真实客户端和模型、订阅与费用、外部渠道、Linux 自有云、真实双机、休眠/掉电或介质持久性。后续同机人工登记见下节，按各自范围判断。无账号阶段通过不替代上述验收，不授予外部发送、推送、PR 或发布。清理仅处理本轮可证明归属的精确临时根、空 cgroup 和已确认退出的原句柄；先汇集脱敏证据，不清理共享服务、历史 SDK 或其他窗口现场。
+
+## F03:T026 双端人工管理专项补录
+
+2026-12-19，独立文档委托 **EVID:T001**，关联原任务 F03:T026 和唯一开发提交 `1f529dd2e9610222abd2b942a1feee83d130ec2d`。本次只补录已完成专项的脱敏证据，未重新执行人工登记、业务用例或清理，未修改生产代码、测试及依赖。该 EVID 提交只完成补录及文档检查，当时 F03:T026 全项未勾选；后续结论见 [A01 记录](#f03t026-a01-全项判定)。
+
+### 版本、平台和证据出处
+
+Windows 专项基线为上述原开发提交；WSL 专项取证输入为 `08a9742211a7f20ce53126276122af7ad6da3e6c`。Windows 原记录核对 442 个原文件不变，实际编译输入为 331 份原 Go/SQL/模块文件加一份临时验收夹具；WSL 从 Git 原始对象提取并在写入前后逐字节核对同样的 331 份原输入，另加一份临时夹具。补录前基线 `0c19ceff2fda2771c71b5a345072e46d2e0288d4` 与原开发提交在 `cmd`、`internal`、`tests`、`go.mod`、`go.sum` 上的 Git 差异为 0。后续流程文档提交不触发无关重测。
+
+| 专项 | 平台及工具 | 原始记录（仅本机） |
+|---|---|---|
+| Windows 人工登记与直接停止 | Windows 10.0.26300.0 / x64，Go 1.27.5，LLVM 23.1.7；独立受限任务、命名管道、临时账本及合成工作区 | `.sovra/f03-t026-win-review-16fbf9806b10/` 的 `result.json`、`source-final-v4.json`、`execution/` 与 `cleanup-completed-manual.json` |
+| WSL 同机人工管理 | Ubuntu-24.04 / WSL2，内核 6.6.87.2 / x86_64，Go 1.27.5，gcc 13.3.0；普通用户、ext4 私有 0700 根、Unix 套接字与专属委派 scope | `.sovra/w26583edb8c1c/` 的 `result.md`、`baseline.log`、`final-build.log`、`control.log`、同名前缀 `.exit` 及清理日志 |
+
+Windows 最终夹具 SHA-256 为 `0397d0e2d44e3b772727a3407ea202f85894c2868a848412b3c8ad04a030d85b`；WSL `fixture.go.txt` 为 `31d5416c2a4418b15a4dfb362a7f1997b366d60f3d62dd2774650e9973fbaad2`，最终 race 程序为 `2e784ec1d72dacfe1b326f40bd3d348b5d356c49843b1900c202ba0bb1916ccc`。夹具及原日志留在本机，不加入 Git；仓库只保留本节摘要，不记录人工主体信息、证书、密钥或会话。
+
+WSL 中转 `manifest`、原始对象包及输入归档已按 `cleanup-win.log` 回收；原输入逐字节核对以保留的 `baseline.log`、`final-build.log` 为依据，当前 Git 对象比较用于确认版本仍适用。最终程序也已回收，其摘要来自原构建与清理前核对日志，只有最终夹具继续留存。
+
+### 实际命中、命令和结果
+
+以下均为 2026-12-19 的原执行结果，本次补录没有重跑。Windows 的普通/race 是专用验收程序，不是全量回归；无账号阶段的双端全量继续以[原共同验证](#最终共同验证与提交依据)为准。
+
+| 专项 | 原实际命令要点 | 原退出码 | 命中及通过 | 原耗时 / 跳过 |
+|---|---|---:|---|---|
+| Windows 普通一轮 | `windows-human.test.exe -test.v -test.run=^TestF03T026WindowsHumanAcceptance$ -test.count=1 -test.parallel=1 -test.timeout=900s` | 0 | 1 顶层 / 7 子例（W1–W7） | 11.753 秒 / 0 |
+| Windows race 三轮 | `windows-human-race.test.exe -test.v -test.run=^TestF03T026WindowsHumanAcceptance$ -test.count=3 -test.parallel=1 -test.timeout=900s` | 0 | 3 顶层 / 21 子例 | 108.565 秒 / 0 |
+| Windows W2 定向十轮 | 同一最终 race 程序，`-test.run=^TestF03T026WindowsHumanAcceptance$/^W2$ -test.count=10`，其余参数同上 | 0 | 10 顶层 / 10 子例 | 22.643 秒 / 0 |
+| WSL 人工管理一次 | 经 `systemd-run --user --scope --collect --property=Delegate=yes` 启动最终 race 程序，`-test.v -test.count=1 -test.run=^TestWSLHumanControl$ -test.timeout=32m` | 0 | 宿主 `TestWSLHumanControl` 及其独立子进程 `TestWSLKeyless` 均通过 | 宿主 47.62 秒，子进程 46.55 秒；外层 `time` 46.835 秒 / 0 |
+
+Windows 完整程序路径、设置、原日志与退出码分别在 `execution/normal-v4.json`、`race-v4.json`、`diagnostic-w2-v4.json`；W2 十轮在完整普通/race 之前执行。WSL 完整隔离环境、对象提取、构建与运行命令见 `commands.txt`，原退出码见 `control.exit`。宿主、子进程与外层时钟按原记录分别保留，不相加为多轮，也不据耗时判断 WSL 墙钟可信。
+
+两端只从本轮已确认的公开指纹登记维护者；WSL 原请求人、受托人及其他主体均为合成对照。人工确认不推定真实 Issue 身份、原对话意图或其他机器已经核准。受限后台拒绝仅针对本轮自建进程，不扩展到任意同账号桌面程序。
+
+| 判据及边界 | 可复用的观察结果 | 范围限制 |
+|---|---|---|
+| FR-003、SC-008、EX-14：双方身份及当前控制权 | Windows W1/W2 拒绝错误服务、未登记证书、自报身份及本轮受限后台；认证后撤销绑定，服务端拒绝、处理器 0、权威快照不变。WSL 同 UID 受限后台无法读标记、宿主内存或连接套接字，维护者随后可查；认证后撤销绑定分发增量 0。身份仍有效时单独撤回许可，旧请求及同号重投被拒，跨单/跨动作不生效 | 人工绑定、单项许可与执行授权分别核验；不以客户端断开、用户名或自报字段证明拒绝 |
+| FR-004、SC-003、AC-21 永久停止一侧 | Windows W3/W5/W6 核满载直接停止、同号三投一决、撤权先到无害文件写入/检查启动 0；先写入保留原事实，重开后停止不复活。WSL 普通名额 2/2、模型未装配，甲三投仅一条持久停止决定；授权撤回、尝试失效、原调用取消，旧尝试新增工作及原调用派发被拒，独立接收进程正对照 1、旧调用 0，乙仍运行且授权有效 | 原工单、尝试、调用及停止号在原日志中关联；零计数仅证明各本地无害接收边界，不证明真实模型、渠道或云端出口 |
+| FR-004、SC-003、EX-11：退出事实 | Windows W4 对两项原调用各正常请求一次：一项 Force 0、原 Wait 0；另一项 ACK 后实测至少三秒，再仅强停一次、原 Wait 124，完整成员归零。乙验证阶段未受终止影响。WSL 无密钥启动器预检与后台对照均 ACK 1、原 Wait 0、Force 0、存活 0 | WSL 人工管理本轮不再执行分级强停；双端父先退、正常退出、风险及故障仍复用无账号阶段，不把宿主退出或停止回执当作全边界退出 |
+| FR-003/010、SC-008、EX-14：本次暂停和恢复 | WSL 合成原请求人不能永久停止，可恢复本人发起的本次暂停；维护者再暂停后，旧暂停号返回 `stale_pause`，原请求人解除维护者暂停被拒，维护者恢复成功 | 仅排队工单的控制边界，不证明真实工作区复核、人工改动保留或四断点恢复完成 |
+| FR-007、SC-008：当前查看权 | WSL 分别核原回执、现状和列表；撤销查看权后披露均为 0。停止前后乙状态及授权单独核对 | 能控制、能查看和能向某受众披露互不替代；不外推真实渠道受众验收 |
+
+### 首错和清理的原记录
+
+Windows `execution/race-v3.json` 原退出 1，三轮中第二轮 W2 在认证后撤销绑定再写帧时出现 `The pipe is being closed`，整个命令未通过。`race-first-error-v3.md` 保留首错及可检验定位；最终临时夹具分别核客户端写/读错误、服务端 `ErrDenied`、处理器 0 和完整快照不变，不再把已撤销连接可写作为必须条件。随后同一最终夹具 W2 十轮和完整普通/race 通过。产品 331 份输入不变，不判定生产缺陷已修复，也不以两轮通过抵消原三轮失败。
+
+WSL 准备阶段的临时目录冲突、两次 archive 得到 CRLF 输入及字节断言失败均发生在密钥生成、登记和业务前，原非零退出保留。另获准的原始 Git 对象提取按对象头、长度、对象号和写入后字节核对，331 份输入一致后才构建最终夹具。中间编译版本未运行；本次补录不执行旧命令或复用原授权。日志中的模块 `downloading` 仅为获准的本地 file 代理复制，未联网。
+
+Windows W7 的绑定撤销、管道关闭、原进程 Wait 和 Job 成员归零由原用例取证。三份本轮临时私钥后来由用户手动删除，`cleanup-completed-manual.json` 于 2026-12-19 15:59:46（+08:00）仅核三条精确路径不存在，未读取内容；手动删除的具体时间未知。`case_results.W7_private_keys_deleted=false` 保留各用例结束时的历史事实，最终清理完成以该单独记录和 `result.json.key_cleanup` 为准。此前自动审批拒绝记录仍保留，拒绝原因未解决；本次没有重查路径或执行清理。
+
+WSL `control.log` 核本轮绑定撤销、独立启动器原 Wait 0；`cleanup-check.log` 核专属 scope inactive、cgroup 消失及套接字 0；`cleanup.log` 和 `cleanup-win.log` 核本轮私有根、临时模块副本、账本、程序、确认材料和中转归档回收。保留的只是脱敏材料及最终夹具，未动既有缓存、历史现场或共享服务。两端实际模型发送、付费 API 和真实渠道发送均为 0，费用为 0；本次文档补录没有新增验收资源。
+
+原无账号阶段的 Windows 符号链接权限跳过、WSL 墙钟和 ML-KEM/TLS race/独立接收进程首错继续按[原共同验证](#最终共同验证与提交依据)保留，不借本次专项宣称修复。
+
+### 原任务状态和剩余范围
+
+EVID:T001 只补齐双端同机人工管理专项的来源、结果和清理记录，当时未委托按全部原判据作全项判定；当前结论见 [A01 记录](#f03t026-a01-全项判定)。F03、完整 AC-21、MVP 仍未验收。真实原对话的身份和意图、原版客户端、模型与订阅费用、真实渠道及其他外部出口、实际云端身份隔离和权限均未在这些专项中验证；WSL 只证明本机 Linux 同机边界。
+
+剩余证据按原任务和实际部署路径取得：F03 保留原控制及进程责任，T025/T027/T028 分别核同会话改令、工作区及恢复、原对话与权限；F02:T040 核逐机客户端准入，F04:T021 核双机传输、单写和掉电。它们不倒列为 F03:T026 的前置，本次也不自动放行。原编号、优先级、判据及依赖不变；没有相应最后接收点证据的真实路径保持禁用，需逐项另获授权。
+
+### EVID:T001 文档验证
+
+本次补录在 Windows（Python 3.13.5）和 WSL（Python 3.12.3）执行 `python -B -X utf8 tools/check_sdd.py`、`python -B -X utf8 -m unittest discover -s tools -v`，WSL 使用 `python3`。两端 SDD 通过、各 21 项仓库工具测试通过，Git 差异检查通过；脱敏材料、实际命中、原退出码、最终夹具、版本关联、链接及原任务未勾选状态的核对通过。文档完成后再核最终暂存差异，实际提交前后按[提交身份约定](../../docs/git-commit-identity.md#日常提交)检查维护者身份。
+
+本次检查日志与证据核对摘要仅留 `.sovra/evid-t001-0c19cef/`，不加入 Git。纯文档变更按[分层验证](../../docs/mvp-delivery.md#分层验证)执行，不重跑 Go 专项、全量或已完成清理，不把本次文档检查记作新增真实验收。
+
+## F03:T026 A01 全项判定
+
+2026-12-19，当前窗口委托 A01，先独立完成文档任务 **EVID:T002**。原任务及直接前置不变：F03:T026 的开发提交为 `1f529dd2e9610222abd2b942a1feee83d130ec2d`，人工管理补录为 EVID:T001 / `9c65867a6f56043ed4894e34c8c0626e8f080e76`，仅 F03:T049、F01:T029 为直接前置且均已完成。本次按[完成条件](../../docs/mvp-delivery.md#f03t026-完成条件)、SC-003/SC-008 与 EX-11/EX-14 核定全项，复用已获准的历史证据；没有重新登记、运行专项、清理或实际接入。
+
+本轮基线 `e1b8f0243327fdb04bd89c2950d91da4aa74a659` 与原开发提交的 Git 差异仅八份流程及证据文档，代码、测试、迁移和模块输入没有变化。B02/B04/B05/B06/B08 的原记录用于定位输入与观察点，最终代码结果同时由[双端 final26 普通/race 全量](#最终共同验证与提交依据)覆盖；不将不同旧源码的回归拼作当前验证。Windows、WSL 人工专项输入与原提交的关联继续以[补录中的原始核对](#版本平台和证据出处)为准。
+
+| 原判据 | 两入口与双平台适用证据 | 判定与限制 |
+|---|---|---|
+| 人工控制与自动执行隔离 | [双端人工管理](#f03t026-双端人工管理专项补录)：Windows W1/W2 核错误服务、未登记证书、自报身份及受限后台拒绝；撤销绑定后处理器 0、快照不变。WSL 同 UID 受限后台不能读材料、宿主内存或接入套接字，维护者随后可查；撤销后分发增量 0，乙保持独立 | 通过。实际人工确认限原专项维护者，WSL 请求人/受托人为合成对照；自建受限后台的结果不外推任意桌面程序或真实对话身份 |
+| 两入口按当前权限决定 | [B02](#b02-按权限停止整单并核实退出)、[B04](#b04-暂停人工修改与重启)分别核默认、单项、跨单/动作、排队撤权与旧暂停。[T045](#t045-含糊停止与有效回答)的双端 17 组生产契约包含 `resume-once`、`stale-answer`、`cannot-take-ownership`、`pause-only-delegate`；[B08](#b08-本机控制)的 `TestB08CtlHistory` 核直接入口历史恢复、新暂停与查看权。双端 `TestF03T026Identity` 核两入口旧许可拒绝；WSL 人工专项另核本人恢复一次、不能解除维护者暂停、旧号 `stale_pause` 与维护者恢复 | 通过。越权、身份不明、自动输入、撤权后排队及过期恢复不改变状态，决定可追溯；费用与范围不扩大。控制规则保留合成身份、事件及费用标记，不代替 F03:T028 的真实原对话 |
+| 分级退出与无关任务保护 | [双端系统边界](#六组专项与风险复验)：`ProcessExit` 两入口各请求两项正常退出；宽限内 Force 0，期满仅仍安全独占的一项 Force 1，无关任务继续。`ExitSafety` 分别核原父 Wait 0 与后代仍活、整组退出、旧代次、风险变化及真实非零退出。`TestTerminateSafety` 等受控反例核共享/高风险/归属不明/离线零强停。Windows 人工 W4 另核正常原 Wait 0、ACK 后至少三秒、一次强停、原 Wait 124 及成员归零 | 通过。真实进程退出与请求/回执分开，危险目标仅用拒绝反例。WSL 人工专项不再强停，复用原双端实际进程取证；不外推真实客户端或云端设备 |
+| 真实临时写入与撤权先后 | 同次 `StopFailures`、`Boundaries`、`Replay` 核两入口、锁/提交故障、三出口、各 24 排列及三投/重开；撤权先提交时真实临时文件替换和独立实收增量 0，先收保留原事实，未知只核原键且不复活。[B08 屏障](#b08-撤权与三个出口)补最终核权前后顺序；[T047 混合指令](#f03t047-重开评审与人工追问)并发重投/重启后甲只停止一次，乙获准至多一张新单、被拒零张 | 通过。文件与非去重独立接收进程是实际无害测试对象；模型、渠道及预算仍为合成对照。原先排队未提交的停止不冒称撤权生效，先收事实不抹除，未知不换键重发 |
+
+以上覆盖原任务在获准可丢弃 Windows 与本机 Linux 环境承担的全部判据，所需原开发提交齐备；T026 全项通过，按[跨阶段验收](../../docs/mvp-delivery.md#跨阶段验收)随本次独立文档记录勾选原项。此前“全项未勾选”保留为原提交时点的状态，原失败、跳过与清理事实不改写。
+
+真实 Issue 来源归 F01:T012、原对话身份与意图归 F03:T028、逐机客户端归 F02:T040、同会话改令归 F03:T025、双机传输与单写归 F04:T021、工作区和回执恢复归 F03:T027，均不倒列为 T026 前置。T026 全项通过不自动授权这些操作；未验出口保持关闭，实际部署入口在开放前仍由 F03 逐项核控制和进程边界。WSL 不证明自有云权限，F03、完整 AC-21 与 MVP 另判。
+
+本次文档检查按[分层验证](../../docs/mvp-delivery.md#分层验证)在 Windows（Python 3.13.5）与 WSL（Python 3.12.3）使用同一最终文档，执行 `tools/check_sdd.py`、`-m unittest discover -s tools -v`、链接/编号/证据映射检查、`git diff --check` 与 `git diff --cached --check`；WSL 用 `python3`。两端 SDD 通过、各 21 项工具测试通过且无跳过，四类判据、16 处新增链接、49 个原任务编号及仅 T026 状态变化的核对通过，Git 检查退出 0。实际命令、耗时、原退出码及结果仅留 `.sovra/evid-t002-e1b8f02/` 的分平台初检和最终记录；Git 行尾转换提示不计为失败，双端文档字节摘要另核一致。提交前后检查 `tools/check_commit_identity.py` 及 `--commit HEAD`，只作一个 EVID:T002 中文本地提交。没有新增 Go 回归、真实执行或清理，不把文档检查记作新验收运行。原 Windows 符号链接权限跳过、WSL 墙钟与 ML-KEM/TLS/race/独立接收进程首错及再次触发时的诊断要求继续保留，未宣称修复。

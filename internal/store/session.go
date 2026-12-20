@@ -88,7 +88,7 @@ func (s *Store) checkRoleSession(ctx context.Context, tx *sql.Tx, role RoleSessi
 		return ErrRoleSession
 	}
 	if r.Target.Client == "codex" {
-		if role.ClientVersion != provider.CodexProtocolVersion {
+		if !provider.CodexVersionSupported(role.ClientVersion) {
 			return provider.ErrCodexIncompatible
 		}
 		key := provider.CodexKeyFor(r)

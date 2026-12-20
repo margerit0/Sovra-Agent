@@ -165,8 +165,48 @@ func (c *Client) verifySource(ctx context.Context) (int64, error) {
 
 func (c *Client) issueEventID() string { return fmt.Sprintf("issue:%d:opened", c.cfg.IssueID) }
 
+// repositoryPathEqual 只容许固定 owner/repository 两段的 ASCII 大小写差异。
+// 端点、数字对象和其余路径必须仍完全相等；不跟随返回 URL。
+func repositoryPathEqual(actual, expected string) bool {
+	if actual == expected {
+		return true
+	}
+	a, b := strings.Split(actual, "/"), strings.Split(expected, "/")
+	if len(a) != len(b) || len(b) < 4 || b[0] != "" || b[1] != "repos" {
+		return false
+	}
+	for index := range a {
+		if index == 2 || index == 3 {
+			for _, value := range []string{a[index], b[index]} {
+				for _, char := range value {
+					if char > 127 {
+						return false
+					}
+				}
+			}
+			if !strings.EqualFold(a[index], b[index]) {
+				return false
+			}
+		} else if a[index] != b[index] {
+			return false
+		}
+	}
+	return true
+}
+
+// objectURL 保留原站点、无查询/片段/用户信息和非编码路径约束。
+func (c *Client) objectURL(raw, path string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme+"://"+u.Host != c.cfg.API || u.User != nil ||
+		u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
+		u.RawPath != "" || u.EscapedPath() != u.Path || u.String() != raw {
+		return false
+	}
+	return repositoryPathEqual(u.Path, path)
+}
+
 func (c *Client) checkIssue(i issueObject) error {
-	if i.ID != c.cfg.IssueID || i.Number != c.cfg.Number || i.RepositoryURL != c.cfg.API+c.repo || i.URL != c.cfg.API+c.thread || len(i.PullRequest) != 0 {
+	if i.ID != c.cfg.IssueID || i.Number != c.cfg.Number || !c.objectURL(i.RepositoryURL, c.repo) || !c.objectURL(i.URL, c.thread) || len(i.PullRequest) != 0 {
 		return errResponse
 	}
 	return nil
@@ -219,7 +259,10 @@ func (c *Client) page(ctx context.Context, path string, n int64, dst any) (bool,
 				return false, errResponse
 			}
 			numeric := fmt.Sprintf("/repositories/%d", c.cfg.RepositoryID) + strings.TrimPrefix(path, c.repo)
-			if u.Scheme+"://"+u.Host != c.cfg.API || u.User != nil || u.Fragment != "" || u.RawPath != "" || u.Path != path && u.Path != numeric || u.Query().Encode() != q.Encode() {
+			query, queryErr := url.ParseQuery(u.RawQuery)
+			if u.Scheme+"://"+u.Host != c.cfg.API || u.User != nil || u.Opaque != "" || u.Fragment != "" ||
+				u.RawPath != "" || u.EscapedPath() != u.Path || u.String() != raw[1:len(raw)-1] ||
+				!repositoryPathEqual(u.Path, path) && u.Path != numeric || queryErr != nil || query.Encode() != q.Encode() {
 				return false, errResponse
 			}
 			more = true

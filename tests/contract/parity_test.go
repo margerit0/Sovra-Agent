@@ -2,6 +2,7 @@ package contract_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -64,13 +65,29 @@ func parityReceiver(t *testing.T) func(parityRequest) parityResponse {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 30*time.Second)
 	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestB16ParityReceiver$")
 	cmd.Env = []string{"SOVRA_B16_PARITY_RECEIVER=" + t.TempDir(), "PATH=" + os.Getenv("PATH"), "SYSTEMROOT=" + os.Getenv("SYSTEMROOT")}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	in, err := cmd.StdinPipe()
 	parityMust(t, err)
 	out, err := cmd.StdoutPipe()
 	parityMust(t, err)
 	parityMust(t, cmd.Start())
-	t.Cleanup(func() { _ = in.Close(); err := cmd.Wait(); cancel(); parityMust(t, err) })
 	d, e := json.NewDecoder(out), json.NewEncoder(in)
+	t.Cleanup(func() {
+		_ = in.Close()
+		trailer, readErr := io.ReadAll(io.MultiReader(d.Buffered(), out))
+		err := cmd.Wait()
+		contextErr := ctx.Err()
+		cancel()
+		exit := -1
+		if cmd.ProcessState != nil {
+			exit = cmd.ProcessState.ExitCode()
+		}
+		if err != nil || readErr != nil {
+			t.Fatalf("独立接收进程 pid=%d exit=%d wait=%v read=%v context=%v stdout=%q stderr=%q", cmd.Process.Pid, exit, err, readErr, contextErr, trailer, stderr.String())
+		}
+		t.Logf("独立接收进程 pid=%d exit=%d，原 Wait 成功，stdout=%q", cmd.Process.Pid, exit, trailer)
+	})
 	return func(request parityRequest) parityResponse {
 		t.Helper()
 		parityMust(t, e.Encode(request))

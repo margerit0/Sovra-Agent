@@ -1,0 +1,986 @@
+{
+  "version": "0.179.0-alpha.5.1",
+  "archive_sha256": "247558071a3cbbfa5ff5332f122396919fe50bac2d733489b50e8e8c9dfb0400",
+  "schema_sha256": {
+    "ClientRequest.json": "7cd844aed36deb8cf1692e6a7b826ecfa831837297ce1f83f408976c4e849141",
+    "v1/InitializeResponse.json": "62ad689c2cb6379913c1d72749cfd8de5089d35760214123518eb92eef11acc9",
+    "v2/ThreadStartResponse.json": "f2bd2da41e9a3f11ee668d1a683bdb567336fd7eb8150e36fd248bd3cddafbc8",
+    "v2/ThreadResumeResponse.json": "c90af3cb2a0c2b1e679fb16cd5f72a49b6b7341910fb67ea5a5e9895f24ffc9b",
+    "v2/ThreadReadResponse.json": "bd2db0e5277ff0866f43ea8809b6686b9bcb3f1569e481afaeb4989e856ddc99",
+    "v2/TurnStartResponse.json": "a55347e4e03df3639b2a14da41a17206e4430a16481300049f2765cb7018de18",
+    "v2/TurnSteerResponse.json": "866ba9a77c12b5d570c837d58f73bf40b24e50fa93404bdf792dd984d313b1aa",
+    "v2/TurnInterruptResponse.json": "531de6be06fe979b5963f249bab82498a175e614bf65ac12fb2e849dfe60bcf1",
+    "CommandExecutionRequestApprovalResponse.json": "6d0767113e22f311381809b6b236b0dde2b99b01992879c26bf7b1ea0e003cb7",
+    "FileChangeRequestApprovalResponse.json": "b95b03ee6be674e25cee2e863cc135a28620e1070addd2f34685aadee27cde08",
+    "PermissionsRequestApprovalResponse.json": "23f3f24e9dbf35db3e0b85703f0d934da5a1cff3cbb611fba8bcd41f3b4a04b0"
+  },
+  "objects": {
+    "initialize": {
+      "required": [
+        "clientInfo"
+      ],
+      "properties": [
+        "capabilities",
+        "clientInfo"
+      ],
+      "types": {
+        "capabilities": [
+          "null",
+          "object"
+        ],
+        "clientInfo": [
+          "object"
+        ]
+      }
+    },
+    "thread/start": {
+      "required": [],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "baseInstructions",
+        "config",
+        "cwd",
+        "developerInstructions",
+        "ephemeral",
+        "model",
+        "modelProvider",
+        "personality",
+        "sandbox",
+        "serviceName",
+        "serviceTier",
+        "sessionStartSource",
+        "threadSource"
+      ],
+      "types": {
+        "approvalPolicy": [
+          "null",
+          "object",
+          "string"
+        ],
+        "approvalsReviewer": [
+          "null",
+          "string"
+        ],
+        "baseInstructions": [
+          "string",
+          "null"
+        ],
+        "config": [
+          "object",
+          "null"
+        ],
+        "cwd": [
+          "string",
+          "null"
+        ],
+        "developerInstructions": [
+          "string",
+          "null"
+        ],
+        "ephemeral": [
+          "boolean",
+          "null"
+        ],
+        "model": [
+          "string",
+          "null"
+        ],
+        "modelProvider": [
+          "string",
+          "null"
+        ],
+        "personality": [
+          "null",
+          "string"
+        ],
+        "sandbox": [
+          "null",
+          "string"
+        ],
+        "serviceName": [
+          "string",
+          "null"
+        ],
+        "serviceTier": [
+          "string",
+          "null"
+        ],
+        "sessionStartSource": [
+          "null",
+          "string"
+        ],
+        "threadSource": [
+          "null",
+          "string"
+        ]
+      }
+    },
+    "thread/resume": {
+      "required": [
+        "threadId"
+      ],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "baseInstructions",
+        "config",
+        "cwd",
+        "developerInstructions",
+        "excludeTurns",
+        "model",
+        "modelProvider",
+        "personality",
+        "sandbox",
+        "serviceTier",
+        "threadId"
+      ],
+      "types": {
+        "approvalPolicy": [
+          "null",
+          "object",
+          "string"
+        ],
+        "approvalsReviewer": [
+          "null",
+          "string"
+        ],
+        "baseInstructions": [
+          "string",
+          "null"
+        ],
+        "config": [
+          "object",
+          "null"
+        ],
+        "cwd": [
+          "string",
+          "null"
+        ],
+        "developerInstructions": [
+          "string",
+          "null"
+        ],
+        "excludeTurns": [
+          "boolean"
+        ],
+        "model": [
+          "string",
+          "null"
+        ],
+        "modelProvider": [
+          "string",
+          "null"
+        ],
+        "personality": [
+          "null",
+          "string"
+        ],
+        "sandbox": [
+          "null",
+          "string"
+        ],
+        "serviceTier": [
+          "string",
+          "null"
+        ],
+        "threadId": [
+          "string"
+        ]
+      }
+    },
+    "thread/read": {
+      "required": [
+        "threadId"
+      ],
+      "properties": [
+        "includeTurns",
+        "threadId"
+      ],
+      "types": {
+        "includeTurns": [
+          "boolean"
+        ],
+        "threadId": [
+          "string"
+        ]
+      }
+    },
+    "turn/start": {
+      "required": [
+        "input",
+        "threadId"
+      ],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "clientUserMessageId",
+        "cwd",
+        "disabledPluginIds",
+        "effort",
+        "input",
+        "model",
+        "outputSchema",
+        "parentTurnId",
+        "personality",
+        "rootTurnId",
+        "sandboxPolicy",
+        "serviceTier",
+        "serviceTierForTurn",
+        "summary",
+        "threadId",
+        "toolOutput",
+        "turnTrigger"
+      ],
+      "types": {
+        "approvalPolicy": [
+          "null",
+          "object",
+          "string"
+        ],
+        "approvalsReviewer": [
+          "null",
+          "string"
+        ],
+        "clientUserMessageId": [
+          "string",
+          "null"
+        ],
+        "cwd": [
+          "string",
+          "null"
+        ],
+        "disabledPluginIds": [
+          "array",
+          "null"
+        ],
+        "effort": [
+          "null",
+          "string"
+        ],
+        "input": [
+          "array"
+        ],
+        "model": [
+          "string",
+          "null"
+        ],
+        "outputSchema": [],
+        "parentTurnId": [
+          "string",
+          "null"
+        ],
+        "personality": [
+          "null",
+          "string"
+        ],
+        "rootTurnId": [
+          "string",
+          "null"
+        ],
+        "sandboxPolicy": [
+          "null",
+          "object"
+        ],
+        "serviceTier": [
+          "string",
+          "null"
+        ],
+        "serviceTierForTurn": [
+          "string",
+          "null"
+        ],
+        "summary": [
+          "null",
+          "string"
+        ],
+        "threadId": [
+          "string"
+        ],
+        "toolOutput": [
+          "null",
+          "object"
+        ],
+        "turnTrigger": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "turn/steer": {
+      "required": [
+        "expectedTurnId",
+        "input",
+        "threadId"
+      ],
+      "properties": [
+        "clientUserMessageId",
+        "expectedTurnId",
+        "input",
+        "threadId"
+      ],
+      "types": {
+        "clientUserMessageId": [
+          "string",
+          "null"
+        ],
+        "expectedTurnId": [
+          "string"
+        ],
+        "input": [
+          "array"
+        ],
+        "threadId": [
+          "string"
+        ]
+      }
+    },
+    "turn/interrupt": {
+      "required": [
+        "threadId",
+        "turnId"
+      ],
+      "properties": [
+        "threadId",
+        "turnId"
+      ],
+      "types": {
+        "threadId": [
+          "string"
+        ],
+        "turnId": [
+          "string"
+        ]
+      }
+    },
+    "InitializeCapabilities": {
+      "required": [],
+      "properties": [
+        "experimentalApi",
+        "explicitGatewayOauth",
+        "extensions",
+        "mcpServerOpenaiFormElicitation",
+        "optOutNotificationMethods",
+        "requestAttestation",
+        "requiredHumanApproval"
+      ],
+      "types": {
+        "experimentalApi": [
+          "boolean"
+        ],
+        "explicitGatewayOauth": [
+          "boolean"
+        ],
+        "extensions": [
+          "object",
+          "null"
+        ],
+        "mcpServerOpenaiFormElicitation": [
+          "boolean"
+        ],
+        "optOutNotificationMethods": [
+          "array",
+          "null"
+        ],
+        "requestAttestation": [
+          "boolean"
+        ],
+        "requiredHumanApproval": [
+          "boolean"
+        ]
+      }
+    },
+    "ClientInfo": {
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": [
+        "name",
+        "title",
+        "version"
+      ],
+      "types": {
+        "name": [
+          "string"
+        ],
+        "title": [
+          "string",
+          "null"
+        ],
+        "version": [
+          "string"
+        ]
+      }
+    },
+    "TokenUsageBreakdown": {
+      "required": [
+        "cachedInputTokens",
+        "inputTokens",
+        "outputTokens",
+        "reasoningOutputTokens",
+        "totalTokens"
+      ],
+      "properties": [
+        "cacheWriteInputTokens",
+        "cachedInputTokens",
+        "inputTokens",
+        "outputTokens",
+        "reasoningOutputTokens",
+        "totalTokens"
+      ],
+      "types": {
+        "cacheWriteInputTokens": [
+          "integer"
+        ],
+        "cachedInputTokens": [
+          "integer"
+        ],
+        "inputTokens": [
+          "integer"
+        ],
+        "outputTokens": [
+          "integer"
+        ],
+        "reasoningOutputTokens": [
+          "integer"
+        ],
+        "totalTokens": [
+          "integer"
+        ]
+      }
+    },
+    "InitializeResponse": {
+      "required": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "properties": [
+        "codexHome",
+        "platformFamily",
+        "platformOs",
+        "userAgent"
+      ],
+      "types": {
+        "codexHome": [
+          "string"
+        ],
+        "platformFamily": [
+          "string"
+        ],
+        "platformOs": [
+          "string"
+        ],
+        "userAgent": [
+          "string"
+        ]
+      }
+    },
+    "ThreadStartResponse": {
+      "required": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "cwd",
+        "model",
+        "modelProvider",
+        "sandbox",
+        "thread"
+      ],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "cwd",
+        "disabledPluginIds",
+        "instructionSources",
+        "model",
+        "modelProvider",
+        "reasoningEffort",
+        "sandbox",
+        "serviceTier",
+        "thread"
+      ],
+      "types": {
+        "approvalPolicy": [
+          "object",
+          "string"
+        ],
+        "approvalsReviewer": [
+          "string"
+        ],
+        "cwd": [
+          "string"
+        ],
+        "disabledPluginIds": [
+          "array"
+        ],
+        "instructionSources": [
+          "array"
+        ],
+        "model": [
+          "string"
+        ],
+        "modelProvider": [
+          "string"
+        ],
+        "reasoningEffort": [
+          "null",
+          "string"
+        ],
+        "sandbox": [
+          "object"
+        ],
+        "serviceTier": [
+          "string",
+          "null"
+        ],
+        "thread": [
+          "object"
+        ]
+      }
+    },
+    "ThreadResumeResponse": {
+      "required": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "cwd",
+        "model",
+        "modelProvider",
+        "sandbox",
+        "thread"
+      ],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "collaborationMode",
+        "cwd",
+        "disabledPluginIds",
+        "instructionSources",
+        "itemsBackwardsCursor",
+        "itemsRevision",
+        "model",
+        "modelProvider",
+        "reasoningEffort",
+        "sandbox",
+        "serviceTier",
+        "thread",
+        "turnsBackwardsCursor"
+      ],
+      "types": {
+        "approvalPolicy": [
+          "object",
+          "string"
+        ],
+        "approvalsReviewer": [
+          "string"
+        ],
+        "collaborationMode": [
+          "null",
+          "object"
+        ],
+        "cwd": [
+          "string"
+        ],
+        "disabledPluginIds": [
+          "array"
+        ],
+        "instructionSources": [
+          "array"
+        ],
+        "itemsBackwardsCursor": [
+          "string",
+          "null"
+        ],
+        "itemsRevision": [
+          "string",
+          "null"
+        ],
+        "model": [
+          "string"
+        ],
+        "modelProvider": [
+          "string"
+        ],
+        "reasoningEffort": [
+          "null",
+          "string"
+        ],
+        "sandbox": [
+          "object"
+        ],
+        "serviceTier": [
+          "string",
+          "null"
+        ],
+        "thread": [
+          "object"
+        ],
+        "turnsBackwardsCursor": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "ThreadReadResponse": {
+      "required": [
+        "thread"
+      ],
+      "properties": [
+        "thread"
+      ],
+      "types": {
+        "thread": [
+          "object"
+        ]
+      }
+    },
+    "TurnStartResponse": {
+      "required": [
+        "turn"
+      ],
+      "properties": [
+        "turn"
+      ],
+      "types": {
+        "turn": [
+          "object"
+        ]
+      }
+    },
+    "TurnSteerResponse": {
+      "required": [
+        "turnId"
+      ],
+      "properties": [
+        "turnId"
+      ],
+      "types": {
+        "turnId": [
+          "string"
+        ]
+      }
+    },
+    "TurnInterruptResponse": {
+      "required": [],
+      "properties": [],
+      "types": {}
+    },
+    "CommandExecutionRequestApprovalResponse": {
+      "required": [
+        "decision"
+      ],
+      "properties": [
+        "decision"
+      ],
+      "types": {
+        "decision": [
+          "object",
+          "string"
+        ]
+      }
+    },
+    "FileChangeRequestApprovalResponse": {
+      "required": [
+        "decision"
+      ],
+      "properties": [
+        "decision"
+      ],
+      "types": {
+        "decision": [
+          "string"
+        ]
+      }
+    },
+    "PermissionsRequestApprovalResponse": {
+      "required": [
+        "permissions"
+      ],
+      "properties": [
+        "permissions",
+        "scope",
+        "strictAutoReview"
+      ],
+      "types": {
+        "permissions": [
+          "object"
+        ],
+        "scope": [
+          "string"
+        ],
+        "strictAutoReview": [
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "Turn": {
+      "required": [
+        "id",
+        "items",
+        "status"
+      ],
+      "properties": [
+        "clientTurnId",
+        "completedAt",
+        "durationMs",
+        "error",
+        "id",
+        "items",
+        "itemsView",
+        "rootTurnId",
+        "startedAt",
+        "status"
+      ],
+      "types": {
+        "clientTurnId": [
+          "string",
+          "null"
+        ],
+        "completedAt": [
+          "integer",
+          "null"
+        ],
+        "durationMs": [
+          "integer",
+          "null"
+        ],
+        "error": [
+          "null",
+          "object"
+        ],
+        "id": [
+          "string"
+        ],
+        "items": [
+          "array"
+        ],
+        "itemsView": [
+          "string"
+        ],
+        "rootTurnId": [
+          "string",
+          "null"
+        ],
+        "startedAt": [
+          "integer",
+          "null"
+        ],
+        "status": [
+          "string"
+        ]
+      }
+    },
+    "UserMessage": {
+      "required": [
+        "content",
+        "id",
+        "type"
+      ],
+      "properties": [
+        "clientId",
+        "content",
+        "id",
+        "type"
+      ],
+      "types": {
+        "clientId": [
+          "string",
+          "null"
+        ],
+        "content": [
+          "array"
+        ],
+        "id": [
+          "string"
+        ],
+        "type": [
+          "string"
+        ]
+      }
+    },
+    "TextInput": {
+      "required": [
+        "text",
+        "type"
+      ],
+      "properties": [
+        "text",
+        "text_elements",
+        "type"
+      ],
+      "types": {
+        "text": [
+          "string"
+        ],
+        "text_elements": [
+          "array"
+        ],
+        "type": [
+          "string"
+        ]
+      }
+    },
+    "Thread": {
+      "required": [
+        "cliVersion",
+        "createdAt",
+        "cwd",
+        "ephemeral",
+        "id",
+        "modelProvider",
+        "preview",
+        "projectId",
+        "sessionId",
+        "source",
+        "status",
+        "turns",
+        "updatedAt"
+      ],
+      "properties": [
+        "agentNickname",
+        "agentRole",
+        "cliVersion",
+        "createdAt",
+        "cwd",
+        "ephemeral",
+        "forkedFromId",
+        "gitInfo",
+        "historyMode",
+        "id",
+        "model",
+        "modelProvider",
+        "name",
+        "originator",
+        "parentThreadId",
+        "path",
+        "preview",
+        "projectId",
+        "reasoningEffort",
+        "recencyAt",
+        "section",
+        "sectionEnteredAt",
+        "sessionId",
+        "source",
+        "status",
+        "threadSource",
+        "turns",
+        "updatedAt"
+      ],
+      "types": {
+        "agentNickname": [
+          "string",
+          "null"
+        ],
+        "agentRole": [
+          "string",
+          "null"
+        ],
+        "cliVersion": [
+          "string"
+        ],
+        "createdAt": [
+          "integer"
+        ],
+        "cwd": [
+          "string"
+        ],
+        "ephemeral": [
+          "boolean"
+        ],
+        "forkedFromId": [
+          "string",
+          "null"
+        ],
+        "gitInfo": [
+          "null",
+          "object"
+        ],
+        "historyMode": [
+          "string"
+        ],
+        "id": [
+          "string"
+        ],
+        "model": [
+          "string",
+          "null"
+        ],
+        "modelProvider": [
+          "string"
+        ],
+        "name": [
+          "string",
+          "null"
+        ],
+        "originator": [
+          "string",
+          "null"
+        ],
+        "parentThreadId": [
+          "string",
+          "null"
+        ],
+        "path": [
+          "string",
+          "null"
+        ],
+        "preview": [
+          "string"
+        ],
+        "projectId": [
+          "string",
+          "null"
+        ],
+        "reasoningEffort": [
+          "null",
+          "string"
+        ],
+        "recencyAt": [
+          "integer",
+          "null"
+        ],
+        "section": [
+          "null",
+          "object"
+        ],
+        "sectionEnteredAt": [
+          "integer",
+          "null"
+        ],
+        "sessionId": [
+          "string"
+        ],
+        "source": [
+          "object",
+          "string"
+        ],
+        "status": [
+          "object"
+        ],
+        "threadSource": [
+          "null",
+          "string"
+        ],
+        "turns": [
+          "array"
+        ],
+        "updatedAt": [
+          "integer"
+        ]
+      }
+    }
+  },
+  "reviewers": [
+    "user",
+    "auto_review",
+    "guardian_subagent"
+  ],
+  "turn_statuses": [
+    "completed",
+    "interrupted",
+    "failed",
+    "inProgress"
+  ]
+}

@@ -1315,3 +1315,116 @@ git diff --cached --check
 [生产任务](tasks.md#go-生产任务) T036–T039 已通过隔离验证。T027/T028 提供显式双向流的客户端协议与原账本检查点，T029 完成受控角色进程和受限工具桥，T030 完成显式许可和预算规则修订，T031 完成预算判定，T032 完成原子预留与跨期结算，T033 完成准备，T034 仅接入合成出口，T035 完成指定角色按修订改选及持久暂停。真实原版启动器默认禁用，本轮不自动扩展后续任务。T040 只作逐机准入，T017 使用 F01:T013 和 F04:T022 同一次运行的证据汇总，不重复运行模型。
 
 按[分层验证](../../docs/mvp-delivery.md#分层验证)执行。逐项在 Windows 与 WSL 实测反例、定向回归和相关风险，核对实际接收数与状态顺序。批末集中记录同一版本的双端全量结果，各项分别列出证据与缺口。默认套件不得依赖真实账号、业务仓库或外部渠道。每项联验分别追加日期、平台与版本、授权范围、命令或操作、预期、实际、脱敏引用和未覆盖项；没有证据时保持未通过。
+
+## F02:T040 Windows Codex 无账号声明与准入缺口
+
+2026-12-20（本地日期，Asia/Shanghai）。前一窗口对固定 Windows 桌面内置 Codex 原版可执行文件逐项获得无账号声明检查授权，当前仅由 EVID:T004 补录已取得的结果，不继续执行客户端。其文件 SHA-256 为 `3f3cf63676a1904bdaeebd3cfa55e6d112f81b3612f4eb1244ac6995a488a9bd`，实际 `--version` 为 **0.179.0-alpha.5.1**。公开包元数据或初始化响应不能替代这份原可执行文件版本证据；原产品适配器的支持范围仍为 [0.177.1 默认文本协议](#go-codex-app-server-协议)。
+
+### 原命令与结果
+
+四条命令在本项新建的空临时目录执行，每条最多一次、期限 30 秒，标准输入关闭。子进程仅继承必要 Windows 系统变量，并明确使用空 HOME、USERPROFILE、CODEX_HOME 与临时配置目录；未传账号、项目、提示词或代理变量。
+
+```text
+codex.exe --version
+codex.exe app-server --help
+codex.exe app-server generate-json-schema --out default
+codex.exe app-server generate-json-schema --out experimental --experimental
+```
+
+全部原退出码为 0；只执行版本、帮助与静态类型导出，未启动 app-server 服务或模型轮次。默认及实验声明分别保留 ClientRequest 原始字节，核 `thread/start`、`thread/resume`、`turn/start`、`turn/steer`、`turn/interrupt` 与 `account/read` 六个方法唯一存在；恢复所需 threadId、改令所需 threadId/expectedTurnId/input、取消所需 threadId/turnId 均在对应必需字段中。account/read 仅查类型，不发送身份请求。实验声明用于对照，不启用产品实验能力。
+
+| 请求声明 | 方法数 | 原文件 SHA-256 |
+|---|---:|---|
+| 默认 | 110 | `7cd844aed36deb8cf1692e6a7b826ecfa831837297ce1f83f408976c4e849141` |
+| experimental | 196 | `5851566096cb36aca43d565e88ba76c277c3367d9aebae677c27eed34693d7a0` |
+
+### 证据、清理与限制
+
+原四次命令、退出、版本与摘要保存在本机 `.sovra/a01-continue-20261220/codex-no-account-result.json`，请求类型为同目录的 `codex-default-ClientRequest.json` 和 `codex-experimental-ClientRequest.json`。成功后核精确独占目录与链接状态，清理本项临时根及其 842 个条目；共享 SDK、缓存和其他失败现场保留，见 `cleanup-codex-no-account.json`。未读取真实账号或私人配置，模型调用为 0，费用为 0，无真实外发。当前补录复用这些原记录，不重跑声明或清理。
+
+上述结果仅证明所检查的请求声明。**实测版本与支持版本不符，不能据方法名与必需字段相同认定兼容。** 这份原记录未保存初始化响应、服务端通知、审批请求与相应响应的完整类型；本窗口之后另获授权的补证见[下一节](#f02t040-codex-默认响应与通知声明补证)。后续兼容修复须独立登记与验证，不得仅改版本常量、关闭版本检查或启用 experimental 来放行。空目录和最小环境也不证明操作系统隔离、系统密钥库不可达或全部出口可控。
+
+T040 保持未勾选。当前还缺逐机逐角色的原版版本及使用条件、操作系统隔离、获准的真实只读身份与可控出口证据；Claude Code 和独立 Linux 设备另核。未来每次真实操作仍按 [A01 与逐项授权](../../docs/mvp-delivery.md#同一窗口内推进)准备，操作前重核具体文件、权限与环境。此记录不放行设备或角色，不证明订阅、真实用量、完整 T017、F03:T025 或 MVP。
+
+本轮仅修改本指南、T040 的证据链接和工具清单。双端文档、链接、SDD、21 项工具及 Git 检查通过后，EVID:T004 独立本地提交；产品源码、依赖和测试未变，复用 [A01 最终共同回归](../001-issue-to-result/quickstart.md#最终共同验证--2026-12-20)，不重复 Go 全量。
+
+## F02:T040 Codex 默认响应与通知声明补证
+
+2026-12-20；EVID:T004 已提交为 `59c29fbbd33ce03a6913d345c9ef62f6efc7ddc3`。当前窗口明确授权固定同一 SHA-256 的 `0.179.0-alpha.5.1` 原版程序，在新建独占临时目录和空配置环境只执行一次下列默认静态导出，30 秒期限，不自动重试。此次授权仅补齐声明，不包含版本修改、账户查询、app-server 服务、experimental、模型或真实外发。
+
+```text
+codex.exe app-server generate-json-schema --out default
+```
+
+原退出 0，取得 **333 份 JSON 类型**。原 ClientRequest 摘要保持 `7cd844aed36deb8cf1692e6a7b826ecfa831837297ce1f83f408976c4e849141`；默认声明包括 110 个客户端请求、10 个服务端请求和 88 个通知。初始化、线程新建/恢复/查询、轮次启动/改令/取消响应及服务端通知、审批类型齐备。原类型归档 SHA-256 为 `247558071a3cbbfa5ff5332f122396919fe50bac2d733489b50e8e8c9dfb0400`。
+
+### 对照当前适配器
+
+对照的是同一产品源码 `internal/provider/codex.go` 实际消费的字段，不以整个声明集合推定产品支持全部能力。
+
+| 范围 | 静态观察 | 实测缺口 |
+|---|---|---|
+| 初始化响应 | userAgent、platformFamily、platformOs 均有字符串声明 | 实际值与原初始化收件 |
+| 线程和轮次 | thread/turn/turnId、线程 id/status/turns 及四种轮次状态均存在 | 实际对象身份、恢复与结束顺序 |
+| 输入关联 | clientUserMessageId、可选 clientId、text/text_elements 均存在 | 原输入实收、处理和缺项核对 |
+| 通知与用量 | 六类消费通知各唯一，tokenUsage 的原对象和五项必需计数有声明 | 实际通知时序、原请求用量及消费 |
+| 审批 | 三类审批原对象字段、decline/cancel 与空权限的 turn 范围有声明 | 原版内建工具、系统隔离和出口 |
+
+这些字段的存在只完成默认声明补证，不证明运行值、通信行为或完整兼容。当前 `NewCodex` 在使用流和账本前仍要求版本精确等于 `0.177.1`，所以该具体对象继续被拒绝；产品、版本检查和 experimentalApi 均未修改。扩大支持范围须先明确对象，再登记独立兼容任务，完成合成协议及双端回归；不能仅凭静态字段直接放行 T040。
+
+### 取证和清理
+
+原命令与退出、一次启动限制、源码及类型摘要在本机 `.sovra/a01-resume-evidence-20261220/codex-default-schema-result.json`、`codex-default-schema-inventory.json` 和 `codex-default-protocol-comparison.json`；公开类型为 `codex-default-schema-types.zip`。固定原版文件在执行前再次核摘要，未重跑版本、帮助、实验导出、GitHub 或旧清理。成功归档后核精确路径、链接与重解析点，已清理本项新建独占临时目录。模型与账户请求均为 0，费用为 0，没有真实外发。
+
+本项仅由 EVID:T005 补录，双端文档、链接、SDD、21 项仓库工具与 Git 检查通过后独立本地提交，提交前后继承并核维护者身份。产品源码和测试未变，复用同一最终 Go 回归。T040 保持未勾选，剩余为支持对象与兼容验证、逐机逐角色的使用条件、系统隔离、获准只读身份和可控出口；F04:T021 的独立 Linux 设备仍缺失，不转 A02。
+
+## F02:T041 当前精确 Codex 版本的隔离兼容
+
+2026-12-20；开发基线 `189862782f03efa6a6abb2f9fb3a128754f0122d`。用户明确选择为 `0.179.0-alpha.5.1` 做隔离兼容开发，保留 `0.177.1` 与未知版本拒绝。范围、依赖和批准对象见 [T041 计划](plan.md#t041-当前精确-codex-版本的隔离兼容)与[支持契约](contracts/provider-routing.md#t041-当前精确-codex-版本)。本轮隔离兼容与最终验证已通过，T041 随本次本地提交完成；真实逐机准入 T040 保持未勾选。
+
+只使用合成请求、独立无账号测试进程和临时 Git，不运行原版客户端、账号、模型、付费 API 或真实渠道。新版本请求与原响应均核人工审批审查、原 untrusted 和只读/禁网设置。最小公开声明夹具只含字段和枚举，全部测试身份、目录和输入为合成值。
+
+```text
+go test -json -p 1 -count=1 -timeout=300s -run '^TestCodexDesktopProtocol$|^TestCodexDesktopRoleVersion$' ./internal/provider ./tests/integration
+go test -json -p 1 -count=1 -timeout=300s -run '^TestCodexDesktop' ./internal/provider ./tests/integration
+go test -json -p 1 -race -count=3 -timeout=1800s -run '^TestCodex|^TestBridge|^TestB07Role' ./internal/provider ./tests/integration
+go mod verify
+go vet -p 1 ./...
+go test -json -p 1 -count=1 -timeout=1800s ./...
+go test -json -p 1 -race -count=1 -timeout=1800s ./...
+gofmt -l <全部 Go 文件>
+python -B -X utf8 tools/check_sdd.py
+python -B -X utf8 -m unittest discover -s tools -v
+git diff --check
+git diff --cached --check
+```
+
+第一条先在旧实现执行，要求有效新版本分别在构造和角色入口因原精确版本检查失败，既有版本通过；不是编译失败。修复后再核全部新版本用例、未知版本零发送/零启动、审批或沙箱设置不符零新输入、两角色独立接收、重投、停止及原退出。WSL 使用 python3，在自己的 ext4 临时树执行。双端定向与风险专项通过后，对同一最终源码完成共同回归，记录首错、版本、源码、命令、计数和清理，再独立本地提交 F02:T041；真实 T040 不因隔离通过而勾选。
+
+### T041 最终验证结果与证据
+
+2026-12-20；最终产品与测试共 335 个文件，双端摘要相同：`3540939b682a5ed16480170c322f185416f7256d67e9777994a54a8f1826e7e1`。Windows 使用独占 NTFS 临时副本，WSL Ubuntu-24.04 使用独占 ext4 副本；Go 1.27.5、离线模块与隔离缓存。普通验证关闭 CGO，race 启用 CGO；原版客户端、账号、模型、付费 API 与真实渠道均未调用，费用为 0。
+
+完整旧反例在两端均实测：0.177.1 的适配器、Router、Worker 通过，0.179.0-alpha.5.1 在相同三个入口因原精确版本检查失败；无编译失败。新版本支持与原角色入口复用不可变版本判断，未知版本零协议发送、零角色启动。启动与恢复显式请求人工审查，原响应不符时持久阻断；线程通知不代替设置响应。
+
+| 检查 | Windows | WSL Linux |
+|---|---:|---:|
+| 当前精确版本定向 | 7 主测试 / 61 子测试 | 7 主测试 / 61 子测试 |
+| 回执丢失 race ×20 | 20 主测试 / 0 子测试 | 20 主测试 / 0 子测试 |
+| Codex、角色与桥 race ×3（复用） | 219 主测试 / 390 子测试 | 219 主测试 / 390 子测试 |
+| 最终普通全量 | 626 主测试 / 1303 子测试 | 625 主测试 / 1304 子测试 |
+| 最终 race 全量 | 626 主测试 / 1303 子测试 | 625 主测试 / 1304 子测试 |
+
+模块核验、290 个 Go 文件格式、最终 `go vet -p 1 ./...` 均双端通过。最小公开声明夹具的原归档及 11 份来源摘要已核，包含 24 类最小对象；它是字段与枚举证据，不是完整 Schema 引擎或真实客户端准入。最终 SDD、工具、链接和 Git 文档检查在本次提交前单独记录。
+
+**复用边界**：三轮专项与模块证据来自前一产品摘要 `5a3c2b555f97ed050928e958330d42bbc6b6c08a426a5a457b39492a666a00e0`。逐文件核对仅 `model_exit_test.go` 的回执测试增加稳定合成时间包裹；原函数体和断言完整保留，被专项选择或调用的代码、夹具、包级状态、模块及环境均未变化。最终摘要仍重新通过当前版本定向、受影响用例、格式、vet 与双端普通/race 全量。复用依据为本机 `final-evidence-reuse.json`，原记录不覆盖。
+
+**首错与处理**：继承的第一份反例因会话中断缺退出码，补测发现角色退出结构比较的编译错误，随后发现重投断言未沿用已发送意图的明确拒绝契约。修正夹具后以 `red-version-valid` 取得完整反例，不把先前不完整或编译失败算作通过。第一份普通全量中，Windows 通过，WSL 的 `TestModelExitLostReceipt` 在重启后撤销许可时拒绝。双端覆盖层将撤销时刻设为原生效前 1 纳秒，都在同一行复现拒绝；WSL 带取时记录的 120 次自然诊断未复现，首次现场没有同步取时证据，不断言时钟回拨是其根因。该回执用例改用稳定合成时间，继续验证意图回滚、未知回执、重启零重发、在途预留与单次迟到结算；生产费用实现和保守拒绝边界保持，最终两端重跑通过。
+
+**跳过与未验范围**：Windows 的既有 `TestObserveFileGuards/symlink` 因权限 1314 跳过，WSL 同例实测通过；未提升全局权限。无测试文件的辅助包不计为功能通过。当前版本定向、回执专项与三轮风险专项无跳过。T040 的原版进程实际设置、操作系统隔离、身份与出口控制仍需逐项真实验收；本轮不放行设备或角色，不核销 T017 或真实订阅组合。A01 仍为 2/4 项完成，F02:T040 与缺独立 Linux 设备的 F04:T021 保持未完成。
+
+**Windows 包级时限**：第一次最终 race 的集成包在累计 30 分钟时超时，当时活动的 BSXA 单例仅运行 4 秒，已完成用例没有断言或构建失败；原日志与退出 1 保留。仅将 Windows 同一最终源码的包级总时限改为 3600 秒，以 `go test -json -p 1 -race -count=1 -timeout=3600s ./...` 重跑完整全量；测试、断言、业务期限、并发限制和跳过条件均不变。WSL 保留其已通过的 1800 秒完整结果。依据为本机 `windows-race-timeout-review.json` 与 `windows/final-full-race-budget.json`。
+
+本机完整证据目录：`.sovra/a01-resume-evidence-20261220/t041/`。保留全部首次错误、原退出码、逐项计数、`red-valid` 与 `green-final` 清单、范围复用、默认声明来源和后续取时覆盖层；公开提交只记录本节脱敏结论。
+
+**提交行尾核对**：声明夹具在受测副本中使用 CRLF，Git 按仓库 `text=auto` 保存 LF。逐字节去除行尾 CR 后与暂存内容相同，JSON 解析值完全一致；其余本项 Go 源码和测试与受测字节一致。这是合法文本存储转换，未改变声明字段、输入或运行行为，原双端证据继续适用。核对见本机 `staged-json-line-ending-review.json`。

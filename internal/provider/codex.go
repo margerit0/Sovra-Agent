@@ -20,8 +20,14 @@ import (
 
 // CodexProtocolVersion 固定已核对的官方默认协议，不表示设备已安装或获准调用。
 const CodexProtocolVersion = "0.177.1"
+const CodexDesktopProtocolVersion = "0.179.0-alpha.5.1"
 const MaxCodexFrameBytes = 64 << 10
 const MaxCodexRecords = 256
+
+// CodexVersionSupported 只判定已核对的两份精确默认文本协议，不放行设备或调用。
+func CodexVersionSupported(version string) bool {
+	return version == CodexProtocolVersion || version == CodexDesktopProtocolVersion
+}
 
 var (
 	ErrCodexIncompatible = errors.New("Codex 默认协议版本或能力不兼容")
@@ -259,19 +265,20 @@ type CodexEvent struct {
 type codexPending struct{ method, requestID string }
 
 type Codex struct {
-	mu, writeMu sync.Mutex
-	request     UsageRequest
-	stream      CodexStream
-	journal     CodexJournal
-	state       CodexCheckpoint
-	phase       string
-	connection  string
-	sequence    int64
-	pending     map[string]codexPending
+	mu, writeMu   sync.Mutex
+	request       UsageRequest
+	stream        CodexStream
+	journal       CodexJournal
+	state         CodexCheckpoint
+	phase         string
+	clientVersion string
+	connection    string
+	sequence      int64
+	pending       map[string]codexPending
 }
 
 func NewCodex(ctx context.Context, o CodexOptions) (*Codex, error) {
-	if o.ClientVersion != CodexProtocolVersion {
+	if !CodexVersionSupported(o.ClientVersion) {
 		return nil, ErrCodexIncompatible
 	}
 	if o.Request.Validate() != nil || o.Request.Target.Client != "codex" || o.Stream == nil || o.Journal == nil {
@@ -287,7 +294,7 @@ func NewCodex(ctx context.Context, o CodexOptions) (*Codex, error) {
 	}
 	r := o.Request
 	r.Binding.Profile.Routes, r.Binding.Profile.Forwarded = slices.Clone(r.Binding.Profile.Routes), cloneFlag(r.Binding.Profile.Forwarded)
-	return &Codex{request: r, stream: o.Stream, journal: o.Journal, state: state.Clone(), phase: "new", connection: rand.Text(), pending: map[string]codexPending{}}, nil
+	return &Codex{request: r, stream: o.Stream, journal: o.Journal, state: state.Clone(), phase: "new", clientVersion: o.ClientVersion, connection: rand.Text(), pending: map[string]codexPending{}}, nil
 }
 
 func (c *Codex) Snapshot() CodexCheckpoint {
@@ -386,6 +393,9 @@ func (c *Codex) OpenThread(ctx context.Context, threadID string) error {
 	next := c.state.Clone()
 	method := "thread/start"
 	params := map[string]any{"approvalPolicy": "untrusted", "sandbox": "read-only"}
+	if c.clientVersion == CodexDesktopProtocolVersion {
+		params["approvalsReviewer"] = "user"
+	}
 	if threadID != "" {
 		method, next.ThreadID = "thread/resume", threadID
 		params["threadId"] = threadID
@@ -707,6 +717,49 @@ func decodeCodex(data json.RawMessage, v any) error {
 	return nil
 }
 
+// 原帧已递归核对重复键。新版本设置只采纳精确字段，不能由通知或历史替代。
+func codexDesktopSettings(data json.RawMessage) error {
+	var fields map[string]json.RawMessage
+	if decodeCodex(data, &fields) != nil || fields == nil {
+		return ErrCodexProtocol
+	}
+	for key := range fields {
+		for _, name := range []string{"approvalPolicy", "approvalsReviewer", "sandbox"} {
+			if key != name && strings.EqualFold(key, name) {
+				return ErrCodexProtocol
+			}
+		}
+	}
+	var policy, reviewer string
+	if decodeCodex(fields["approvalPolicy"], &policy) != nil || decodeCodex(fields["approvalsReviewer"], &reviewer) != nil {
+		return ErrCodexProtocol
+	}
+	if policy != "untrusted" || reviewer != "user" {
+		return ErrCodexIncompatible
+	}
+	sandbox, err := managedObject(fields["sandbox"], []string{"type", "networkAccess"})
+	if err != nil {
+		return ErrCodexProtocol
+	}
+	var kind string
+	if decodeCodex(sandbox["type"], &kind) != nil {
+		return ErrCodexProtocol
+	}
+	if kind != "readOnly" {
+		return ErrCodexIncompatible
+	}
+	if raw := sandbox["networkAccess"]; raw != nil {
+		var network bool
+		if decodeCodex(raw, &network) != nil {
+			return ErrCodexProtocol
+		}
+		if network {
+			return ErrCodexIncompatible
+		}
+	}
+	return nil
+}
+
 func (c *Codex) block(ctx context.Context, cause error) error {
 	c.phase = "disconnected"
 	next := c.state.Clone()
@@ -957,6 +1010,11 @@ func (c *Codex) handle(e codexEnvelope, s *CodexCheckpoint) (CodexEvent, []byte,
 		if e.errorValue != nil {
 			s.OpenState, c.phase = "failed", "initialized"
 			return CodexEvent{Kind: "thread_unavailable", ThreadID: s.ThreadID}, nil, nil
+		}
+		if c.clientVersion == CodexDesktopProtocolVersion {
+			if err := codexDesktopSettings(e.result); err != nil {
+				return CodexEvent{}, nil, err
+			}
 		}
 		var result struct {
 			Thread codexWireThread `json:"thread"`

@@ -97,7 +97,15 @@
 
 ### T027 的 Codex app-server 适配边界
 
-`provider.NewCodex(ctx, CodexOptions)` 接收原 UsageRequest、明确核对的客户端版本、显式 CodexStream 和同一 Store 的 CodexJournal。支持已核对的 **0.177.1 默认协议文本输入子集**，不从在线资料或 initialize.userAgent 判断安装版本；其他版本保持不兼容。没有默认流、进程启动、客户端发现、账户查询、凭据脚本、SDK 或 codex exec 回退。
+`provider.NewCodex(ctx, CodexOptions)` 接收原 UsageRequest、明确核对的客户端版本、显式 CodexStream 和同一 Store 的 CodexJournal。T027 的支持基线为 **0.177.1 默认协议文本输入子集**；T041 的当前精确版本扩展按[下述契约](#t041-当前精确-codex-版本)独立验证。不从在线资料或 initialize.userAgent 判断安装版本；其他版本保持不兼容。没有默认流、进程启动、客户端发现、账户查询、凭据脚本、SDK 或 codex exec 回退。
+
+### T041 当前精确 Codex 版本
+
+目标为精确 `0.179.0-alpha.5.1`，保留原 `0.177.1`，不接受其他后缀、版本范围或自报安装信息。构造和原 RoleSession 使用同一版本判断；未知版本不发送协议，不启动角色进程。该判断只表示默认文本协议支持，不授信设备或开放真实出口。
+
+新版本 thread/start、thread/resume 必须请求 untrusted、read-only 和 `approvalsReviewer=user`。成功响应必须明确返回原 untrusted 审批策略、user 审查者、readOnly 沙箱；networkAccess 缺省按该精确声明的 false 处理，显式值只允许布尔 false。缺字段、null、错误类型、自动审查、其他策略/沙箱、网络 true、重复字段或大小写别名均阻断后续输入，不重新创建线程或自动重试。线程通知或历史查询不替代这份当前连接的设置响应。
+
+默认输入、clientUserMessageId/clientId 正向接收、expectedTurnId、原取消、历史核对、token 快照和否定审批沿用 T027。experimentalApi 保持 false，未知请求和能力不自动批准。当前版本的声明与隔离结果不能证明原版客户端实际应用设置、操作系统隔离、订阅身份或出口排序，T040 仍须逐项真实验收。
 
 | 入口或事件 | 关联和结果 |
 |---|---|

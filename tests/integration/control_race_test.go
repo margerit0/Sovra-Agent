@@ -146,6 +146,10 @@ type controlJourney struct {
 }
 
 func newControlJourney(t *testing.T) *controlJourney {
+	return newControlJourneyBilling(t, "subscription")
+}
+
+func newControlJourneyBilling(t *testing.T, billing string) *controlJourney {
 	t.Helper()
 	ctx := t.Context()
 	loc, s := setup(t)
@@ -167,16 +171,27 @@ func newControlJourney(t *testing.T) *controlJourney {
 	x := &exitCase{s: s, loc: loc, p: policy()}
 	x.in.Ref = store.WorkRef{TriggerID: 1, TicketID: id}
 	x.in.Assignment = j.worker.Assignment()
-	x.bind(t, "worker", "subscription", "req", "codex")
+	x.bind(t, "worker", billing, "req", "codex")
+	if billing == "metered" {
+		x.paid(t)
+	}
 	j.x = x
 	j.dispatch = x.run(t, "prepared", "")
 	j.model = x.exit(nil, x.profile.Routes[0])
 	return j
 }
 func (j *controlJourney) message(t *testing.T, body string) engine.Intervention {
+	return j.messageID(t, body, "intervene")
+}
+
+func (j *controlJourney) messageID(t *testing.T, body, eventID string) engine.Intervention {
+	return j.messageAt(t, body, eventID, 2)
+}
+
+func (j *controlJourney) messageAt(t *testing.T, body, eventID string, position int64) engine.Intervention {
 	i := issue()
 	i.Kind = domain.Comment
-	i.EventID = "intervene"
+	i.EventID = eventID
 	i.Body = body
 	i.Author.ID = "owner"
 	c := stopRequest(1)
@@ -185,7 +200,7 @@ func (j *controlJourney) message(t *testing.T, body string) engine.Intervention 
 	c.Repository = i.Repository
 	c.Thread = "42"
 	c.EventID = i.EventID
-	return engine.Intervention{TriggerID: record(t, j.x.s, i, 2).ID, Control: c}
+	return engine.Intervention{TriggerID: record(t, j.x.s, i, position).ID, Control: c}
 }
 func (j *controlJourney) start(ctx context.Context) {
 	_, _ = j.workspace.Run(ctx, j.worker, j.edit, "Sign in")
