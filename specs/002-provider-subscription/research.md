@@ -83,6 +83,16 @@
 
 为跨重启保留未知输入，本轮在既有 Store 追加有界检查点，不建立第二套配置、工作身份或费用账本。审批只记录关联和指纹；显式 decline/cancel 不授予工具权限，accept、会话级许可及策略修订仍由后续受控工具路径处理。本阶段不提供真实进程、MCP 桥或最终模型出口。
 
+## T041 当前精确 Codex 默认声明 · 2026-12-20
+
+2026-12-20 的补证窗口单独获准对已核同一原版文件作一次默认静态导出。实测版本 `0.179.0-alpha.5.1`，文件 SHA-256 为 `3f3cf63676a1904bdaeebd3cfa55e6d112f81b3612f4eb1244ac6995a488a9bd`；333 份类型归档 SHA-256 为 `247558071a3cbbfa5ff5332f122396919fe50bac2d733489b50e8e8c9dfb0400`，完整范围及原退出见 [T040 补证](quickstart.md#f02t040-codex-默认响应与通知声明补证)。这些是该具体程序的公开静态类型，不是最新通用版本、运行行为或身份验证。
+
+七个当前请求、初始化与线程/轮次响应、六类消费通知、三类审批的字段与当前默认文本消费相符。原 clientUserMessageId、可选 clientId、text/text_elements、四种轮次状态、五项必需 token 字段及 decline/cancel 均有声明。版本仅在受信宿主元数据中明确提供，不由响应 userAgent 或创建线程时的 cliVersion 替代。
+
+ThreadStartParams、ThreadResumeParams 声明非实验 approvalsReviewer。其枚举含 user、auto_review 与兼容值 guardian_subagent，公开说明指出合适的 OpenAI 会话可以默认自动审查。因此本次兼容须显式请求 user，并核原响应的审批策略、审查者和沙箱，不能只增加版本字符串。该精确默认 SandboxPolicy 的 readOnly.networkAccess 缺省 false；显式网络 true 或扩大沙箱不接续新输入。
+
+用户已选择对此精确对象做隔离兼容开发。T041 保留原版本和未知版本拒绝，共用两处版本检查，以合成协议和独立测试进程验证。原版客户端、操作系统隔离、真实身份及出口仍未证明，不启动模型、自动审查者或真实工具。
+
 ## T028 双向文本协议支持范围 · 2026-12-13
 
 只读取得 Anthropic 官方 Python SDK 仓库 `v0.2.190` 标签对应提交 `ffa7c116e4b18aefad5c3683b2222df2b5094277` 的公开源码；[版本声明](https://github.com/anthropics/claude-agent-sdk-python/blob/ffa7c116e4b18aefad5c3683b2222df2b5094277/src/claude_agent_sdk/_cli_version.py)固定配套 Claude Code **2.1.337**。本轮仅用源码声明设计原版 CLI 协议，不安装或调用 SDK，也不启动客户端。历史 2.1.339 帮助检查只能证明当时的参数声明，不据此声明当前设备兼容；其他版本须另行核对，不能静默升级或换 SDK。

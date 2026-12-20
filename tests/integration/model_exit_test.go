@@ -394,46 +394,49 @@ func TestModelExitProcessCrash(t *testing.T) {
 }
 
 func TestModelExitLostReceipt(t *testing.T) {
-	x := exitWork(t, "router", "metered", domain.Patch, "codex")
-	x.paid(t)
-	ctx := t.Context()
-	d := x.run(t, "prepared", "")
-	out := x.exit(nil, x.profile.Routes[0])
-	db := x.db(t)
-	_, err := db.Exec("CREATE TRIGGER reject_intent BEFORE INSERT ON provider_sends BEGIN SELECT RAISE(ABORT,'rollback'); END")
-	exitCheck(t, err)
-	if _, err = engine.Send(ctx, x.s, d, out); err == nil || out.Count() != 0 {
-		t.Fatal("意图提交失败仍发送")
-	}
-	exitCount(t, db, "SELECT count(*) FROM provider_sends", 0)
-	_, err = db.Exec("DROP TRIGGER reject_intent; CREATE TRIGGER reject_receipt BEFORE UPDATE ON provider_sends WHEN new.state='sent' BEGIN SELECT RAISE(ABORT,'rollback'); END")
-	exitCheck(t, err)
-	r, err := engine.Send(ctx, x.s, d, out)
-	if err == nil || out.Count() != 1 || r.State != "unknown" {
-		t.Fatal(r, err)
-	}
-	_, err = db.Exec("DROP TRIGGER reject_receipt")
-	exitCheck(t, err)
-	exitCheck(t, db.Close())
-	x.restart(t)
-	db = x.db(t)
-	x.run(t, "paused", "outcome_unknown")
-	_, _ = engine.Send(ctx, x.s, d, out)
-	if out.Count() != 1 {
-		t.Fatal("重启后再次交接")
-	}
-	exitCount(t, db, "SELECT hold FROM provider_charges", 200)
-	x.revoke(t)
-	e := deliveryFact(d, "sent", d.PreparationID)
-	_, err = x.s.ReconcileUsage(ctx, "req", e)
-	exitCheck(t, err)
-	exitCount(t, db, "SELECT count(*) FROM provider_sends WHERE state='sent'", 1)
-	e.Kind, e.Delivery, e.ID, e.Scope, e.Amount = "usage", "", "bill", "request", &provider.UsageAmount{Units: 123, Currency: "USD", Precision: 2, Basis: "settled"}
-	for range 2 {
+	// 回执回滚与重启使用稳定的合成时间；许可生效前的拒绝另行验证。
+	synctest.Test(t, func(t *testing.T) {
+		x := exitWork(t, "router", "metered", domain.Patch, "codex")
+		x.paid(t)
+		ctx := t.Context()
+		d := x.run(t, "prepared", "")
+		out := x.exit(nil, x.profile.Routes[0])
+		db := x.db(t)
+		_, err := db.Exec("CREATE TRIGGER reject_intent BEFORE INSERT ON provider_sends BEGIN SELECT RAISE(ABORT,'rollback'); END")
+		exitCheck(t, err)
+		if _, err = engine.Send(ctx, x.s, d, out); err == nil || out.Count() != 0 {
+			t.Fatal("意图提交失败仍发送")
+		}
+		exitCount(t, db, "SELECT count(*) FROM provider_sends", 0)
+		_, err = db.Exec("DROP TRIGGER reject_intent; CREATE TRIGGER reject_receipt BEFORE UPDATE ON provider_sends WHEN new.state='sent' BEGIN SELECT RAISE(ABORT,'rollback'); END")
+		exitCheck(t, err)
+		r, err := engine.Send(ctx, x.s, d, out)
+		if err == nil || out.Count() != 1 || r.State != "unknown" {
+			t.Fatal(r, err)
+		}
+		_, err = db.Exec("DROP TRIGGER reject_receipt")
+		exitCheck(t, err)
+		exitCheck(t, db.Close())
+		x.restart(t)
+		db = x.db(t)
+		x.run(t, "paused", "outcome_unknown")
+		_, _ = engine.Send(ctx, x.s, d, out)
+		if out.Count() != 1 {
+			t.Fatal("重启后再次交接")
+		}
+		exitCount(t, db, "SELECT hold FROM provider_charges", 200)
+		x.revoke(t)
+		e := deliveryFact(d, "sent", d.PreparationID)
 		_, err = x.s.ReconcileUsage(ctx, "req", e)
 		exitCheck(t, err)
-	}
-	exitCount(t, db, "SELECT actual FROM provider_charges WHERE hold IS NULL", 123)
+		exitCount(t, db, "SELECT count(*) FROM provider_sends WHERE state='sent'", 1)
+		e.Kind, e.Delivery, e.ID, e.Scope, e.Amount = "usage", "", "bill", "request", &provider.UsageAmount{Units: 123, Currency: "USD", Precision: 2, Basis: "settled"}
+		for range 2 {
+			_, err = x.s.ReconcileUsage(ctx, "req", e)
+			exitCheck(t, err)
+		}
+		exitCount(t, db, "SELECT actual FROM provider_charges WHERE hold IS NULL", 123)
+	})
 }
 
 func TestModelExitLiveProof(t *testing.T) {

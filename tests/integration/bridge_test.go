@@ -150,7 +150,33 @@ func TestBridgeProcessFixture(t *testing.T) {
 			} else if method == "initialize" {
 				encode(map[string]any{"id": m["id"], "result": map[string]any{"userAgent": "fixture", "platformFamily": "unix", "platformOs": "linux"}})
 			} else if method == "thread/resume" || method == "thread/start" {
-				encode(map[string]any{"id": m["id"], "result": map[string]any{"thread": map[string]any{"id": "thread-a", "status": map[string]any{"type": "idle"}, "turns": []any{}}}})
+				result := map[string]any{"thread": map[string]any{"id": "thread-a", "status": map[string]any{"type": "idle"}, "turns": []any{}}}
+				if os.Getenv("SOVRA_T041_CODEX_VERSION") == desktopRoleCodexVersion {
+					var params map[string]json.RawMessage
+					_ = json.Unmarshal(m["params"], &params)
+					// 模拟该精确默认声明：未明确请求人工审查时返回自动审查。
+					reviewer := "auto_review"
+					if string(params["approvalsReviewer"]) == `"user"` {
+						reviewer = "user"
+					}
+					var policy, sandbox string
+					_ = json.Unmarshal(params["approvalPolicy"], &policy)
+					sandbox = "dangerFullAccess"
+					if string(params["sandbox"]) == `"read-only"` {
+						sandbox = "readOnly"
+					}
+					result = map[string]any{"thread": map[string]any{"id": "thread-a", "status": map[string]any{"type": "idle"}, "turns": []any{},
+						"cliVersion": desktopRoleCodexVersion, "createdAt": 1, "updatedAt": 2, "cwd": dir, "ephemeral": true,
+						"modelProvider": "synthetic", "preview": "synthetic", "projectId": nil, "sessionId": "synthetic-session", "source": "appServer"},
+						"model": "synthetic", "modelProvider": "synthetic", "cwd": dir, "approvalPolicy": policy, "approvalsReviewer": reviewer,
+						"sandbox": map[string]any{"type": sandbox, "networkAccess": false}}
+					trace, _ := json.Marshal(map[string]string{"reviewer": reviewer, "policy": policy, "sandbox": sandbox})
+					if err := os.WriteFile(filepath.Join(dir, "codex-settings-transcript"), trace, 0600); err != nil {
+						diag.note("desktop-settings-write", -1, err)
+						os.Exit(99)
+					}
+				}
+				encode(map[string]any{"id": m["id"], "result": result})
 			} else if method == "turn/start" {
 				received++
 				_ = os.WriteFile(filepath.Join(dir, "input-count"), []byte(fmt.Sprint(received)), 0600)
@@ -305,6 +331,9 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 		role := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestBridgeProcessFixture$")
 		role.Dir = launch.Directory
 		role.Env = append(append([]string(nil), launch.Environment...), "SOVRA_T029_FIXTURE="+mode, "SOVRA_T029_SESSION="+launch.Identity.SessionID)
+		if launch.Identity.Client == "codex" {
+			role.Env = append(role.Env, "SOVRA_T041_CODEX_VERSION="+launch.Identity.ClientVersion)
+		}
 		roleIn, err := role.StdinPipe()
 		if err != nil {
 			diag.fail("role-stdin", err)

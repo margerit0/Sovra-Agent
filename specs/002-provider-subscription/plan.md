@@ -207,6 +207,20 @@ T039 对应 US-002、US-016（P0），覆盖 FR-001、FR-003–007、SC-001、SC
 - `internal/provider/reconcile.go` 核对固定接收方与独立来源证据，`internal/store/usage.go` 和 `send.go` 分别处理账单后到和先到。接收记录不能填补缺失的来源。即使池内两个账户均已授权，证据冲突也冻结原修订。
 - `tests/integration/roles_test.go` 验证两类真实测试进程、四种角色搭配、未知与并发、撤权和切换。`internal/store/usage_test.go` 在回执事务重建费用先到顺序。未新增真实启动器、CLI、远端通道或数据库迁移。
 
+### T041 当前精确 Codex 版本的隔离兼容
+
+2026-12-20，用户明确选择 `0.179.0-alpha.5.1` 作为本次隔离兼容对象。默认声明、原退出和清理已由 [EVID:T005](quickstart.md#f02t040-codex-默认响应与通知声明补证)补录。直接前置为 T027、T039；真实准入 T040 不作为隔离代码依赖，原版启动器和未验出口继续禁用。
+
+`internal/provider/codex.go` 提供不可变的两份精确版本判断，适配器构造与 `internal/store/session.go` 的原角色校验复用它，不接受范围、别名或其他 alpha 构建。适配器仅保留受信宿主传入的连接版本以选择对应默认文本行为，不从 userAgent 或 Thread.cliVersion 推断安装版本，不改变检查点、迁移、工作身份或费用账本。
+
+新版本声明可默认采用自动审批审查。该分支的 thread/start 和 thread/resume 必须明确请求 `approvalsReviewer=user`；原响应须匹配 untrusted、user、readOnly 及禁用网络。缺失、畸形、别名、自动审查或扩大沙箱时持久阻断，原 Thread 通知不能替代设置响应。旧版本保持既有行为。其余轮次、输入关联、历史、用量、否定审批及实验能力关闭沿用原默认文本契约。
+
+`internal/provider/testdata/codex_desktop_default.json` 仅保存原公开声明的最小字段集合、枚举和来源摘要；`codex_desktop_test.go` 使用合成值贯穿生命周期及拒绝设置，避免依靠版本字符串单独放行。`tests/integration/codex_desktop_roles_test.go` 复用受信无账号角色进程、真实 Store 与临时 Git；现有桥夹具仅按本次合成版本提供默认设置响应。核两角色、实际接收、三投、停止、未知版本零启动及原退出。
+
+先在未改产品代码的副本验证有效新版本被构造和角色入口拒绝，再实现并做双端定向。共享角色校验及审批设置是风险点，三轮 race 覆盖原 Codex、角色和桥；批末在相同最终源码完成普通/race 全量、模块、vet、格式、SDD、工具和文档检查。任务、代码、测试和证据作为一个 F02:T041 中文本地提交。仅隔离开发，不执行原版客户端、账号、模型、付费 API、真实仓库或渠道操作；完成不勾选 T040。
+
+本轮共同回归在 `TestModelExitLostReceipt` 的重启后撤销许可处出现首错，原错误与取时诊断保留。`tests/integration/model_exit_test.go` 仅将该回执用例置于稳定合成时间中，继续核意图回滚、未知回执、重启零重发、在途预留及单次迟到结算；许可生效前的保守拒绝用隔离覆盖层另验。费用实现与生产时钟不作修改，首次失败缺少同步取时证据，不断言历史根因。此测试变化后重跑受影响用例与双端最终全量。
+
 ### 规划与既有实验
 
 ```text

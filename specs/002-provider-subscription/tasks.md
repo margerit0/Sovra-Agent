@@ -139,6 +139,12 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 
 - [ ] T040 在 `specs/002-provider-subscription/quickstart.md` 逐机记录原版客户端版本及使用条件、隔离标记、真实只读身份和出口可控性；验：先无账号再经许可检查，模型零调用、配置无改写，无法核实则阻断对应设备/角色。只放行已核准的设备和角色，本地验证不等云端；此项不核销 T017。Windows 的声明结果见 [Codex 无账号记录](quickstart.md#f02t040-windows-codex-无账号声明与准入缺口)及[默认响应与通知补证](quickstart.md#f02t040-codex-默认响应与通知声明补证)，版本兼容与实测准入仍缺证，设备和角色未放行。〔US-002、US-016；FR-001、FR-002、FR-003、FR-004、FR-005；SC-001、SC-002、SC-003；AC-01、AC-02、EX-08、EX-09；依赖：T039、F03:T026；授权〕
 
+### 后续兼容 · 当前精确 Codex 版本
+
+- [X] T041 [US1] 在 `internal/provider/codex.go`、`internal/store/session.go` 以同一不可变精确版本校验支持 `0.179.0-alpha.5.1`，保留 `0.177.1`，其他版本继续拒绝。依据已补录的默认声明，在新版本线程启动/恢复请求中明确 `approvalsReviewer=user`，响应必须核原 untrusted 策略、人工审查、只读沙箱及禁用网络；缺失、异义、大小写别名或扩大设置阻断新输入。验：`internal/provider/codex_desktop_test.go`、最小默认声明夹具及 `tests/integration/codex_desktop_roles_test.go` 先在旧实现实测有效新版本的构造与角色启动反例，再核初始化、原线程/轮次、输入/改令/取消、历史 clientId、token 和否定审批；两角色以独立无账号进程核实际接收、重复与停止，未知版本在构造和角色入口均零发送/零启动。仅为当前新版本补充 `tests/integration/bridge_test.go` 的合成响应，生产启动器仍禁用。完成 Windows/WSL 定向、三轮 Codex/角色/桥 race 专项及同一最终源码的普通/race 全量、模块、格式、vet、SDD、工具和文档检查；本轮共同回归的 `tests/integration/model_exit_test.go` 回执丢失用例使用稳定合成时间，保留原断言与首错，另核许可生效前拒绝并重跑受影响用例及全量；同步规格、计划、支持契约与验证记录，继承维护者身份独立本地提交。只用合成数据、无账号测试进程和临时仓库，不调用真实客户端/模型、账号、付费 API 或真实渠道；T040 保持未勾选。〔US-002、US-016；FR-001、FR-003、FR-004、FR-005；SC-001、SC-002、SC-003；AC-01、AC-02、EX-08、EX-09；依赖：T027、T039；隔离〕
+
+  - 2026-12-20：[当前精确 Codex 版本的隔离兼容](quickstart.md#f02t041-当前精确-codex-版本的隔离兼容)完成。两端旧反例、最终版定向、回执丢失 20 次 race、普通/race 全量、格式、vet 和文档检查通过；三轮协议/角色/桥及模块证据按逐文件边界复用。保留首次全量错误和取时归因限制，仅勾选 T041，T040 与设备/角色真实准入未放行。
+
 ### 原联验的依赖与取证（不另建任务）
 
 按 `specs/002-provider-subscription/quickstart.md` 留脱敏证据；先按 T040 逐机放行，T017 为联合验收汇总，不能倒作本地开发或 F03 改令的前置。
