@@ -40,7 +40,7 @@ F02:T038 从同一入口提供[供应商管理](specs/002-provider-subscription/
 
 F02:T037 在原请求上复核角色绑定和输入位置。运行 `go test -race -v -count=1 -run "^TestB07Provider" ./tests/integration` 可检查[三次投递、恢复与停止](specs/002-provider-subscription/quickstart.md#b07-原配置恢复)。
 
-F02:T039 用无账号进程回放 Codex 和 Claude 两种协议。运行 `go test -race -v -count=1 -run "^TestB07Role" ./tests/integration ./internal/store` 可检查[角色接续与用量核对](specs/002-provider-subscription/quickstart.md#b07-双角色接续)。真实客户端启动器仍禁用。
+F02:T039 用无账号进程回放 Codex 和 Claude 两种协议。运行 `go test -race -v -count=1 -run "^TestB07Role" ./tests/integration ./internal/store` 可检查[角色接续与用量核对](specs/002-provider-subscription/quickstart.md#b07-双角色接续)。真实客户端启动器仍禁用。[B17–B19](docs/mvp-delivery.md#客户端启动器开发与准入)安排共用启动、工具桥与出口控制，再分别交付 Linux 和 Windows 实现。真实准入仍按 F02:T040 逐设备、逐角色核验。
 
 F02:T036 已通过[目标限定结构化交接](specs/002-provider-subscription/quickstart.md#go-目标限定结构化交接)的双端隔离验证。切换供应商时只给出获准的摘要与引用，展开时重新核权，原测试按原 ID 跟踪。运行 `go test -count=1 -v -timeout=180s -run '^TestHandoff' ./internal/engine` 复现。另见[许可生效边界修复与历史故障记录](specs/002-provider-subscription/quickstart.md#t036-费用许可时刻回归)。真实账号、费用和跨机尚未验收。
 
@@ -63,7 +63,7 @@ F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装
 | 你想了解什么 | 入口 |
 |---|---|
 | 如何换窗口继续开发 | 在同一工作区的新会话里说“继续”或“继续开发”即可[接续](docs/development-handoff.md#简短续接)。也可按本机 `.sovra/next-prompt.txt` 的[模型建议](docs/development-handoff.md#新窗口模型推荐)手动选模型并粘贴完整委托。若只待授权或决定，在当前窗口答复即可。 |
-| 下一步从哪里开发、哪些任务要先授权 | [隔离开发 B01–B16](docs/mvp-delivery.md#隔离开发批次)与[真实验收 A01–A07](docs/mvp-delivery.md#真实验收批次)均默认一轮一批。按功能清单和直接依赖选项，真实操作逐项核权，[有效授权跨窗口继承](docs/development-handoff.md#授权续接)，只问缺口。按[验证和提交约定](docs/mvp-delivery.md#任务提交)逐项交付，批末交接一次。 |
+| 下一步从哪里开发、哪些任务要先授权 | [隔离开发 B01–B19](docs/mvp-delivery.md#隔离开发批次)与[真实验收 A01–A07](docs/mvp-delivery.md#真实验收批次)均默认一轮一批。按功能清单和直接依赖选项，真实操作逐项核权，[有效授权跨窗口继承](docs/development-handoff.md#授权续接)，只问缺口。按[验证和提交约定](docs/mvp-delivery.md#任务提交)逐项交付，批末交接一次。 |
 | 哪些需求优先、MVP 包含哪些用户旅程 | [用户故事地图与发布门槛](docs/user-story-map.md) · MVP 从 GitHub Issue 开始。V1 计划支持飞书与 PR 跨渠道追问、图片和附件、账号关联及按规则主动调查群内报错 |
 | 什么设计不能为了实现方便而改变 | [项目宪法](.specify/memory/constitution.md) · [开发约定](AGENTS.md) |
 | 组件职责、双部署和第一版验收 | [架构与需求](orca-claude-codex-architecture.md)（第 1–10 节） |
