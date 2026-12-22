@@ -110,6 +110,7 @@ func (i SessionIdentity) clientKey() string {
 // 幂等，Wait 只在所属角色与桥进程均已回收后返回。此契约不代替真实系统隔离。
 type ProcessLauncher func(context.Context, SessionLaunch) (SessionProcess, error)
 type SessionLaunch struct {
+	Routes                 []provider.Route `json:"-"`
 	Identity               SessionIdentity
 	Directory              string     `json:"-"`
 	Environment, Arguments []string   `json:"-"`
@@ -324,7 +325,7 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 	}
 	childCtx, cancel := context.WithCancel(ctx)
 	record := &launchRecord{}
-	process, err := v.launch(childCtx, SessionLaunch{Identity: id, Directory: dir, Environment: sessionEnvironment(dir), Arguments: args})
+	process, err := v.launch(childCtx, SessionLaunch{Identity: id, Directory: dir, Environment: sessionEnvironment(dir), Arguments: args, Routes: append([]provider.Route(nil), role.Request.Binding.Profile.Routes...)})
 	pidOwned := false
 	reject := func() {
 		cancel()
@@ -400,7 +401,12 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 		return nil, err
 	}
 	s.stream = newSessionStream(childCtx, process.Input, process.Output, provider.ClaudeConnection{SessionID: role.SessionID, ClientVersion: role.ClientVersion, Resume: role.Resume}, s.checkInput, s.checkDirectory)
-	s.bridge, err = newBridge(childCtx, v.ledger, role, options.Worker, options.Workspace, process.BridgeInput, process.BridgeOutput)
+	s.stream.guard = s.checkInspectionFrame
+	worker, workspace := options.Worker, options.Workspace
+	if process.trust.spec.Purpose != LaunchBusiness {
+		worker, workspace = nil, nil
+	}
+	s.bridge, err = newBridge(childCtx, v.ledger, role, worker, workspace, process.BridgeInput, process.BridgeOutput)
 	if err != nil {
 		reject()
 		return nil, err
@@ -684,6 +690,7 @@ type sessionWrite struct {
 // SessionStream 将实际 pipe 读写解耦。队列满或不完整帧关闭路径，不能丢帧后
 // 沿最近输入继续；Send 成功只说明完整写入，不证明消费、模型发送或工具完成。
 type SessionStream struct {
+	guard     func([]byte) error
 	input     io.WriteCloser
 	output    io.ReadCloser
 	conn      provider.ClaudeConnection
@@ -731,6 +738,12 @@ func newSessionStream(ctx context.Context, input io.WriteCloser, output io.ReadC
 		for {
 			select {
 			case request := <-s.writes:
+				if s.guard != nil {
+					if err := s.guard(request.frame); err != nil {
+						request.done <- err
+						continue
+					}
+				}
 				if s.check != nil {
 					if err := s.check(); err != nil {
 						s.fail(err)
@@ -768,6 +781,11 @@ func (s *SessionStream) fail(_ error) {
 }
 func (s *SessionStream) Connection() provider.ClaudeConnection { return s.conn }
 func (s *SessionStream) Send(ctx context.Context, frame []byte) error {
+	if s.guard != nil {
+		if err := s.guard(frame); err != nil {
+			return err
+		}
+	}
 	if s.check != nil {
 		if err := s.check(); err != nil {
 			s.fail(err)

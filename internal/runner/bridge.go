@@ -608,7 +608,7 @@ func (b *Bridge) handle(ctx context.Context, message mcpMessage) (any, int, stri
 			return map[string]any{}, 0, ""
 		}
 		tools := []any{}
-		if role.Request.Target.Role == "worker" {
+		if role.Request.Target.Role == "worker" && b.worker != nil {
 			tools = []any{
 				map[string]any{"name": "sovra_operation", "description": "登记原工作区的受限操作意图；登记不是执行许可。", "inputSchema": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"operation_id", "action", "expected"},
 					"properties": map[string]any{"operation_id": map[string]any{"type": "string"}, "action": map[string]any{"enum": []string{"read", "edit", "verify", "patch"}}, "expected": map[string]any{"type": "string"}, "value": map[string]any{"type": "string", "maxLength": 4096}}}},
@@ -628,7 +628,7 @@ func (b *Bridge) handle(ctx context.Context, message mcpMessage) (any, int, stri
 		return invalid()
 	}
 	var name string
-	if json.Unmarshal(fields["name"], &name) != nil || !slices.Contains([]string{"sovra_operation", "sovra_result"}, name) || role.Request.Target.Role != "worker" {
+	if json.Unmarshal(fields["name"], &name) != nil || !slices.Contains([]string{"sovra_operation", "sovra_result"}, name) || role.Request.Target.Role != "worker" || b.worker == nil {
 		return invalid()
 	}
 	if name == "sovra_result" {

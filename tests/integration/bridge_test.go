@@ -440,6 +440,10 @@ func bridgeLauncherMode(t *testing.T, steps []bridgeStep, blocked bool, roleMode
 			ProfileID: id.ProfileID, ProfileRevision: id.ProfileRevision, IsolationRevision: 1,
 			ImagePath: image, ImageDigest: runner.Digest(data), ConfigDigest: runner.Digest([]byte("synthetic-config")), EvidenceRef: "synthetic-original-handle"}
 		created := fmt.Sprintf("synthetic:%d", time.Now().UnixNano())
+		spec.Purpose = runner.LaunchBusiness
+		if len(in.Routes) > 0 {
+			spec.IdentityRoute = in.Routes[0]
+		}
 		digest := func(v []string) string { b, _ := json.Marshal(v); return runner.Digest(b) }
 		spec.BridgeImagePath, spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision = image, spec.ImageDigest, digest([]string{"-test.run=^TestBridgeProcessFixture$"}), 1
 		launch, err := runner.NewTrustedLauncher(spec, create, func(_ context.Context, request runner.SessionLaunch, p runner.SessionProcess) (runner.ProcessEvidence, error) {

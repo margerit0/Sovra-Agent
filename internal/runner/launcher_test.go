@@ -24,11 +24,14 @@ func launchUnit(t *testing.T) (LaunchSpec, SessionLaunch, ProcessEvidence) {
 	}
 	spec := LaunchSpec{RunnerID: "device", Client: "codex", Role: "router", ClientVersion: provider.CodexProtocolVersion, ProfileID: "profile", ProfileRevision: 1, IsolationRevision: 2, ImagePath: path, ImageDigest: Digest([]byte("image")), ConfigDigest: Digest([]byte("config")), EvidenceRef: "original-handle"}
 	in := SessionLaunch{Identity: SessionIdentity{RunnerID: spec.RunnerID, Client: spec.Client, Role: spec.Role, ClientVersion: spec.ClientVersion, ProfileID: spec.ProfileID, ProfileRevision: spec.ProfileRevision}, Directory: t.TempDir(), Environment: []string{"PATH="}, Arguments: []string{"app-server"}}
+	spec.Purpose, spec.IdentityRoute = LaunchBusiness, provider.Route{Service: "synthetic", AccountRef: "account", Billing: "subscription"}
+	in.Routes = []provider.Route{spec.IdentityRoute}
 	e := ProcessEvidence{Identity: in.Identity, PID: 10, HandleRef: "creation:1", ImageDigest: spec.ImageDigest, ConfigDigest: spec.ConfigDigest, Directory: in.Directory, EnvironmentDigest: launchDigest(in.Environment), ArgumentsDigest: launchDigest(in.Arguments), IsolationRevision: spec.IsolationRevision, Restricted: true, Running: true}
 	spec.BridgeImagePath, spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision = path, spec.ImageDigest, Digest([]byte("bridge-args")), 1
 	e.BridgeIdentity, e.BridgePID, e.BridgeRolePID = in.Identity, 20, 10
 	e.BridgeHandleRef, e.BridgeRoleHandleRef, e.RolePipeRef, e.BridgePipeRef = "bridge:1", e.HandleRef, "role-pipe:1", "bridge-pipe:1"
 	e.BridgeImageDigest, e.BridgeArgumentsDigest, e.BridgeRevision, e.BridgeRunning, e.BuiltinToolsDisabled = spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision, true, true
+	e.Egress = RunEgressEvidence{Purpose: LaunchBusiness, HandleRef: e.HandleRef, Route: spec.IdentityRoute, IdentityReadOnly: true, IdentityConfirmed: true, ReceiverFixed: true, RetryControlled: true, FallbackControlled: true, ProxyControlled: true}
 	return spec, in, e
 }
 
@@ -161,6 +164,37 @@ func TestLauncherBridgeEvidenceCannotChangeOrBypass(t *testing.T) {
 				t.Fatal("最终原桥边界被绕过", name, err)
 			}
 		})
+	}
+}
+
+func TestLauncherRunRouteUsesOriginalBillingClasses(t *testing.T) {
+	for _, billing := range []string{"subscription", "extra_paid", "metered", "unknown", "paid", ""} {
+		got := runRoute(provider.Route{Service: "service", AccountRef: "account", Billing: billing})
+		want := billing == "subscription" || billing == "extra_paid" || billing == "metered"
+		if got != want {
+			t.Fatal("计费类别与原契约不符", billing, got)
+		}
+	}
+}
+
+func TestLauncherInspectionRejectsHiddenBusinessAndRefresh(t *testing.T) {
+	s := &Session{identity: SessionIdentity{Client: "codex"}, process: SessionProcess{trust: &launchTrust{spec: LaunchSpec{Purpose: LaunchIdentity}}}}
+	for _, frame := range []string{`{"id":1,"method":"turn/start","params":{}}`, `{"id":1,"method":"account/read","params":{"refreshToken":true}}`, `{"id":1,"method":"account/read","params":{"text":"synthetic-business"}}`, `{"id":1,"method":"initialize","params":{"input":"synthetic-business"}}`, `{"id":1,"method":"account/read","Method":"turn/start"}`, `{"id":1,"method":"account/read","params":{},"params":{"input":"synthetic-business"}}`} {
+		if err := s.checkInspectionFrame([]byte(frame)); err == nil {
+			t.Fatal("检查流夹带业务或刷新", frame)
+		}
+	}
+	if err := s.checkInspectionFrame([]byte(`{"id":1,"method":"account/read","params":{"refreshToken":false}}`)); err != nil {
+		t.Fatal(err)
+	}
+	s.process.trust.spec.Purpose = LaunchNoAccount
+	if err := s.checkInspectionFrame([]byte(`{"id":1,"method":"account/read","params":{}}`)); err == nil {
+		t.Fatal("无账号读取身份")
+	}
+	s.identity.Client = "claude"
+	s.process.trust.spec.Purpose = LaunchIdentity
+	if err := s.checkInspectionFrame([]byte(`{"type":"control_request","request_id":"check","request":{"subtype":"initialize","input":"synthetic-business"}}`)); err == nil {
+		t.Fatal("Claude 检查夹带业务")
 	}
 }
 

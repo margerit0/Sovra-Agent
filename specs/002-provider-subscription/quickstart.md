@@ -1441,9 +1441,9 @@ Router/Worker 和两种客户端仍分别判定，缺证只阻断对应对象。
 
 ## F02:T042 受信启动与早退诊断
 
-`TestLauncherActualEarlyExitBeforeInput` 另让独立无账号角色在首个输入前实际退出 17，核原等待、零后续输入及脱敏诊断；主动清理与意外早退分开，不把原 stderr 写入记录。
-
 受信启动加核验后，旧 `TestB09LocalRunControl` 将启动与协议准备计入 5 秒撤权期限，Windows race 在尚未到达 Worker 屏障时失败。保留 `final-v2-race-win` 及 `control-diagnostic-win` 首错；隔离对照显示 Windows 到达屏障约 7 秒、屏障后完成约 0.16 秒，WSL 同样通过。夹具现在先在 20 秒内确认准备完成，由测试显式放行停止输入，再保持原 5 秒撤权断言及实收计数，避免准备耗时和控制阻塞混判。修改后的双端 race 定向通过，见本机 `final-control-fixture-*`；此测试变化后的源码另做双端普通与 race 全量。
+
+`TestLauncherActualEarlyExitBeforeInput` 另让独立无账号角色在首个输入前实际退出 17，核原等待、零后续输入及脱敏诊断；主动清理与意外早退分开，不把原 stderr 写入记录。
 
 最终复核另以 `TestLauncherImageGrowthExceedsReadLimit` 在两端让合成镜像于读取期间从 256 MiB 增长一字节，旧读取路径均实际返回空对象和空错误。修正后超过读取上限明确拒绝；首错与定向通过见本机 `t042-growth-red-*`、`t042-growth-fixed-*`。此修改使前一摘要的全量证据失效，按更新后的同一最终代码重新验证。
 
@@ -1472,9 +1472,53 @@ go test -race -count=1 -v -run '^TestLauncher|^TestBridgeDisconnectBeforeFinal|^
 
 本机证据沿用 `.sovra/b17-15e74c6/`。Windows 首轮 race 捕获旧非法启动夹具将创建耗时算入拒绝 Wait 的断言，并在创建失败后调用空 Wait；保留首错，增加创建完成屏障后仍按原 700 ms 检查拒绝不等待，创建错误原样返回。平台原句柄观测在测试中显式注入；本次不证明原版客户端能使用该桥或其系统隔离，不放行 T040。
 
+## F02:T044 身份检查和业务出口分离
+
+后续 `final-v4` 的 WSL 普通通过，但 race 在 `TestPrepareChargeRollbackAndNarrow` 回滚后的再次准备返回 `grant_denied`。首错没有同时刻的许可生效与检查采样，未断言归因。双端受控夹具把许可生效时间设到未来，都在原再次准备断言复现拒绝；该回滚与收窄用例现使用独立合成时钟，双端各 20 轮通过，原预留、回滚和收窄断言保留，生产许可时间校验不改。被替代的 v4 运行明确终止并核所属进程退出，最终共同记录改为 `final-v5-*`。
+
+上一版 `final-v3` 的 Windows 普通/race 及 WSL 普通完整通过，但 WSL race 的 `TestSwitchIntentInterleaving/在途尚未核清` 在原发送已确认未发后的再次明确改选返回 `isolation_lost`。首错缺少同步取时证据，未断言根因。双端受控覆盖层将观测设为冻结前 1 纳秒，都在原最后断言复现拒绝；生产时间检查保持不变。该交错夹具现于每个分支内使用独立合成时钟，双端各 20 轮、40 子例通过，原未知占用、未发确认和零重复交付断言保留。初版对照将子测试放入时钟泡而触发框架限制，失败记录保留，调整位置后通过。本次测试变化后的共同证据使用 `final-v4-*`，不把稳定夹具解释为宿主时钟已修复。
+
+`LaunchPurpose` 明确无账号检查、只读身份和业务运行三种用途。检查进程不装配业务工具，流只接受有限的无业务协议消息；身份读取禁止刷新，不能转换为业务出口。`ReadIdentity` 只返回同一次原句柄核验的脱敏对象，既不是费用许可也不是业务发送权。
+
+`NewRunModelExit` 绑定原 Session、固定完整 Route 和同一 Store。业务运行须同时核同一镜像/配置/隔离修订、原角色与桥、只读身份来源、固定接收方以及每次重试、备用和代理的可约束性。未知或缺实现默认禁用。`engine.Send` 与 `OpenRole` 的派发共用 `ModelExit.deliver` 和 T034 的原发送意图、授权与费用账本；最终短事务再核原运行，提交后保持同一写连接到有界合成接收完成。撤权先到新增零次，接收先完成保留已发事实。
+
+旧入口在两种协议下各接收一次检查阶段的业务输入；身份/运行证据改变后，独立无账号接收进程仍收到正文。反例首错保存在本机 `.sovra/b17-15e74c6/t044-red-*.log`。修复后 `launcher_egress_test.go` 覆盖检查零模型、合法一次、身份冲突、重试/备用/代理不可控、最终撤权、接收先完成、回执丢失与重开账本不重放；原模型费用和控制出口回归另核。测试只显式注入合成原句柄观测与固定接收进程，不读取账号、不启动原版或模型。
+
+```text
+go test -count=1 -v -run '^TestLauncher|^TestModelExit|^TestB07Role|^TestControlRace|^TestB16FinalModel' ./internal/runner ./internal/store ./tests/integration
+go test -race -count=1 -v -run '^TestLauncherEgress|^TestModelExitConcurrentControl|^TestModelExitLostReceipt' ./tests/integration
+```
+
+本批不开放真实出口，不勾选 T040/T045/T046，也不执行 A01 或转入 B18/B19。原历史失败和停止状态保留。
+
+### B17 最终共同验证 · 2026-12-22
+
+T042、T043、T044 的最终 Go 文件、测试与模块共 297 份，规范化 SHA-256 汇总为 `7a6fa5774e1ceb48389af4e7c6568edc2a16f5e41bbe6b1204ee8b9e8a5f99bc`。两端以同一源码分别执行普通及 race 全量，Go 1.27.5，Windows 与 WSL Ubuntu-24.04 使用各自原生工具链、独立临时目录和离线模块缓存。
+
+| 检查 | Windows | WSL |
+|---|---|---|
+| 普通全量 | 644 主测试 / 1372 子测试，13 包 | 643 主测试 / 1373 子测试，13 包 |
+| race 全量 | 644 主测试 / 1372 子测试，13 包 | 643 主测试 / 1373 子测试，13 包 |
+| 独立 T042 / T043 版本的启动与控制专项 | 11 / 15 主测试通过 | 11 / 15 主测试通过 |
+| 模块、格式、vet、SDD、工具、链接和差异 | 通过；工具 26 项 | 通过；工具 26 项 |
+
+最终普通命令为 `go test -json -count=1 -v -p 4 -timeout=3600s -run . -skip '^TestF03T026(Identity|ProcessExit|ExitSafety)$' ./...`，race 另加 `-race`。3600 秒仅是包累计时限，业务期限、权限和撤权断言保持。两端最终四份日志均有原退出 0，所有测试包完成且已开始的测试均结束。独立提交版本从基线及分项快照构建，逐份核 Go 文件等于格式化后的已测源码；各项实现、测试、状态和记录分别随完整编号提交，共同记录随 T044 提交。
+
+上一版 `final-v3` 的 Windows 普通/race 及 WSL 普通完整通过，但 WSL race 的 `TestSwitchIntentInterleaving/在途尚未核清` 在原发送已确认未发后的再次明确改选返回 `isolation_lost`。首错缺少同步取时证据，未断言根因。双端受控覆盖层将观测设为冻结前 1 纳秒，都在原最后断言复现拒绝；生产时间检查保持不变。该交错夹具现于每个分支内使用独立合成时钟，双端各 20 轮、40 子例通过，原未知占用、未发确认和零重复交付断言保留。初版对照将子测试放入时钟泡而触发框架限制，失败记录保留，调整位置后通过。本次测试变化后的共同证据使用 `final-v5-*`，不把稳定夹具解释为宿主时钟已修复。
+
+后续 `final-v4` 的 WSL 普通通过，但 race 在 `TestPrepareChargeRollbackAndNarrow` 回滚后的再次准备返回 `grant_denied`。首错没有同时刻的许可生效与检查采样，未断言归因。双端受控夹具把许可生效时间设到未来，都在原再次准备断言复现拒绝；该回滚与收窄用例现使用独立合成时钟，双端各 20 轮通过，原预留、回滚和收窄断言保留，生产许可时间校验不改。被替代的 v4 运行明确终止并核所属进程退出，最终共同记录改为 `final-v5-*`。
+
+**首错与排除**：早期未排除的 WSL 全量在 `TestF03T026Identity`、`TestF03T026ProcessExit`、`TestF03T026ExitSafety` 因缺少 cgroup 委派失败。本批不执行 A01、不提权或更改委派，最终两端明确排除这三组，记为未验证且不计通过。Windows 的 `TestObserveFileGuards/symlink` 子例因权限跳过，WSL 同例实际通过。上述隔离通过不表示原版客户端、真实身份、真实系统隔离或业务出口通过。
+
+镜像增长修正后，前一摘要的全量已失效。其后 Windows race 又在旧控制夹具尚未到达 Worker 屏障时超时；WSL race 在仍运行约 3 秒的恢复测试处触发 1200 秒包累计时限。首错保留在 `final-v2-race-*`，没有用后来通过覆盖。双端隔离对照先证实准备和撤权计时混用，再增加显式停止输入屏障、保留原 5 秒撤权断言并定向通过。修改后的 `final-v5-*` 是本批最终共同证据。旧版本进行中的 `continuation-race-*` 已明确终止并核实所属测试进程退出，未作为最终结果。
+
+早期 Windows 普通集成包 600 秒超时、旧 WSL 日志截断、CRLF/临时根设置失败与 Windows 分项包装脚本切换目录后的相对路径错误均保留；后者在第二项测试启动前失败，已使用绝对路径补齐 T043。当前源码、四份全量和两端分项完成记录独立核对，缺失或失败的旧运行不算通过。
+
+本机 `.sovra/b17-15e74c6/` 保留 `final-v5-{plain,race}-{win,wsl}.log`、`final-v5-static-*`、`final-v3-staged{42,43}-*`、`source-manifest.json`、`validation-audit.json`、`execution-results.json`、`commit-candidate-audit.json` 和 `candidate-extra-audit.json`。未覆盖的真实门槛不变，T040/T045/T046 保持未完成，不转 B18/B19/A01。
+
 ### 生产启动器隔离验证
 
-以下是 T042–T046 的待执行步骤。按[批次](../../docs/mvp-delivery.md#客户端启动器开发与准入)逐项验证。全程使用合成配置、无账号测试进程、独立计数的无害接收端和隔离临时仓库。不得用本机历史验收脚本接替 Runner，不启动原版、不读账号、不调用模型。测试通过只核销对应开发任务。
+以下为 T042–T046 的复现步骤；本批已执行 T042–T044，T045/T046 仍待执行。按[批次](../../docs/mvp-delivery.md#客户端启动器开发与准入)逐项验证。全程使用合成配置、无账号测试进程、独立计数的无害接收端和隔离临时仓库。不得用本机历史验收脚本接替 Runner，不启动原版、不读账号、不调用模型。测试通过只核销对应开发任务。
 
 | 任务 | 先在旧实现实测的反例 | 实现后必须同时看到的结果 |
 |---|---|---|

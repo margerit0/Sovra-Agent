@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"sovra/internal/domain"
@@ -293,31 +294,34 @@ func (x *preparationCase) paid(t *testing.T) provider.GrantChange {
 }
 
 func TestPrepareChargeRollbackAndNarrow(t *testing.T) {
-	x := newPrep(t, "worker", "metered")
-	x.run(t, "paused", "grant_denied")
-	g := x.paid(t)
-	period := x.in.Facts.PeriodID
-	x.in.Facts.PeriodID = "previous"
-	x.run(t, "paused", "bound_unknown")
-	x.in.Facts.PeriodID = period
-	db := x.db(t)
-	_, err := db.Exec("CREATE TRIGGER reject_prepare BEFORE INSERT ON provider_dispatches BEGIN SELECT RAISE(ABORT,'rollback'); END")
-	checkPrep(t, err)
-	if d, err := engine.Prepare(t.Context(), x.s, x.in, prompt); err == nil || d.Decision != "" || d.Reserved != 0 {
-		t.Fatal(d, err)
-	}
-	prepCount(t, db, "SELECT count(*) FROM provider_charges", 0)
-	prepCount(t, db, "SELECT count(*) FROM provider_budget_windows", 0)
-	_, err = db.Exec("DROP TRIGGER reject_prepare")
-	checkPrep(t, err)
-	if d := x.run(t, "prepared", ""); d.Reserved != 200 || d.Grant.Revision != 1 || d.BudgetRevision != 1 {
-		t.Fatal(d)
-	}
-	g.OperationID, g.Action, g.ExpectedRevision, g.Routes = "narrow", "narrow", 1, g.Routes[:1]
-	_, err = x.s.ChangePaidGrant(prepManager(t), x.profile, g)
-	checkPrep(t, err)
-	x.run(t, "paused", "grant_denied")
-	prepCount(t, db, "SELECT sum(hold) FROM provider_charges", 200)
+	// 回滚与收窄采用稳定合成时序，生产许可时间检查不变。
+	synctest.Test(t, func(t *testing.T) {
+		x := newPrep(t, "worker", "metered")
+		x.run(t, "paused", "grant_denied")
+		g := x.paid(t)
+		period := x.in.Facts.PeriodID
+		x.in.Facts.PeriodID = "previous"
+		x.run(t, "paused", "bound_unknown")
+		x.in.Facts.PeriodID = period
+		db := x.db(t)
+		_, err := db.Exec("CREATE TRIGGER reject_prepare BEFORE INSERT ON provider_dispatches BEGIN SELECT RAISE(ABORT,'rollback'); END")
+		checkPrep(t, err)
+		if d, err := engine.Prepare(t.Context(), x.s, x.in, prompt); err == nil || d.Decision != "" || d.Reserved != 0 {
+			t.Fatal(d, err)
+		}
+		prepCount(t, db, "SELECT count(*) FROM provider_charges", 0)
+		prepCount(t, db, "SELECT count(*) FROM provider_budget_windows", 0)
+		_, err = db.Exec("DROP TRIGGER reject_prepare")
+		checkPrep(t, err)
+		if d := x.run(t, "prepared", ""); d.Reserved != 200 || d.Grant.Revision != 1 || d.BudgetRevision != 1 {
+			t.Fatal(d)
+		}
+		g.OperationID, g.Action, g.ExpectedRevision, g.Routes = "narrow", "narrow", 1, g.Routes[:1]
+		_, err = x.s.ChangePaidGrant(prepManager(t), x.profile, g)
+		checkPrep(t, err)
+		x.run(t, "paused", "grant_denied")
+		prepCount(t, db, "SELECT sum(hold) FROM provider_charges", 200)
+	})
 }
 
 func TestPrepareConcurrentReplayAndRestart(t *testing.T) {

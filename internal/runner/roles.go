@@ -19,11 +19,22 @@ type SyntheticRole struct {
 	claude  *provider.Claude
 	send    sync.Mutex
 }
+type Role = SyntheticRole
+
+func OpenRole(ctx context.Context, s *Session, o *provider.Observation) (*Role, error) {
+	if s == nil || s.process.trust == nil || s.process.trust.spec.Purpose != LaunchBusiness {
+		return nil, ErrSessionDisabled
+	}
+	return OpenSyntheticRole(ctx, s, o)
+}
 
 // OpenSyntheticRole 使用主管已经核过的进程身份。恢复只能显式打开原会话。
 // 初始化期间的非预期协议顺序保守阻断，不批准工具、不重发输入。
 func OpenSyntheticRole(ctx context.Context, s *Session, o *provider.Observation) (*SyntheticRole, error) {
 	if s == nil || s.supervisor == nil || s.bridge == nil {
+		return nil, ErrSessionDisabled
+	}
+	if s.process.trust == nil || s.process.trust.spec.Purpose != LaunchBusiness {
 		return nil, ErrSessionDisabled
 	}
 	original := s.bridge.roleSnapshot()
@@ -127,7 +138,10 @@ func (r *SyntheticRole) Dispatch(ctx context.Context, d store.Dispatch, exit *Mo
 		}
 	}
 	var text string
-	result, err := r.ledger.SendModel(ctx, d.Target, d.PreparationID, exit.receiver, func() (store.Preparation, string) {
+	if exit.session != nil && exit.session != r.session {
+		return store.SendResult{}, store.ErrRoleSession
+	}
+	result, err := exit.deliver(ctx, r.ledger, d, func() (store.Preparation, string) {
 		in, body := exit.inspect()
 		select {
 		case <-r.session.done:

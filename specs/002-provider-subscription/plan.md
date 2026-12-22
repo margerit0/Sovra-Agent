@@ -245,6 +245,8 @@ T039 对应 US-002、US-016（P0），覆盖 FR-001、FR-003–007、SC-001、SC
 
 ### T042–T046 文件归属与验证
 
+T044 在 `model_exit.go` 定义三个明确用途与同一次原句柄的 `RunEgressEvidence`，`launcher.go` 在首个输入前保守核验，`session.go` 限制检查流和业务工具。`OpenRole` 与原协议装配共用实现；`NewRunModelExit` 在 `ModelExit.deliver` 复用 T034 的原意图及固定合成接收方。`internal/store/send.go` 仅为既有最终事务附加有界原运行检查，不改变表、预留、去重或撤权顺序；镜像扫描和协议 I/O 留在事务外。`launcher_egress_test.go` 独立核最终接收及未知重开；原真实角色的原生装配仍由 T045/T046 提供。见 [T044 记录](quickstart.md#f02t044-身份检查和业务出口分离)。 `tests/integration/switch_test.go` 的未知发送与再次明确改选只在测试分支内采用独立合成时钟，避免相邻墙钟采样影响该交错旅程；保持原时间拒绝、在途占用、未发确认与零重发断言。 `internal/engine/prepare_test.go` 的费用回滚与收窄回归在测试内采用稳定合成时序，原生效时间拒绝、事务回滚、预留和收窄结果保持。
+
 T043 在原 `LaunchSpec` 固定桥镜像、参数和修订，`ProcessEvidence` 绑定角色/桥的创建身份、父子归属与两套管道。`bridge.go` 为原工具调用附 `WithRoleSessionVerifier`；`internal/store/session.go` 与 `worker.go` 仅扩展既有上下文，在原计划、登记和最终事务内复核原桥，不新增表或许可。平台回调只提供有界本机句柄观测，流与文件摘要仍在事务外。`roles.go` 打开角色和派发前复用同一核验。`launcher_bridge_test.go` 核两种协议、合法一次、错桥、跨角色、断桥、内建绕行、撤权和原退出。见 [T043 记录](quickstart.md#f02t043-角色与工具桥绑定)。
 
 T042 共用实现用 `LaunchSpec` 与 `NewTrustedLauncher` 接收固定镜像和原句柄核验能力；普通 JSON 无法构造这些能力。`SessionSupervisor` 在首个输入前和每次后续写入复核同一创建身份、配置、环境、隔离及目录。`LaunchDiagnostic` 与原 `ProcessExit` 仅作脱敏取证；未知等待不释放锁，核对原退出不重放。平台实现仍由 T045/T046 提供，没有默认生产启动器。包内 `launcher_test.go` 与跨包 `launcher_session_test.go` 分别验证能力及真实无账号进程；原桥夹具仅在测试中显式注入观测替身。见 [T042 记录](quickstart.md#f02t042-受信启动与早退诊断)。 `tests/integration/local_test.go` 的控制夹具先在有界准备期确认 Worker 屏障，再显式放行停止输入，保留原 5 秒撤权断言及实收计数；避免受信启动核验的耗时被误判为主循环阻塞。

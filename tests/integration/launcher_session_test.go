@@ -17,6 +17,9 @@ import (
 )
 
 func launcherOriginal(t *testing.T, h bridgeHarness, create runner.ProcessLauncher, change func(*runner.ProcessEvidence)) runner.ProcessLauncher {
+	return launcherPurpose(t, h, create, runner.LaunchBusiness, change)
+}
+func launcherPurpose(t *testing.T, h bridgeHarness, create runner.ProcessLauncher, purpose runner.LaunchPurpose, change func(*runner.ProcessEvidence)) runner.ProcessLauncher {
 	t.Helper()
 	image, err := os.Executable()
 	must(t, err)
@@ -26,6 +29,10 @@ func launcherOriginal(t *testing.T, h bridgeHarness, create runner.ProcessLaunch
 	spec := runner.LaunchSpec{RunnerID: id.RunnerID, Client: id.Client, Role: id.Role, ClientVersion: h.role.ClientVersion,
 		ProfileID: id.ProfileID, ProfileRevision: id.ProfileRevision, IsolationRevision: 1, ImagePath: image, ImageDigest: runner.Digest(data), ConfigDigest: runner.Digest([]byte("synthetic-config")), EvidenceRef: "synthetic-original"}
 	digest := func(v []string) string { b, _ := json.Marshal(v); return runner.Digest(b) }
+	spec.Purpose = purpose
+	if purpose != runner.LaunchNoAccount {
+		spec.IdentityRoute = h.role.Request.Binding.Profile.Routes[0]
+	}
 	spec.BridgeImagePath, spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision = image, spec.ImageDigest, digest([]string{"-test.run=^TestBridgeProcessFixture$"}), 1
 	created := fmt.Sprintf("original:%d", time.Now().UnixNano())
 	launch, err := runner.NewTrustedLauncher(spec, create, func(_ context.Context, in runner.SessionLaunch, p runner.SessionProcess) (runner.ProcessEvidence, error) {
@@ -45,6 +52,7 @@ func launcherBridgeEvidence(e *runner.ProcessEvidence, p runner.SessionProcess, 
 	e.RolePipeRef, e.BridgePipeRef = fmt.Sprintf("role-pipe:%s", created), fmt.Sprintf("bridge-pipe:%s", created)
 	e.BridgeImageDigest, e.BridgeArgumentsDigest, e.BridgeRevision = spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision
 	e.BridgeRunning, e.BuiltinToolsDisabled = true, true
+	e.Egress = runner.RunEgressEvidence{Purpose: spec.Purpose, HandleRef: e.HandleRef, Route: spec.IdentityRoute, IdentityReadOnly: true, IdentityConfirmed: spec.Purpose != runner.LaunchNoAccount, NoModel: spec.Purpose != runner.LaunchBusiness, NetworkDisabled: spec.Purpose == runner.LaunchNoAccount, ReceiverFixed: true, RetryControlled: true, FallbackControlled: true, ProxyControlled: true}
 }
 
 func TestLauncherTrustedHandshakeAndChangedIdentity(t *testing.T) {
@@ -93,6 +101,31 @@ func TestLauncherTrustedHandshakeAndChangedIdentity(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestLauncherActualEarlyExitBeforeInput(t *testing.T) {
+	h := bridgeSetup(t, "codex", "worker", "")
+	var launches atomic.Int32
+	v, err := runner.NewSessionSupervisor(h.s, h.root, bridgeLauncherMode(t, bridgeInit(), false, "early-role", &launches))
+	must(t, err)
+	s, err := v.Start(t.Context(), runner.SessionOptions{Role: h.role, Worker: h.w, Workspace: h.workspace})
+	must(t, err)
+	bridgeCleanup(t, s)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	exit, err := s.Wait(ctx)
+	must(t, err)
+	d := s.Diagnostic()
+	if !exit.Confirmed || exit.Code != 17 || d.Stage != "before_input_exit" || d.Cleanup != "confirmed" || strings.Contains(fmt.Sprint(d), "synthetic-private") {
+		t.Fatal("实际早退缺有限诊断", exit, d)
+	}
+	if err := s.Stream().Send(ctx, []byte(`{"echo":"after-early-exit"}`)); err == nil {
+		t.Fatal("实际早退后开放首个输入")
+	}
+	if _, err := os.Stat(filepath.Join(s.Directory(), "echo-count")); !os.IsNotExist(err) {
+		t.Fatal("早退后收到输入", err)
+	}
+	count(t, inspect(t, h.loc), "tool_calls", 0)
 }
 
 func TestLauncherEarlyFailureDiagnostic(t *testing.T) {
@@ -177,7 +210,7 @@ func TestLauncherImageReplacementBeforeInput(t *testing.T) {
 		return base(ctx, in)
 	}
 	id := h.role.Request.Target
-	launch, err := runner.NewTrustedLauncher(runner.LaunchSpec{BridgeImagePath: image, BridgeImageDigest: runner.Digest([]byte("approved-image")), BridgeArgumentsDigest: runner.Digest([]byte("bridge-args")), BridgeRevision: 1, RunnerID: id.RunnerID, Client: id.Client, Role: id.Role, ClientVersion: h.role.ClientVersion,
+	launch, err := runner.NewTrustedLauncher(runner.LaunchSpec{Purpose: runner.LaunchNoAccount, BridgeImagePath: image, BridgeImageDigest: runner.Digest([]byte("approved-image")), BridgeArgumentsDigest: runner.Digest([]byte("bridge-args")), BridgeRevision: 1, RunnerID: id.RunnerID, Client: id.Client, Role: id.Role, ClientVersion: h.role.ClientVersion,
 		ProfileID: id.ProfileID, ProfileRevision: id.ProfileRevision, IsolationRevision: 1, ImagePath: image, ImageDigest: runner.Digest([]byte("approved-image")), ConfigDigest: runner.Digest([]byte("config")), EvidenceRef: "synthetic-image"}, create,
 		func(context.Context, runner.SessionLaunch, runner.SessionProcess) (runner.ProcessEvidence, error) {
 			return runner.ProcessEvidence{}, nil
@@ -192,29 +225,4 @@ func TestLauncherImageReplacementBeforeInput(t *testing.T) {
 	if err == nil {
 		t.Fatal("镜像替换后仍开放原角色输入")
 	}
-}
-
-func TestLauncherActualEarlyExitBeforeInput(t *testing.T) {
-	h := bridgeSetup(t, "codex", "worker", "")
-	var launches atomic.Int32
-	v, err := runner.NewSessionSupervisor(h.s, h.root, bridgeLauncherMode(t, bridgeInit(), false, "early-role", &launches))
-	must(t, err)
-	s, err := v.Start(t.Context(), runner.SessionOptions{Role: h.role, Worker: h.w, Workspace: h.workspace})
-	must(t, err)
-	bridgeCleanup(t, s)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	exit, err := s.Wait(ctx)
-	must(t, err)
-	d := s.Diagnostic()
-	if !exit.Confirmed || exit.Code != 17 || d.Stage != "before_input_exit" || d.Cleanup != "confirmed" || strings.Contains(fmt.Sprint(d), "synthetic-private") {
-		t.Fatal("实际早退缺有限诊断", exit, d)
-	}
-	if err := s.Stream().Send(ctx, []byte(`{"echo":"after-early-exit"}`)); err == nil {
-		t.Fatal("实际早退后开放首个输入")
-	}
-	if _, err := os.Stat(filepath.Join(s.Directory(), "echo-count")); !os.IsNotExist(err) {
-		t.Fatal("早退后收到输入", err)
-	}
-	count(t, inspect(t, h.loc), "tool_calls", 0)
 }

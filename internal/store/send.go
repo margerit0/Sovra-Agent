@@ -212,7 +212,7 @@ func (s *Store) recheckSend(ctx context.Context, tx *sql.Tx, old Dispatch, in Pr
 
 // SendModel 先占用本轮唯一意图，再由受信接入端提供交接处的最新输入。
 // 不向调用方返回可延迟兑现的令牌。只有本次调用栈能抵达接收点。
-func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string, receiver *SyntheticReceiver, inspect func() (Preparation, string)) (SendResult, error) {
+func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string, receiver *SyntheticReceiver, inspect func() (Preparation, string), checks ...func() error) (SendResult, error) {
 	if receiver == nil || inspect == nil {
 		return SendResult{}, ErrUsageDenied
 	}
@@ -231,6 +231,14 @@ func (s *Store) SendModel(ctx context.Context, t provider.UsageTarget, id string
 	err = s.transactThen(ctx, func(tx *sql.Tx) error {
 		var err error
 		d, err = s.recheckSend(ctx, tx, old, in, receiver.route, fp)
+		if err == nil && d.Decision == "prepared" {
+			for _, check := range checks {
+				if check == nil || check() != nil {
+					d.pause("run_unverified", "复核原运行身份与最终出口；禁止重放。")
+					break
+				}
+			}
+		}
 		if err != nil || d.Decision != "prepared" || d.PeriodID == "" {
 			return err
 		}

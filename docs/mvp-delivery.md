@@ -101,7 +101,7 @@ B16 相同最终代码的双端普通及错峰 race 全量已通过，完整命�
 
 ### 客户端启动器开发与准入
 
-B17 的共用启动实现及旧反例见 [F02:T042](../specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)。正常握手、原退出与诊断分别取证，未知不重放；平台和真实准入状态沿用原任务。
+B17 的 [受信启动](../specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)、[角色与桥绑定](../specs/002-provider-subscription/quickstart.md#f02t043-角色与工具桥绑定)和[身份与业务出口](../specs/002-provider-subscription/quickstart.md#f02t044-身份检查和业务出口分离)共用原运行及权威账本，双端结果见[共同验证](../specs/002-provider-subscription/quickstart.md#b17-最终共同验证--2026-12-22)。正常握手、合法接收、撤权和原退出分别取证，未知不重放；平台和真实准入状态沿用原任务。
 
 [实现任务](../specs/002-provider-subscription/tasks.md#生产-6--原版客户端启动与约束)与[实测步骤](../specs/002-provider-subscription/quickstart.md#生产启动器隔离验证)分开交付。原版接入按下列顺序推进。
 

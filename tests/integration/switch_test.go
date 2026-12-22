@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"sovra/internal/domain"
@@ -260,48 +261,51 @@ func TestSwitchFailureRemainsPaused(t *testing.T) {
 func TestSwitchIntentInterleaving(t *testing.T) {
 	for _, drain := range []bool{true, false} {
 		t.Run(map[bool]string{true: "未发回执先到", false: "在途尚未核清"}[drain], func(t *testing.T) {
-			x := exitWork(t, "worker", "metered", domain.Patch, "codex")
-			x.paid(t)
-			d := x.run(t, "prepared", "")
-			ready, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
-			out := x.exit(func() { close(ready); switchWait(t, release) }, x.profile.Routes[0])
-			var sent store.SendResult
-			var sendErr error
-			go func() { defer close(done); sent, sendErr = engine.Send(t.Context(), x.s, d, out) }()
-			switchWait(t, ready)
-			b := switchProfile("codex", "subscription")
-			r, err := engine.Switch(exitManager(t), x.s, switchChange(x, "interleaved", "worker", b), func(context.Context) (store.SwitchCheck, error) {
-				current, err := x.s.Binding(t.Context(), x.in.Ref, "worker")
+			// 交错与占用采用稳定合成时序；原生产时间拒绝不变。
+			synctest.Test(t, func(t *testing.T) {
+				x := exitWork(t, "worker", "metered", domain.Patch, "codex")
+				x.paid(t)
+				d := x.run(t, "prepared", "")
+				ready, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+				out := x.exit(func() { close(ready); switchWait(t, release) }, x.profile.Routes[0])
+				var sent store.SendResult
+				var sendErr error
+				go func() { defer close(done); sent, sendErr = engine.Send(t.Context(), x.s, d, out) }()
+				switchWait(t, ready)
+				b := switchProfile("codex", "subscription")
+				r, err := engine.Switch(exitManager(t), x.s, switchChange(x, "interleaved", "worker", b), func(context.Context) (store.SwitchCheck, error) {
+					current, err := x.s.Binding(t.Context(), x.in.Ref, "worker")
+					exitCheck(t, err)
+					if current.Binding.State != "paused" || out.Count() != 0 {
+						t.Fatal("先检查目标后冻结")
+					}
+					exitCount(t, x.db(t), "SELECT hold FROM provider_charges", 200)
+					if drain {
+						close(release)
+						switchWait(t, done)
+					}
+					return store.SwitchCheck{Observation: switchObservation(b), Quota: "available"}, nil
+				})
 				exitCheck(t, err)
-				if current.Binding.State != "paused" || out.Count() != 0 {
-					t.Fatal("先检查目标后冻结")
-				}
-				exitCount(t, x.db(t), "SELECT hold FROM provider_charges", 200)
 				if drain {
+					switchBound(t, r, b)
+				} else {
+					switchPause(t, r, "outcome_unknown")
+					exitCount(t, x.db(t), "SELECT hold FROM provider_charges", 200)
 					close(release)
 					switchWait(t, done)
 				}
-				return store.SwitchCheck{Observation: switchObservation(b), Quota: "available"}, nil
+				exitCheck(t, sendErr)
+				if out.Count() != 0 || sent.State != "not_sent" {
+					t.Fatal("冻结后的旧交接越过切换点", sent)
+				}
+				exitCount(t, x.db(t), "SELECT released FROM provider_charges", 1)
+				if !drain {
+					r, err = engine.Switch(exitManager(t), x.s, switchChange(x, "explicit-recheck", "worker", b), switchInspect(b))
+					exitCheck(t, err)
+					switchBound(t, r, b)
+				}
 			})
-			exitCheck(t, err)
-			if drain {
-				switchBound(t, r, b)
-			} else {
-				switchPause(t, r, "outcome_unknown")
-				exitCount(t, x.db(t), "SELECT hold FROM provider_charges", 200)
-				close(release)
-				switchWait(t, done)
-			}
-			exitCheck(t, sendErr)
-			if out.Count() != 0 || sent.State != "not_sent" {
-				t.Fatal("冻结后的旧交接越过切换点", sent)
-			}
-			exitCount(t, x.db(t), "SELECT released FROM provider_charges", 1)
-			if !drain {
-				r, err = engine.Switch(exitManager(t), x.s, switchChange(x, "explicit-recheck", "worker", b), switchInspect(b))
-				exitCheck(t, err)
-				switchBound(t, r, b)
-			}
 		})
 	}
 }

@@ -1,6 +1,6 @@
 # Sovra Agent
 
-B17 的 [F02:T042 受信启动](specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)要求显式装配固定镜像及原句柄核验，未知退出保持独占。共用代码与无账号进程验证不放行真实客户端；原生平台实现与逐机准入仍待完成。
+B17 的 [受信启动](specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)、[角色与工具桥](specs/002-provider-subscription/quickstart.md#f02t043-角色与工具桥绑定)及[身份与业务出口](specs/002-provider-subscription/quickstart.md#f02t044-身份检查和业务出口分离)共用原句柄与权威账本。检查零模型，业务在最终接收处核权，未知保持占用。共用代码与无账号进程验证不放行真实客户端；原生平台实现与逐机准入仍待完成。
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 

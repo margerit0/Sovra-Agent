@@ -22,6 +22,8 @@ import (
 // LaunchSpec 由受信宿主登记固定对象；构造器不发现客户端或读取账号配置。
 // 原生实现须在进程运行前施加限制，并从原句柄取得 ProcessEvidence。
 type LaunchSpec struct {
+	Purpose                                                   LaunchPurpose
+	IdentityRoute                                             provider.Route
 	BridgeImagePath, BridgeImageDigest, BridgeArgumentsDigest string
 	BridgeRevision                                            int64
 	RunnerID, Client, Role, ClientVersion, ProfileID          string
@@ -35,6 +37,7 @@ func (*LaunchSpec) UnmarshalJSON([]byte) error { return ErrSessionDisabled }
 // ProcessEvidence 是平台从原进程句柄取得的当次观测，不接受协议自报。
 // HandleRef 必须包含原创建身份，不能仅用可复用的 PID。
 type ProcessEvidence struct {
+	Egress                                                                                                     RunEgressEvidence
 	BridgeIdentity                                                                                             SessionIdentity
 	BridgePID, BridgeRolePID                                                                                   int
 	BridgeHandleRef, BridgeRoleHandleRef, RolePipeRef, BridgePipeRef, BridgeImageDigest, BridgeArgumentsDigest string
@@ -67,6 +70,7 @@ type launchTrust struct {
 
 func launchDigest(values []string) string { b, _ := json.Marshal(values); return Digest(b) }
 func cloneLaunch(in SessionLaunch) SessionLaunch {
+	in.Routes = append([]provider.Route(nil), in.Routes...)
 	in.Environment = append([]string(nil), in.Environment...)
 	in.Arguments = append([]string(nil), in.Arguments...)
 	return in
@@ -130,6 +134,9 @@ func launchImage(path string, digest string, pinned os.FileInfo) (os.FileInfo, e
 // NewTrustedLauncher 封装共用检查；没有默认 create/verify、放行布尔开关或
 // 合成分支。测试只能在 *_test.go 显式提供进程和原句柄观测替身。
 func NewTrustedLauncher(spec LaunchSpec, create ProcessLauncher, verify ProcessVerifier) (ProcessLauncher, error) {
+	if spec.Purpose != LaunchNoAccount && spec.Purpose != LaunchIdentity && spec.Purpose != LaunchBusiness || spec.Purpose != LaunchNoAccount && !runRoute(spec.IdentityRoute) {
+		return nil, ErrSessionDisabled
+	}
 	if create == nil || verify == nil || !launchAlias(spec.RunnerID) || !launchAlias(spec.ProfileID) || !launchAlias(spec.EvidenceRef) || spec.ProfileRevision < 1 || spec.IsolationRevision < 1 || !digestValid(spec.ConfigDigest) || spec.Role != "router" && spec.Role != "worker" || spec.Client != "codex" && spec.Client != "claude" || spec.Client == "codex" && !provider.CodexVersionSupported(spec.ClientVersion) || spec.Client == "claude" && spec.ClientVersion != provider.ClaudeProtocolVersion {
 		return nil, ErrSessionDisabled
 	}
@@ -146,6 +153,17 @@ func NewTrustedLauncher(spec LaunchSpec, create ProcessLauncher, verify ProcessV
 	}
 	return func(ctx context.Context, in SessionLaunch) (SessionProcess, error) {
 		id := in.Identity
+		if spec.Purpose != LaunchNoAccount {
+			found := false
+			for _, r := range in.Routes {
+				if r == spec.IdentityRoute {
+					found = true
+				}
+			}
+			if !found {
+				return SessionProcess{}, launchFailure("identity_route", store.ErrRoleSession, nil)
+			}
+		}
 		if id.RunnerID != spec.RunnerID || id.Client != spec.Client || id.Role != spec.Role || id.ClientVersion != spec.ClientVersion || id.ProfileID != spec.ProfileID || id.ProfileRevision != spec.ProfileRevision {
 			return SessionProcess{}, launchFailure("object", store.ErrRoleSession, nil)
 		}
@@ -199,6 +217,9 @@ func (t *launchTrust) checkBound(ctx context.Context, p SessionProcess, boundary
 		return store.ErrRoleSession
 	}
 	t.bridgeHandle, t.rolePipe, t.bridgePipe = e.BridgeHandleRef, e.RolePipeRef, e.BridgePipeRef
+	if err := checkRunEgress(t.spec, e.Egress, e.HandleRef); err != nil {
+		return err
+	}
 	return nil
 }
 
