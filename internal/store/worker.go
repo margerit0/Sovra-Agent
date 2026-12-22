@@ -78,6 +78,9 @@ func (s *Store) withCall(ctx context.Context, c protocol.Call, fn func(*sql.Tx, 
 			return err
 		}
 		if session, ok := ctx.Value(roleSessionContext{}).(roleSessionValue); ok {
+			if session.check != nil && session.check() != nil {
+				return ErrRoleSession
+			}
 			role := session.role
 			if session.live != nil && session.live.Err() != nil {
 				return ErrRoleSession

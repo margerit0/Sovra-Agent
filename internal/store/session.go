@@ -37,8 +37,9 @@ func (r RoleSession) Clone() RoleSession {
 
 type roleSessionContext struct{}
 type roleSessionValue struct {
-	role RoleSession
-	live context.Context
+	check func() error
+	role  RoleSession
+	live  context.Context
 }
 
 // WithRoleSession 约束原 Worker 的 Plan、Record 与 Execute。模型 JSON 不能构造
@@ -50,7 +51,12 @@ func WithRoleSession(ctx context.Context, role RoleSession) context.Context {
 // live 只约束尚未交付的动作；原 DispatchLocal 已进入 dispatching 后，
 // 完成事实使用原调用及独立上下文保存，不把断桥或取消当成工具退出。
 func WithRoleSessionLifetime(ctx context.Context, role RoleSession, live context.Context) context.Context {
-	return context.WithValue(ctx, roleSessionContext{}, roleSessionValue{role.Clone(), live})
+	return WithRoleSessionVerifier(ctx, role, live, nil)
+}
+
+// check 是受信本机原句柄的有界复核，不允许网络、正文或嵌套账本操作。
+func WithRoleSessionVerifier(ctx context.Context, role RoleSession, live context.Context, check func() error) context.Context {
+	return context.WithValue(ctx, roleSessionContext{}, roleSessionValue{check: check, role: role.Clone(), live: live})
 }
 
 func (s *Store) checkRoleSession(ctx context.Context, tx *sql.Tx, role RoleSession, input, starting bool) error {

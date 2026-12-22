@@ -25,6 +25,10 @@ func launchUnit(t *testing.T) (LaunchSpec, SessionLaunch, ProcessEvidence) {
 	spec := LaunchSpec{RunnerID: "device", Client: "codex", Role: "router", ClientVersion: provider.CodexProtocolVersion, ProfileID: "profile", ProfileRevision: 1, IsolationRevision: 2, ImagePath: path, ImageDigest: Digest([]byte("image")), ConfigDigest: Digest([]byte("config")), EvidenceRef: "original-handle"}
 	in := SessionLaunch{Identity: SessionIdentity{RunnerID: spec.RunnerID, Client: spec.Client, Role: spec.Role, ClientVersion: spec.ClientVersion, ProfileID: spec.ProfileID, ProfileRevision: spec.ProfileRevision}, Directory: t.TempDir(), Environment: []string{"PATH="}, Arguments: []string{"app-server"}}
 	e := ProcessEvidence{Identity: in.Identity, PID: 10, HandleRef: "creation:1", ImageDigest: spec.ImageDigest, ConfigDigest: spec.ConfigDigest, Directory: in.Directory, EnvironmentDigest: launchDigest(in.Environment), ArgumentsDigest: launchDigest(in.Arguments), IsolationRevision: spec.IsolationRevision, Restricted: true, Running: true}
+	spec.BridgeImagePath, spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision = path, spec.ImageDigest, Digest([]byte("bridge-args")), 1
+	e.BridgeIdentity, e.BridgePID, e.BridgeRolePID = in.Identity, 20, 10
+	e.BridgeHandleRef, e.BridgeRoleHandleRef, e.RolePipeRef, e.BridgePipeRef = "bridge:1", e.HandleRef, "role-pipe:1", "bridge-pipe:1"
+	e.BridgeImageDigest, e.BridgeArgumentsDigest, e.BridgeRevision, e.BridgeRunning, e.BuiltinToolsDisabled = spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision, true, true
 	return spec, in, e
 }
 
@@ -72,7 +76,7 @@ func TestLauncherBeforeInputUsesOriginalHandleAndConstraints(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			spec, in, evidence := launchUnit(t)
 			launch, err := NewTrustedLauncher(spec, func(context.Context, SessionLaunch) (SessionProcess, error) {
-				return SessionProcess{Identity: in.Identity, PID: 10}, nil
+				return SessionProcess{Identity: in.Identity, PID: 10, BridgePID: 20}, nil
 			}, func(context.Context, SessionLaunch, SessionProcess) (ProcessEvidence, error) { return evidence, nil })
 			if err != nil {
 				t.Fatal(err)
@@ -112,6 +116,54 @@ func TestLauncherBeforeInputUsesOriginalHandleAndConstraints(t *testing.T) {
 	}
 }
 
+func TestLauncherBridgeEvidenceCannotChangeOrBypass(t *testing.T) {
+	for _, name := range []string{"identity", "role-parent", "pid", "handle", "pipe", "joined-pipes", "image", "arguments", "revision", "builtin", "disconnected"} {
+		t.Run(name, func(t *testing.T) {
+			spec, in, evidence := launchUnit(t)
+			launch, err := NewTrustedLauncher(spec, func(context.Context, SessionLaunch) (SessionProcess, error) {
+				return SessionProcess{Identity: in.Identity, PID: 10, BridgePID: 20}, nil
+			}, func(context.Context, SessionLaunch, SessionProcess) (ProcessEvidence, error) { return evidence, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := launch(t.Context(), in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = p.trust.check(t.Context(), p); err != nil {
+				t.Fatal(err)
+			}
+			switch name {
+			case "identity":
+				evidence.BridgeIdentity.Role = "worker"
+			case "role-parent":
+				evidence.BridgeRoleHandleRef = "other:role"
+			case "pid":
+				evidence.BridgePID = 30
+			case "handle":
+				evidence.BridgeHandleRef = "other:bridge"
+			case "pipe":
+				evidence.BridgePipeRef = "other:pipe"
+			case "joined-pipes":
+				evidence.BridgePipeRef = evidence.RolePipeRef
+			case "image":
+				evidence.BridgeImageDigest = Digest([]byte("other"))
+			case "arguments":
+				evidence.BridgeArgumentsDigest = Digest([]byte("other"))
+			case "revision":
+				evidence.BridgeRevision++
+			case "builtin":
+				evidence.BuiltinToolsDisabled = false
+			case "disconnected":
+				evidence.BridgeRunning = false
+			}
+			if err = p.trust.checkBound(t.Context(), p, true); !errors.Is(err, store.ErrRoleSession) {
+				t.Fatal("最终原桥边界被绕过", name, err)
+			}
+		})
+	}
+}
+
 func TestLauncherMissingImplementationAndJSONStayDisabled(t *testing.T) {
 	spec, _, _ := launchUnit(t)
 	if _, err := NewTrustedLauncher(spec, nil, nil); !errors.Is(err, ErrSessionDisabled) {
@@ -128,7 +180,7 @@ func TestLauncherMutationCannotRewritePinnedInput(t *testing.T) {
 	spec, in, evidence := launchUnit(t)
 	launch, err := NewTrustedLauncher(spec, func(_ context.Context, request SessionLaunch) (SessionProcess, error) {
 		request.Environment[0] = "OPENAI_API_KEY=synthetic"
-		return SessionProcess{Identity: in.Identity, PID: 10}, nil
+		return SessionProcess{Identity: in.Identity, PID: 10, BridgePID: 20}, nil
 	}, func(_ context.Context, request SessionLaunch, _ SessionProcess) (ProcessEvidence, error) {
 		if request.Environment[0] != "PATH=" {
 			t.Fatal("创建端改写核验基线")

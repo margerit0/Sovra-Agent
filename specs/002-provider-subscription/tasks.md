@@ -149,13 +149,15 @@ T001–T022 保留原状。生产 [US1] 为 US-002，[US2] 为 US-016。先在�
 
 ### 生产 6 · 原版客户端启动与约束
 
+T043 的桥归属反例、两种协议合法一次及最后账本入口复核见 [角色与桥记录](quickstart.md#f02t043-角色与工具桥绑定)，双端专项及 B17 共同回归通过，随 F02:T043 独立本地提交核销；真实准入仍未通过。
+
 T042 的旧入口反例、受信构造器、正常握手及原退出清理见 [受信启动记录](quickstart.md#f02t042-受信启动与早退诊断)。已通过双端专项与同一最终代码的 B17 共同回归，随 F02:T042 独立本地提交核销；共同命令和结论随 T044 记录。
 
 按[隔离验证](quickstart.md#生产启动器隔离验证)先验反例，再实现。每项交付生产路径和测试，使用显式注入的无账号测试进程验证。真实启动、身份查询与发送仍各按原授权边界处理。
 
 - [X] T042 [US1] 在 `internal/runner/launcher.go`、`internal/runner/session.go` 实现受信启动与首个输入前核验。固定角色、设备、版本、镜像、配置和隔离修订，分别记录早退、等待与清理，缺实现保持禁用。验：`internal/runner/launcher_test.go` 先复现早退漏因和镜像替换，核正常启动、错对象零输入、部分创建回收、未知退出保留独占及诊断脱敏。〔US-002、US-016；FR-001、FR-003、FR-004；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T029、T041；隔离〕
 
-- [ ] T043 [US1] 在 `internal/runner/bridge.go`、`internal/runner/roles.go` 将核准的桥实例绑定到原角色进程及两套独立管道，Router 无工具，Worker 只可请求原工作区操作。验：`tests/integration/launcher_bridge_test.go` 核两种协议各一次合法桥接，替换桥、跨角色串线、内建工具绕行、断桥及撤权先到时新增接收为零，停止后分别核原进程与桥退出。〔US-002、US-016；FR-001、FR-003、FR-004；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T042；隔离〕
+- [X] T043 [US1] 在 `internal/runner/bridge.go`、`internal/runner/roles.go` 将核准的桥实例绑定到原角色进程及两套独立管道，Router 无工具，Worker 只可请求原工作区操作。验：`tests/integration/launcher_bridge_test.go` 核两种协议各一次合法桥接，替换桥、跨角色串线、内建工具绕行、断桥及撤权先到时新增接收为零，停止后分别核原进程与桥退出。〔US-002、US-016；FR-001、FR-003、FR-004；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T042；隔离〕
 
 - [ ] T044 [US2] 在 `internal/runner/model_exit.go`、`internal/engine/send.go` 区分无账号检查、只读身份和业务交付，按同一运行的受信证据复核配置、服务方、计费与最终接收路径。验：`tests/integration/launcher_egress_test.go` 核只读零模型调用、获准合成接收一次、身份冲突与撤销先到零接收，内部重试、备用路径或代理不可控即停，回执未知保留占用且不重放。〔US-016、US-002；FR-002、FR-003、FR-004、FR-005、FR-007；SC-002、SC-003、SC-005；AC-06、EX-08、EX-09、EX-10；依赖：T042、T034、F03:T049；隔离〕
 

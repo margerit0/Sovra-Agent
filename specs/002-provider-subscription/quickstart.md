@@ -1459,6 +1459,19 @@ go test -count=1 -v -run '^TestLauncher|^TestSession|^TestBridge|^TestCodex|^Tes
 
 首轮回归捕获退出后队列无法读完，以及 Windows 测试临时根未规范化造成的工作区拒绝。保留首错，恢复队列读取语义并仅修正隔离测试环境的路径。开发证据在本机 `.sovra/b17-15e74c6/`；共同最终验证随 T044 记录。T040、T045、T046 及真实准入保持未完成。
 
+## F02:T043 角色与工具桥绑定
+
+`LaunchSpec` 固定桥镜像、参数摘要和修订；平台观测须同时证明原角色创建身份、桥创建身份及两套不同的管道。Router 清单为空，Worker 仅登记 T029 的原操作。原 `WithRoleSessionVerifier` 在 Worker 的计划、登记和最终交付事务内再次核原桥，不新增权限、表或账本。复核只允许有界本机句柄观测，不在事务内扫描镜像、执行进程或联系网络。
+
+旧入口的 `TestLauncherBridgeBindingBeforeRegistration` 在两种协议下实测错桥与跨角色各登记了一项意图；断桥、撤权与内建工具对照当时已拒绝。修复后全部零新增，`TestLauncherBridgeLegalOnceAndRouterEmpty` 核两款 Worker 各交付一次、查询不重放及 Router 零工具，`TestLauncherBridgeFinalBindingBarrier` 在最终交付前替换原桥仍为零接收。原角色和桥分别取 `EndpointExit`，任一未知保留独占。
+
+```text
+go test -count=1 -v -run '^TestLauncher|^TestSession|^TestBridge|^TestB07Role' ./internal/runner ./internal/store ./tests/integration
+go test -race -count=1 -v -run '^TestLauncher|^TestBridgeDisconnectBeforeFinal|^TestSessionRejected' ./internal/runner ./internal/store ./tests/integration
+```
+
+本机证据沿用 `.sovra/b17-15e74c6/`。Windows 首轮 race 捕获旧非法启动夹具将创建耗时算入拒绝 Wait 的断言，并在创建失败后调用空 Wait；保留首错，增加创建完成屏障后仍按原 700 ms 检查拒绝不等待，创建错误原样返回。平台原句柄观测在测试中显式注入；本次不证明原版客户端能使用该桥或其系统隔离，不放行 T040。
+
 ### 生产启动器隔离验证
 
 以下是 T042–T046 的待执行步骤。按[批次](../../docs/mvp-delivery.md#客户端启动器开发与准入)逐项验证。全程使用合成配置、无账号测试进程、独立计数的无害接收端和隔离临时仓库。不得用本机历史验收脚本接替 Runner，不启动原版、不读账号、不调用模型。测试通过只核销对应开发任务。

@@ -183,6 +183,8 @@ JSON-RPC 保留双向请求、响应及通知的区别，字符串 ID 规范化�
 
 ### 原版角色启动与准入
 
+T042/T043 共用 `NewTrustedLauncher` 固定镜像与配置、隔离和桥修订，平台从原句柄返回当次 `ProcessEvidence`。工作/角色、设备/客户端/原会话及角色/桥 PID 共同保持独占。每次工具调用带原 `WithRoleSessionVerifier`，最终账本入口再次核同一角色、桥及管道；镜像扫描和协议 I/O 留在事务外。`ProcessExit.Role` 与 `ProcessExit.Bridge` 分开保存原退出，任一未知不释放；`ReconcileExit` 只接受原句柄的完整退出证据，不重放输入或操作。缺创建或原句柄核验能力仍禁用。
+
 以下约束适用于计划中的 T042–T046 和真实准入 T040。沿用 T029 的 `SessionIdentity`、两套管道与原 Store。受信宿主显式装配 `ProcessLauncher`，缺实现或缺有效证据时保持禁用。客户端消息、普通配置和测试开关均不能指定程序、参数模板或授予权限。
 
 | 检查点 | 独立核对 | 不满足时 |

@@ -26,9 +26,11 @@ func launcherOriginal(t *testing.T, h bridgeHarness, create runner.ProcessLaunch
 	spec := runner.LaunchSpec{RunnerID: id.RunnerID, Client: id.Client, Role: id.Role, ClientVersion: h.role.ClientVersion,
 		ProfileID: id.ProfileID, ProfileRevision: id.ProfileRevision, IsolationRevision: 1, ImagePath: image, ImageDigest: runner.Digest(data), ConfigDigest: runner.Digest([]byte("synthetic-config")), EvidenceRef: "synthetic-original"}
 	digest := func(v []string) string { b, _ := json.Marshal(v); return runner.Digest(b) }
+	spec.BridgeImagePath, spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision = image, spec.ImageDigest, digest([]string{"-test.run=^TestBridgeProcessFixture$"}), 1
 	created := fmt.Sprintf("original:%d", time.Now().UnixNano())
 	launch, err := runner.NewTrustedLauncher(spec, create, func(_ context.Context, in runner.SessionLaunch, p runner.SessionProcess) (runner.ProcessEvidence, error) {
 		e := runner.ProcessEvidence{Identity: p.Identity, PID: p.PID, HandleRef: fmt.Sprintf("%s:%d", created, p.PID), ImageDigest: spec.ImageDigest, ConfigDigest: spec.ConfigDigest, Directory: in.Directory, EnvironmentDigest: digest(in.Environment), ArgumentsDigest: digest(in.Arguments), IsolationRevision: 1, Restricted: true, Running: true}
+		launcherBridgeEvidence(&e, p, spec, created)
 		if change != nil {
 			change(&e)
 		}
@@ -36,6 +38,13 @@ func launcherOriginal(t *testing.T, h bridgeHarness, create runner.ProcessLaunch
 	})
 	must(t, err)
 	return launch
+}
+func launcherBridgeEvidence(e *runner.ProcessEvidence, p runner.SessionProcess, spec runner.LaunchSpec, created string) {
+	e.BridgeIdentity, e.BridgePID, e.BridgeRolePID = p.Identity, p.BridgePID, p.PID
+	e.BridgeHandleRef, e.BridgeRoleHandleRef = fmt.Sprintf("bridge:%s:%d", created, p.BridgePID), e.HandleRef
+	e.RolePipeRef, e.BridgePipeRef = fmt.Sprintf("role-pipe:%s", created), fmt.Sprintf("bridge-pipe:%s", created)
+	e.BridgeImageDigest, e.BridgeArgumentsDigest, e.BridgeRevision = spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision
+	e.BridgeRunning, e.BuiltinToolsDisabled = true, true
 }
 
 func TestLauncherTrustedHandshakeAndChangedIdentity(t *testing.T) {
@@ -128,6 +137,7 @@ func TestLauncherUnknownWaitRetainsOwnership(t *testing.T) {
 		p.Wait = func() (int, error) {
 			code, _ := wait()
 			original = runner.ProcessExit{Code: code, Confirmed: true}
+			original.Role, original.Bridge = p.ExitEvidence()
 			return -1, errors.New("synthetic wait unknown")
 		}
 		p.LookupExit = func(context.Context) (runner.ProcessExit, error) { return original, nil }
@@ -167,7 +177,7 @@ func TestLauncherImageReplacementBeforeInput(t *testing.T) {
 		return base(ctx, in)
 	}
 	id := h.role.Request.Target
-	launch, err := runner.NewTrustedLauncher(runner.LaunchSpec{RunnerID: id.RunnerID, Client: id.Client, Role: id.Role, ClientVersion: h.role.ClientVersion,
+	launch, err := runner.NewTrustedLauncher(runner.LaunchSpec{BridgeImagePath: image, BridgeImageDigest: runner.Digest([]byte("approved-image")), BridgeArgumentsDigest: runner.Digest([]byte("bridge-args")), BridgeRevision: 1, RunnerID: id.RunnerID, Client: id.Client, Role: id.Role, ClientVersion: h.role.ClientVersion,
 		ProfileID: id.ProfileID, ProfileRevision: id.ProfileRevision, IsolationRevision: 1, ImagePath: image, ImageDigest: runner.Digest([]byte("approved-image")), ConfigDigest: runner.Digest([]byte("config")), EvidenceRef: "synthetic-image"}, create,
 		func(context.Context, runner.SessionLaunch, runner.SessionProcess) (runner.ProcessEvidence, error) {
 			return runner.ProcessEvidence{}, nil

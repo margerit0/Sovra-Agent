@@ -405,8 +405,18 @@ func bridgeLauncherMode(t *testing.T, steps []bridgeStep, blocked bool, roleMode
 			return nil
 		}
 		t.Cleanup(func() { _ = stop() })
-		return runner.SessionProcess{Identity: launch.Identity, PID: role.Process.Pid,
+		return runner.SessionProcess{Identity: launch.Identity, PID: role.Process.Pid, BridgePID: mcp.Process.Pid,
 			Input: roleIn, Output: roleOut, Errors: roleErr, BridgeInput: mcpOut, BridgeOutput: mcpIn,
+			ExitEvidence: func() (runner.EndpointExit, runner.EndpointExit) {
+				a, b := runner.EndpointExit{}, runner.EndpointExit{}
+				if role.ProcessState != nil {
+					a = runner.EndpointExit{Code: role.ProcessState.ExitCode(), Confirmed: true}
+				}
+				if mcp.ProcessState != nil {
+					b = runner.EndpointExit{Code: mcp.ProcessState.ExitCode(), Confirmed: true}
+				}
+				return a, b
+			},
 			Stop: stop, Wait: func() (int, error) {
 				err := role.Wait()
 				diag.waited(&diag.roleProc, role.ProcessState, err)
@@ -431,10 +441,13 @@ func bridgeLauncherMode(t *testing.T, steps []bridgeStep, blocked bool, roleMode
 			ImagePath: image, ImageDigest: runner.Digest(data), ConfigDigest: runner.Digest([]byte("synthetic-config")), EvidenceRef: "synthetic-original-handle"}
 		created := fmt.Sprintf("synthetic:%d", time.Now().UnixNano())
 		digest := func(v []string) string { b, _ := json.Marshal(v); return runner.Digest(b) }
+		spec.BridgeImagePath, spec.BridgeImageDigest, spec.BridgeArgumentsDigest, spec.BridgeRevision = image, spec.ImageDigest, digest([]string{"-test.run=^TestBridgeProcessFixture$"}), 1
 		launch, err := runner.NewTrustedLauncher(spec, create, func(_ context.Context, request runner.SessionLaunch, p runner.SessionProcess) (runner.ProcessEvidence, error) {
-			return runner.ProcessEvidence{Identity: p.Identity, PID: p.PID, HandleRef: fmt.Sprintf("%s:%d", created, p.PID),
+			e := runner.ProcessEvidence{Identity: p.Identity, PID: p.PID, HandleRef: fmt.Sprintf("%s:%d", created, p.PID),
 				ImageDigest: spec.ImageDigest, ConfigDigest: spec.ConfigDigest, Directory: request.Directory, IsolationRevision: spec.IsolationRevision,
-				EnvironmentDigest: digest(request.Environment), ArgumentsDigest: digest(request.Arguments), Restricted: true, Running: true}, nil
+				EnvironmentDigest: digest(request.Environment), ArgumentsDigest: digest(request.Arguments), Restricted: true, Running: true}
+			launcherBridgeEvidence(&e, p, spec, created)
+			return e, nil
 		})
 		if err != nil {
 			return runner.SessionProcess{}, err

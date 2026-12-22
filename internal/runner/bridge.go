@@ -209,6 +209,7 @@ type BridgeResult struct {
 // Bridge 身份仅来自 Session.Start 配对的所属 stdio；没有网络端口、令牌、
 // 自报目标或更新权限入口。工具请求只登记意图，Execute 只供受信 Runner 调用。
 type Bridge struct {
+	boundary   func() error
 	ctx        context.Context
 	cancel     context.CancelFunc
 	ledger     *store.Store
@@ -272,6 +273,19 @@ func (b *Bridge) checkSession() error {
 		}
 	}
 	return nil
+}
+
+func (b *Bridge) callContext(ctx context.Context, role store.RoleSession) context.Context {
+	return store.WithRoleSessionVerifier(ctx, role, b.ctx, func() error {
+		if b.boundary == nil {
+			return nil
+		}
+		if err := b.boundary(); err != nil {
+			b.fail(err)
+			return err
+		}
+		return nil
+	})
 }
 
 func (b *Bridge) queue(id string, result any, code int, problem string, initialized bool) {
@@ -654,7 +668,7 @@ func (b *Bridge) handle(ctx context.Context, message mcpMessage) (any, int, stri
 	if value != "" {
 		op.Parameter = Digest([]byte(value))
 	}
-	ctx = store.WithRoleSessionLifetime(ctx, role, b.ctx)
+	ctx = b.callContext(ctx, role)
 	call, err := b.worker.Plan(ctx, op)
 	if err != nil {
 		b.mu.Lock()
@@ -718,7 +732,7 @@ func (b *Bridge) Execute(ctx context.Context, id string) (Result, error) {
 	if !exists || b.worker == nil {
 		return Result{}, protocol.ErrDenied
 	}
-	ctx = store.WithRoleSessionLifetime(ctx, b.roleSnapshot(), b.ctx)
+	ctx = b.callContext(ctx, b.roleSnapshot())
 	var result Result
 	var err error
 	if tools, remote := b.worker.(RoutedTools); remote {

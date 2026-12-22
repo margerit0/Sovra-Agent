@@ -121,6 +121,8 @@ func (SessionLaunch) Format(s fmt.State, _ rune) { _, _ = io.WriteString(s, "run
 // 两套 stdio 端点必须属于该角色的受控进程组。桥与客户端协议分别分帧，
 // 不将 Codex 动态工具或 Claude 控制消息伪装成 MCP。Stop 只操作所属角色进程。
 type SessionProcess struct {
+	BridgePID                   int
+	ExitEvidence                func() (EndpointExit, EndpointExit) `json:"-"`
 	Identity                    SessionIdentity
 	PID                         int
 	Input                       io.WriteCloser                             `json:"-"`
@@ -341,7 +343,7 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 			// Wait 的未知时长不能阻塞调用者；确认退出前保留独占和容量。
 			go func() {
 				code, waitErr := process.Wait()
-				exit := processExit(code, waitErr)
+				exit := sessionProcessExit(process, code, waitErr)
 				record.mu.Lock()
 				record.diagnostic.Exit = exit
 				record.diagnostic.Cleanup = "unknown"
@@ -361,6 +363,7 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 				delete(v.clients, clientKey)
 				if pidOwned {
 					delete(v.pids, process.PID)
+					delete(v.pids, process.BridgePID)
 				}
 				v.mu.Unlock()
 			}()
@@ -373,9 +376,10 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 	}
 	valid := process.Identity == id && process.PID > 0 && process.Input != nil && process.Output != nil && process.Errors != nil && process.BridgeInput != nil && process.BridgeOutput != nil && process.Wait != nil && process.Stop != nil
 	v.mu.Lock()
-	valid = valid && !v.pids[process.PID]
+	valid = valid && process.BridgePID > 0 && process.BridgePID != process.PID && process.ExitEvidence != nil && !v.pids[process.PID] && !v.pids[process.BridgePID]
 	if valid {
 		v.pids[process.PID] = true
+		v.pids[process.BridgePID] = true
 		pidOwned = true
 	}
 	v.mu.Unlock()
@@ -401,7 +405,8 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 		reject()
 		return nil, err
 	}
-	s.bridge.check = s.checkDirectory
+	s.bridge.check = s.checkProcess
+	s.bridge.boundary = s.checkBridgeBoundary
 	v.mu.Lock()
 	v.active[key] = s
 	v.mu.Unlock()
@@ -417,7 +422,7 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 	go func() {
 		code, waitErr := process.Wait()
 		s.mu.Lock()
-		s.exit = processExit(code, waitErr)
+		s.exit = sessionProcessExit(process, code, waitErr)
 		exit := s.exit
 		s.mu.Unlock()
 		if s.stream.written.Load() == 0 && childCtx.Err() == nil {
@@ -440,6 +445,12 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 }
 
 type ProcessExit struct {
+	Role, Bridge EndpointExit
+	Code         int
+	Confirmed    bool
+	Problem      string
+}
+type EndpointExit struct {
 	Code      int
 	Confirmed bool
 	Problem   string
@@ -484,6 +495,7 @@ func (s *Session) releaseOwnership() {
 		delete(v.active, s.owner)
 		delete(v.clients, s.clientKey)
 		delete(v.pids, s.process.PID)
+		delete(v.pids, s.process.BridgePID)
 	})
 }
 
@@ -498,7 +510,7 @@ func (s *Session) ReconcileExit(ctx context.Context) (ProcessExit, error) {
 		return ProcessExit{}, ErrSessionUnknown
 	}
 	exit, err := s.process.LookupExit(ctx)
-	if err != nil || !exit.Confirmed {
+	if err != nil || !exit.Confirmed || !exit.Role.Confirmed || !exit.Bridge.Confirmed {
 		return ProcessExit{}, ErrSessionUnknown
 	}
 	s.mu.Lock()
@@ -535,6 +547,17 @@ func (s *Session) checkProcess() error {
 		return err
 	}
 	return nil
+}
+func (s *Session) checkBridgeBoundary() error {
+	select {
+	case <-s.done:
+		return ErrSessionUnknown
+	default:
+	}
+	if s.ctx.Err() != nil || s.checkDirectory() != nil {
+		return ErrSessionUnknown
+	}
+	return s.process.trust.checkBound(s.ctx, s.process, true)
 }
 func closeProcessIO(p SessionProcess) {
 	for _, c := range []io.Closer{p.Input, p.Output, p.Errors, p.BridgeInput, p.BridgeOutput} {

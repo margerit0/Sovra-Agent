@@ -27,6 +27,9 @@ func OpenSyntheticRole(ctx context.Context, s *Session, o *provider.Observation)
 		return nil, ErrSessionDisabled
 	}
 	original := s.bridge.roleSnapshot()
+	if err := s.checkProcess(); err != nil {
+		return nil, err
+	}
 	r := original.Request
 	if o == nil || o.ClientVersion != original.ClientVersion {
 		return nil, store.ErrRoleSession
@@ -88,6 +91,10 @@ func (r *SyntheticRole) Dispatch(ctx context.Context, d store.Dispatch, exit *Mo
 		return store.SendResult{}, ErrSessionDisabled
 	}
 	r.send.Lock()
+	if err := r.session.bridge.checkSession(); err != nil {
+		r.send.Unlock()
+		return store.SendResult{}, err
+	}
 	defer r.send.Unlock()
 	role := r.session.bridge.roleSnapshot()
 	u, err := r.ledger.Usage(ctx, d.Target.RequestID)
