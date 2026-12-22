@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -110,8 +111,9 @@ func (i SessionIdentity) clientKey() string {
 type ProcessLauncher func(context.Context, SessionLaunch) (SessionProcess, error)
 type SessionLaunch struct {
 	Identity               SessionIdentity
-	Directory              string   `json:"-"`
-	Environment, Arguments []string `json:"-"`
+	Directory              string     `json:"-"`
+	Environment, Arguments []string   `json:"-"`
+	Approved               LaunchSpec `json:"-"`
 }
 
 func (SessionLaunch) Format(s fmt.State, _ rune) { _, _ = io.WriteString(s, "runner.SessionLaunch") }
@@ -121,11 +123,13 @@ func (SessionLaunch) Format(s fmt.State, _ rune) { _, _ = io.WriteString(s, "run
 type SessionProcess struct {
 	Identity                    SessionIdentity
 	PID                         int
-	Input                       io.WriteCloser      `json:"-"`
-	Output, Errors, BridgeInput io.ReadCloser       `json:"-"`
-	BridgeOutput                io.WriteCloser      `json:"-"`
-	Wait                        func() (int, error) `json:"-"`
-	Stop                        func() error        `json:"-"`
+	Input                       io.WriteCloser                             `json:"-"`
+	Output, Errors, BridgeInput io.ReadCloser                              `json:"-"`
+	BridgeOutput                io.WriteCloser                             `json:"-"`
+	Wait                        func() (int, error)                        `json:"-"`
+	Stop                        func() error                               `json:"-"`
+	LookupExit                  func(context.Context) (ProcessExit, error) `json:"-"`
+	trust                       *launchTrust
 }
 
 func (SessionProcess) Format(s fmt.State, _ rune) { _, _ = io.WriteString(s, "runner.SessionProcess") }
@@ -317,6 +321,7 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 		return nil, err
 	}
 	childCtx, cancel := context.WithCancel(ctx)
+	record := &launchRecord{}
 	process, err := v.launch(childCtx, SessionLaunch{Identity: id, Directory: dir, Environment: sessionEnvironment(dir), Arguments: args})
 	pidOwned := false
 	reject := func() {
@@ -326,10 +331,27 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 			go func() { _ = process.Stop() }()
 		}
 		retained = process.Wait != nil || process.PID > 0
+		record.mu.Lock()
+		record.diagnostic.Cleanup = "not_created"
+		if retained {
+			record.diagnostic.Cleanup = "pending"
+		}
+		record.mu.Unlock()
 		if process.Wait != nil {
 			// Wait 的未知时长不能阻塞调用者；确认退出前保留独占和容量。
 			go func() {
-				_, _ = process.Wait()
+				code, waitErr := process.Wait()
+				exit := processExit(code, waitErr)
+				record.mu.Lock()
+				record.diagnostic.Exit = exit
+				record.diagnostic.Cleanup = "unknown"
+				if exit.Confirmed {
+					record.diagnostic.Cleanup = "confirmed"
+				}
+				record.mu.Unlock()
+				if !exit.Confirmed {
+					return
+				}
 				_ = lock.Close()
 				if clientLock != nil {
 					_ = clientLock.Close()
@@ -345,8 +367,9 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 		}
 	}
 	if err != nil {
+		failure := launchFailure("creation", err, record)
 		reject()
-		return nil, ErrSessionUnknown
+		return nil, failure
 	}
 	valid := process.Identity == id && process.PID > 0 && process.Input != nil && process.Output != nil && process.Errors != nil && process.BridgeInput != nil && process.BridgeOutput != nil && process.Wait != nil && process.Stop != nil
 	v.mu.Lock()
@@ -357,23 +380,24 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 	}
 	v.mu.Unlock()
 	if !valid {
+		failure := launchFailure("endpoints", store.ErrRoleSession, record)
 		reject()
-		return nil, store.ErrRoleSession
+		return nil, failure
 	}
 	s := &Session{identity: id, directory: dir, process: process, cancel: cancel, lock: lock, clientLock: clientLock,
-		clientKey: clientKey, owner: key, supervisor: v, paths: paths, done: make(chan struct{})}
-	if err := s.checkDirectory(); err != nil {
+		clientKey: clientKey, owner: key, supervisor: v, paths: paths, done: make(chan struct{}), ctx: childCtx, record: record}
+	if err := s.checkProcess(); err != nil {
+		failure := launchFailure("before_input", err, record)
 		reject()
-		return nil, err
+		return nil, failure
 	}
 	if err := v.ledger.CheckRoleSession(ctx, role, false); err != nil {
 		reject()
 		return nil, err
 	}
-	s.stream = newSessionStream(childCtx, process.Input, process.Output, provider.ClaudeConnection{SessionID: role.SessionID, ClientVersion: role.ClientVersion, Resume: role.Resume}, s.checkDirectory)
+	s.stream = newSessionStream(childCtx, process.Input, process.Output, provider.ClaudeConnection{SessionID: role.SessionID, ClientVersion: role.ClientVersion, Resume: role.Resume}, s.checkInput, s.checkDirectory)
 	s.bridge, err = newBridge(childCtx, v.ledger, role, options.Worker, options.Workspace, process.BridgeInput, process.BridgeOutput)
 	if err != nil {
-		_ = s.Close()
 		reject()
 		return nil, err
 	}
@@ -393,21 +417,23 @@ func (v *SessionSupervisor) Start(ctx context.Context, options SessionOptions) (
 	go func() {
 		code, waitErr := process.Wait()
 		s.mu.Lock()
-		s.exit = ProcessExit{Code: code, Confirmed: true}
-		if waitErr != nil {
-			s.exit.Problem = "process_exited"
-		}
+		s.exit = processExit(code, waitErr)
+		exit := s.exit
 		s.mu.Unlock()
-		_ = s.Close()
-		v.mu.Lock()
-		_ = s.lock.Close()
-		if s.clientLock != nil {
-			_ = s.clientLock.Close()
+		if s.stream.written.Load() == 0 && childCtx.Err() == nil {
+			record.fail("before_input_exit", ErrSessionUnknown)
 		}
-		delete(v.active, key)
-		delete(v.clients, s.clientKey)
-		delete(v.pids, process.PID)
-		v.mu.Unlock()
+		record.mu.Lock()
+		record.diagnostic.Exit = exit
+		record.diagnostic.Cleanup = "unknown"
+		if exit.Confirmed {
+			record.diagnostic.Cleanup = "confirmed"
+		}
+		record.mu.Unlock()
+		_ = s.Close()
+		if exit.Confirmed {
+			s.releaseOwnership()
+		}
 		close(s.done)
 	}()
 	return s, nil
@@ -434,14 +460,82 @@ type Session struct {
 	mu               sync.Mutex
 	exit             ProcessExit
 	done             chan struct{}
+	ctx              context.Context
+	record           *launchRecord
+	releaseOnce      sync.Once
 }
 
-func (*Session) Format(s fmt.State, _ rune)  { _, _ = io.WriteString(s, "runner.Session") }
-func (s *Session) PID() int                  { return s.process.PID }
-func (s *Session) Directory() string         { return s.directory } // 仅受信装配及本机诊断使用，不进入模型结果。
-func (s *Session) Identity() SessionIdentity { s.mu.Lock(); defer s.mu.Unlock(); return s.identity }
-func (s *Session) Stream() *SessionStream    { return s.stream }
-func (s *Session) Bridge() *Bridge           { return s.bridge }
+func (*Session) Format(s fmt.State, _ rune)     { _, _ = io.WriteString(s, "runner.Session") }
+func (s *Session) PID() int                     { return s.process.PID }
+func (s *Session) Directory() string            { return s.directory } // 仅受信装配及本机诊断使用，不进入模型结果。
+func (s *Session) Identity() SessionIdentity    { s.mu.Lock(); defer s.mu.Unlock(); return s.identity }
+func (s *Session) Stream() *SessionStream       { return s.stream }
+func (s *Session) Bridge() *Bridge              { return s.bridge }
+func (s *Session) Diagnostic() LaunchDiagnostic { return s.record.snapshot() }
+func (s *Session) releaseOwnership() {
+	s.releaseOnce.Do(func() {
+		v := s.supervisor
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		_ = s.lock.Close()
+		if s.clientLock != nil {
+			_ = s.clientLock.Close()
+		}
+		delete(v.active, s.owner)
+		delete(v.clients, s.clientKey)
+		delete(v.pids, s.process.PID)
+	})
+}
+
+// 未知只查原句柄的退出，不再次调用 Wait、启动或投递输入。
+func (s *Session) ReconcileExit(ctx context.Context) (ProcessExit, error) {
+	select {
+	case <-s.done:
+	default:
+		return ProcessExit{}, ErrSessionUnknown
+	}
+	if s.process.LookupExit == nil {
+		return ProcessExit{}, ErrSessionUnknown
+	}
+	exit, err := s.process.LookupExit(ctx)
+	if err != nil || !exit.Confirmed {
+		return ProcessExit{}, ErrSessionUnknown
+	}
+	s.mu.Lock()
+	s.exit = exit
+	s.mu.Unlock()
+	s.record.mu.Lock()
+	s.record.diagnostic.Exit = exit
+	s.record.diagnostic.Cleanup = "confirmed"
+	s.record.mu.Unlock()
+	s.releaseOwnership()
+	return exit, nil
+}
+func (s *Session) checkInput() error {
+	err := s.checkProcess()
+	if err != nil {
+		s.record.fail("input", err)
+	}
+	return err
+}
+
+func (s *Session) checkProcess() error {
+	select {
+	case <-s.done:
+		return ErrSessionUnknown
+	default:
+	}
+	if s.ctx.Err() != nil {
+		return ErrSessionUnknown
+	}
+	if err := s.checkDirectory(); err != nil {
+		return err
+	}
+	if err := s.process.trust.check(s.ctx, s.process); err != nil {
+		return err
+	}
+	return nil
+}
 func closeProcessIO(p SessionProcess) {
 	for _, c := range []io.Closer{p.Input, p.Output, p.Errors, p.BridgeInput, p.BridgeOutput} {
 		if c != nil {
@@ -524,6 +618,9 @@ func (s *Session) Wait(ctx context.Context) (ProcessExit, error) {
 	case <-s.done:
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		if !s.exit.Confirmed {
+			return s.exit, ErrSessionUnknown
+		}
 		return s.exit, nil
 	case <-ctx.Done():
 		return ProcessExit{}, ctx.Err()
@@ -564,14 +661,16 @@ type sessionWrite struct {
 // SessionStream 将实际 pipe 读写解耦。队列满或不完整帧关闭路径，不能丢帧后
 // 沿最近输入继续；Send 成功只说明完整写入，不证明消费、模型发送或工具完成。
 type SessionStream struct {
-	input  io.WriteCloser
-	output io.ReadCloser
-	conn   provider.ClaudeConnection
-	reads  chan []byte
-	writes chan sessionWrite
-	done   chan struct{}
-	once   sync.Once
-	check  func() error
+	input     io.WriteCloser
+	output    io.ReadCloser
+	conn      provider.ClaudeConnection
+	reads     chan []byte
+	writes    chan sessionWrite
+	done      chan struct{}
+	once      sync.Once
+	check     func() error
+	readCheck func() error
+	written   atomic.Int64
 }
 
 func (*SessionStream) Format(s fmt.State, _ rune) { _, _ = io.WriteString(s, "runner.SessionStream") }
@@ -579,6 +678,11 @@ func newSessionStream(ctx context.Context, input io.WriteCloser, output io.ReadC
 	s := &SessionStream{input: input, output: output, conn: conn, reads: make(chan []byte, MaxSessionQueue), writes: make(chan sessionWrite, MaxSessionQueue), done: make(chan struct{})}
 	if len(checks) > 0 {
 		s.check = checks[0]
+	}
+	if len(checks) > 1 {
+		s.readCheck = checks[1]
+	} else {
+		s.readCheck = s.check
 	}
 	stop := context.AfterFunc(ctx, func() { s.fail(ErrSessionUnknown) })
 	go func() {
@@ -627,6 +731,7 @@ func newSessionStream(ctx context.Context, input io.WriteCloser, output io.ReadC
 					request.done <- ErrSessionUnknown
 					return
 				}
+				s.written.Add(1)
 				request.done <- nil
 			case <-s.done:
 				return
@@ -677,8 +782,8 @@ func (s *SessionStream) Send(ctx context.Context, frame []byte) error {
 	}
 }
 func (s *SessionStream) Receive(ctx context.Context) ([]byte, error) {
-	if s.check != nil {
-		if err := s.check(); err != nil {
+	if s.readCheck != nil {
+		if err := s.readCheck(); err != nil {
 			s.fail(err)
 			return nil, err
 		}

@@ -67,6 +67,10 @@ func TestBridgeProcessFixture(t *testing.T) {
 	if mode == "" {
 		return
 	}
+	if mode == "early-role" {
+		fmt.Fprintln(os.Stderr, "synthetic-private-stderr")
+		os.Exit(17)
+	}
 	diag := bridgeEntry()
 	dir, err := os.Getwd()
 	if err != nil {
@@ -103,7 +107,7 @@ func TestBridgeProcessFixture(t *testing.T) {
 			}
 		}
 		dec := json.NewDecoder(os.Stdin)
-		accept, received := false, 0
+		accept, received, echoes := false, 0, 0
 		for {
 			var m map[string]json.RawMessage
 			err := dec.Decode(&m)
@@ -130,6 +134,8 @@ func TestBridgeProcessFixture(t *testing.T) {
 				continue
 			}
 			if raw := m["echo"]; raw != nil {
+				echoes++
+				_ = os.WriteFile(filepath.Join(dir, "echo-count"), []byte(fmt.Sprint(echoes)), 0600)
 				encode(map[string]any{"echo": raw, "directory": dir, "home": os.Getenv("HOME"), "private": bad, "path": os.Getenv("PATH")})
 				continue
 			}
@@ -293,8 +299,11 @@ func TestBridgeProcessFixture(t *testing.T) {
 }
 
 func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *atomic.Int32) runner.ProcessLauncher {
+	return bridgeLauncherMode(t, steps, blocked, "", launches)
+}
+func bridgeLauncherMode(t *testing.T, steps []bridgeStep, blocked bool, roleMode string, launches *atomic.Int32) runner.ProcessLauncher {
 	t.Helper()
-	return func(ctx context.Context, launch runner.SessionLaunch) (runner.SessionProcess, error) {
+	create := func(ctx context.Context, launch runner.SessionLaunch) (runner.SessionProcess, error) {
 		diag := newBridgeTrace(ctx, launch)
 		bridgeCurrent.Store(launch.Directory, diag)
 		t.Cleanup(func() {
@@ -315,7 +324,7 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 				continue
 			}
 			if strings.HasPrefix(entry.Name(), "step-") || strings.Contains(entry.Name(), "transcript") ||
-				entry.Name() == "input-count" || entry.Name() == "input-received" || entry.Name() == "burst-sent" ||
+				entry.Name() == "input-count" || entry.Name() == "echo-count" || entry.Name() == "input-received" || entry.Name() == "burst-sent" ||
 				entry.Name() == "input-accepted" || entry.Name() == "attempt-tool" || entry.Name() == "tool-started" ||
 				entry.Name() == "bridge-exit" || entry.Name() == "request-now" || entry.Name() == "execute-done" {
 				if err := os.Remove(filepath.Join(launch.Directory, entry.Name())); err != nil {
@@ -325,6 +334,9 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 			}
 		}
 		mode := "role"
+		if roleMode != "" {
+			mode = roleMode
+		}
 		if blocked {
 			mode = "blocked-role"
 		}
@@ -402,6 +414,32 @@ func bridgeLauncher(t *testing.T, steps []bridgeStep, blocked bool, launches *at
 				<-mcpDone
 				return role.ProcessState.ExitCode(), err
 			}}, nil
+	}
+	// 仅测试显式注入原句柄观测替身；生产构造器没有测试程序选择入口。
+	return func(ctx context.Context, in runner.SessionLaunch) (runner.SessionProcess, error) {
+		image, err := os.Executable()
+		if err != nil {
+			return runner.SessionProcess{}, err
+		}
+		data, err := os.ReadFile(image)
+		if err != nil {
+			return runner.SessionProcess{}, err
+		}
+		id := in.Identity
+		spec := runner.LaunchSpec{RunnerID: id.RunnerID, Client: id.Client, Role: id.Role, ClientVersion: id.ClientVersion,
+			ProfileID: id.ProfileID, ProfileRevision: id.ProfileRevision, IsolationRevision: 1,
+			ImagePath: image, ImageDigest: runner.Digest(data), ConfigDigest: runner.Digest([]byte("synthetic-config")), EvidenceRef: "synthetic-original-handle"}
+		created := fmt.Sprintf("synthetic:%d", time.Now().UnixNano())
+		digest := func(v []string) string { b, _ := json.Marshal(v); return runner.Digest(b) }
+		launch, err := runner.NewTrustedLauncher(spec, create, func(_ context.Context, request runner.SessionLaunch, p runner.SessionProcess) (runner.ProcessEvidence, error) {
+			return runner.ProcessEvidence{Identity: p.Identity, PID: p.PID, HandleRef: fmt.Sprintf("%s:%d", created, p.PID),
+				ImageDigest: spec.ImageDigest, ConfigDigest: spec.ConfigDigest, Directory: request.Directory, IsolationRevision: spec.IsolationRevision,
+				EnvironmentDigest: digest(request.Environment), ArgumentsDigest: digest(request.Arguments), Restricted: true, Running: true}, nil
+		})
+		if err != nil {
+			return runner.SessionProcess{}, err
+		}
+		return launch(ctx, in)
 	}
 }
 
@@ -1044,15 +1082,20 @@ func TestSessionRejectedProcessWaitDoesNotBlockOrReleaseOwnership(t *testing.T) 
 	h := bridgeSetup(t, "claude", "worker", "accepted")
 	var launches atomic.Int32
 	base := bridgeLauncher(t, bridgeInit(), false, &launches)
+	created := make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
 	unblock := func() { once.Do(func() { close(release) }) }
 	t.Cleanup(unblock)
 	launcher := func(ctx context.Context, launch runner.SessionLaunch) (runner.SessionProcess, error) {
 		process, err := base(ctx, launch)
+		if err != nil {
+			return process, err
+		}
 		process.Identity.Role = "router"
 		wait := process.Wait
 		process.Wait = func() (int, error) { <-release; return wait() }
+		close(created)
 		return process, err
 	}
 	supervisor, err := runner.NewSessionSupervisor(h.s, h.root, launcher)
@@ -1062,6 +1105,14 @@ func TestSessionRejectedProcessWaitDoesNotBlockOrReleaseOwnership(t *testing.T) 
 		_, err := supervisor.Start(t.Context(), runner.SessionOptions{Role: h.role, Worker: h.w, Workspace: h.workspace})
 		done <- err
 	}()
+	// 原 700 ms 只衡量拒绝对 Wait 的依赖，镜像核验与创建另取阶段屏障。
+	select {
+	case <-created:
+	case err := <-done:
+		t.Fatal("未完成合成创建", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("合成创建超时")
+	}
 	select {
 	case err := <-done:
 		if !errors.Is(err, store.ErrRoleSession) {

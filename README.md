@@ -1,5 +1,7 @@
 # Sovra Agent
 
+B17 的 [F02:T042 受信启动](specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)要求显式装配固定镜像及原句柄核验，未知退出保持独占。共用代码与无账号进程验证不放行真实客户端；原生平台实现与逐机准入仍待完成。
+
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
 **当前进度：F01:T016–T029 已在 Windows 和 WSL Linux 验证首条 Go 隔离旅程、旧快照保护、GitHub 本机假服务收发及 B09 本机装配。F03:T026 部分专项已通过，真实验收按[批次](docs/mvp-delivery.md#真实验收批次)推进。** MVP 后端统一用 Go，两种部署都采用 [SQLite + WAL](docs/adr/002-storage.md)，[跨机通信](docs/adr/003-runner-transport.md)采用 WSS 控制消息与独立 HTTPS 正文传输。[客户端接口](docs/adr/004-agent-integration.md)选用 Codex app-server 和 Claude Code 双向 stream-json。[控制入口](docs/adr/005-frontend.md)先采用原对话和 Engine 所在主机的 CLI，V1 提供可操作的 Web 面板。CLI 已接入隔离管理通道，独立启动时保持关闭。面板尚未实现。

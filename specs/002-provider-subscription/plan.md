@@ -245,6 +245,8 @@ T039 对应 US-002、US-016（P0），覆盖 FR-001、FR-003–007、SC-001、SC
 
 ### T042–T046 文件归属与验证
 
+T042 共用实现用 `LaunchSpec` 与 `NewTrustedLauncher` 接收固定镜像和原句柄核验能力；普通 JSON 无法构造这些能力。`SessionSupervisor` 在首个输入前和每次后续写入复核同一创建身份、配置、环境、隔离及目录。`LaunchDiagnostic` 与原 `ProcessExit` 仅作脱敏取证；未知等待不释放锁，核对原退出不重放。平台实现仍由 T045/T046 提供，没有默认生产启动器。包内 `launcher_test.go` 与跨包 `launcher_session_test.go` 分别验证能力及真实无账号进程；原桥夹具仅在测试中显式注入观测替身。见 [T042 记录](quickstart.md#f02t042-受信启动与早退诊断)。 `tests/integration/local_test.go` 的控制夹具先在有界准备期确认 Worker 屏障，再显式放行停止输入，保留原 5 秒撤权断言及实收计数；避免受信启动核验的耗时被误判为主循环阻塞。
+
 - `internal/runner/launcher.go` 与 `session.go` 负责受信启动、输入前核对、早退取证和已创建端点的回收。`bridge.go` 及 `roles.go` 绑定角色与工具桥，`internal/runner/model_exit.go`、`internal/engine/send.go` 与原 Store 负责最终发送和撤权排序。不得以日志或新的本地状态代替权威账本。
 - `internal/runner/launcher_linux.go`、`launcher_windows.go` 分别实现系统约束。受信宿主通过 `internal/local/` 的显式装配入口选择本机实现。保留现有 `Host.validate` 对隔离装配的要求，不得删除 `Isolated` 检查或把真实配置伪装成测试配置。单独验证验收入口只能发出本次获准的检查，生产角色缺准入证据时仍返回 `ErrSessionDisabled`。
 - 包内测试覆盖对象替换、能力缺失、启动竞态与错误分类。`tests/integration/` 使用独立进程和无害接收端复核两类协议、两角色、工具与费用边界。各平台专项在对应操作系统执行，另一端核共同契约和拒绝行为。具体用例见[生产启动器隔离验证](quickstart.md#生产启动器隔离验证)。

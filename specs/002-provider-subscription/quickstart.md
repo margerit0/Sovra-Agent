@@ -1439,6 +1439,26 @@ Router/Worker 和两种客户端仍分别判定，缺证只阻断对应对象。
 
 通信、断连与恢复按 [F04 主测试方案](../004-local-cloud-continuity/quickstart.md#windows-与-wsl2-主测试方案)准备，实际执行遵守 [A01 逐项授权](../../docs/mvp-delivery.md#同一窗口内推进)。真实 Windows 休眠事件链和独立云部署另留证，当前 A01 的原任务状态及依赖保持。
 
+## F02:T042 受信启动与早退诊断
+
+`TestLauncherActualEarlyExitBeforeInput` 另让独立无账号角色在首个输入前实际退出 17，核原等待、零后续输入及脱敏诊断；主动清理与意外早退分开，不把原 stderr 写入记录。
+
+受信启动加核验后，旧 `TestB09LocalRunControl` 将启动与协议准备计入 5 秒撤权期限，Windows race 在尚未到达 Worker 屏障时失败。保留 `final-v2-race-win` 及 `control-diagnostic-win` 首错；隔离对照显示 Windows 到达屏障约 7 秒、屏障后完成约 0.16 秒，WSL 同样通过。夹具现在先在 20 秒内确认准备完成，由测试显式放行停止输入，再保持原 5 秒撤权断言及实收计数，避免准备耗时和控制阻塞混判。修改后的双端 race 定向通过，见本机 `final-control-fixture-*`；此测试变化后的源码另做双端普通与 race 全量。
+
+最终复核另以 `TestLauncherImageGrowthExceedsReadLimit` 在两端让合成镜像于读取期间从 256 MiB 增长一字节，旧读取路径均实际返回空对象和空错误。修正后超过读取上限明确拒绝；首错与定向通过见本机 `t042-growth-red-*`、`t042-growth-fixed-*`。此修改使前一摘要的全量证据失效，按更新后的同一最终代码重新验证。
+
+B17 使用 `NewTrustedLauncher` 固定设备、角色、精确版本、配置与隔离修订、镜像摘要及文件身份。平台创建和原句柄核验均须显式提供，缺失时返回 `ErrSessionDisabled`。登记、创建前及输入前核完整镜像，并复核原创建身份、实际镜像、环境、参数、目录与限制；不发现或启动原版客户端。
+
+`LaunchError.Diagnostic()` 与 `Session.Diagnostic()` 只给离散阶段、问题码、系统码、原等待及清理结果，不采集 stderr、环境正文或账号。部分创建先关闭已建端点并停止所属进程，确认退出才释放独占；未知等待保持占用，`ReconcileExit` 只核原退出，不重启或重放。已收的有界协议帧可在原退出后读完，不能据此新增输入或工具。
+
+先在旧入口实际失败的三例为 `TestLauncherEarlyFailureDiagnostic`、`TestLauncherUnknownWaitRetainsOwnership`、`TestLauncherImageReplacementBeforeInput`。修复后追加固定对象、原句柄替换、配置与限制冲突、正常握手一次及部分创建清理。命令（两端相同，WSL 使用 Linux 工具链和独立临时根）：
+
+```text
+go test -count=1 -v -run '^TestLauncher|^TestSession|^TestBridge|^TestCodex|^TestClaude|^TestB07Role' ./internal/runner ./internal/provider ./internal/store ./tests/integration
+```
+
+首轮回归捕获退出后队列无法读完，以及 Windows 测试临时根未规范化造成的工作区拒绝。保留首错，恢复队列读取语义并仅修正隔离测试环境的路径。开发证据在本机 `.sovra/b17-15e74c6/`；共同最终验证随 T044 记录。T040、T045、T046 及真实准入保持未完成。
+
 ### 生产启动器隔离验证
 
 以下是 T042–T046 的待执行步骤。按[批次](../../docs/mvp-delivery.md#客户端启动器开发与准入)逐项验证。全程使用合成配置、无账号测试进程、独立计数的无害接收端和隔离临时仓库。不得用本机历史验收脚本接替 Runner，不启动原版、不读账号、不调用模型。测试通过只核销对应开发任务。

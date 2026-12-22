@@ -303,6 +303,7 @@ func TestB09LocalControlLifetime(t *testing.T) {
 func TestB09LocalRunControl(t *testing.T) {
 	x := b09New(t, "codex", "claude", "")
 	ready, release := make(chan struct{}), make(chan struct{})
+	stopInput := make(chan struct{})
 	var reached sync.Once
 	x.before = func(ctx context.Context, phase string) error {
 		if phase != "worker-edit" {
@@ -328,6 +329,11 @@ func TestB09LocalRunControl(t *testing.T) {
 			case <-ctx.Done():
 				return local.Input{}, ctx.Err()
 			}
+			select {
+			case <-stopInput:
+			case <-ctx.Done():
+				return local.Input{}, ctx.Err()
+			}
 			i := issue()
 			i.Kind = domain.Comment
 			i.EventID = "run-stop"
@@ -342,6 +348,15 @@ func TestB09LocalRunControl(t *testing.T) {
 	x.open(t)
 	done := make(chan error, 1)
 	go func() { done <- x.app.Run(t.Context()) }()
+	// 先确认受信启动和协议准备已完成，再计原对话的撤权时限。
+	select {
+	case <-ready:
+	case err := <-done:
+		t.Fatalf("未到控制屏障已退出: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("未到控制屏障")
+	}
+	close(stopInput)
 	select {
 	case err := <-done:
 		if err == nil {
