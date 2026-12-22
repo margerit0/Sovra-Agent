@@ -153,6 +153,9 @@ F02:T045 的 [Linux 受限启动器](specs/002-provider-subscription/quickstart.
 │   └── client_protocol/                # ADR 004 客户端接口声明检查与反例测试
 ├── tools/
 │   ├── tasks.md                        # 仓库工具与流程维护任务
+│   ├── verify.py                       # 双端验证计划、调度与证据复核
+│   ├── verify_go.py                    # 各平台离线执行、分片和用例核对
+│   ├── test_verify.py                  # 风险升级、漏测和证据失效反例
 │   ├── acceptance.py                   # 离线构建验收程序、只读汇总专项记录
 │   ├── test_acceptance.py              # 缓存隔离、失败保留与汇总反例
 │   ├── check_commit_identity.py        # 维护者身份与提交钩子检查
@@ -174,7 +177,7 @@ F02:T045 的 [Linux 受限启动器](specs/002-provider-subscription/quickstart.
 
 ## 本地验证
 
-隔离开发按[分层验证](docs/mvp-delivery.md#分层验证)执行。开发中在 Windows 和 WSL 运行本项定向测试，批末在两端对同一版本执行 `go vet ./...`、`go test -count=1 ./...` 和 `go test -race -count=1 ./...`。单项委托也按一批验收。环境和证据见 [F01 快速验证](specs/001-issue-to-result/quickstart.md#go-隔离验证)。
+隔离开发按[分层验证](docs/mvp-delivery.md#分层验证)执行。在 Windows 仓库根运行 `python tools/verify.py batch --plan` 先看本批范围。按[验证工具](docs/mvp-delivery.md#验证工具)准备离线环境后，用 `targeted` 做双端定向，`batch` 做一次批末验证，`full` 强制双端普通和 race 全量。高风险、影响不明、阶段验收、发布前及周期到期用全量。单项委托也按一批验收。批内分项提交复用同一最终版本的有效证据。环境和证据见 [F01 快速验证](specs/001-issue-to-result/quickstart.md#go-隔离验证)。
 
 以下离线实验使用 Python 3.11+ 和 Git，无需登录、模型额度或额外 Python 包。
 
