@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"sovra/internal/domain"
@@ -281,59 +282,63 @@ func TestB07RolePaidBarrier(t *testing.T) {
 				name = "revoked"
 			}
 			t.Run(client+"/"+name, func(t *testing.T) {
-				ctx := t.Context()
-				x := exitWork(t, "router", "metered", domain.Patch, client)
-				x.paid(t)
-				u, err := x.s.Usage(ctx, "req")
-				must(t, err)
-				root, err := runner.AllowSessionRoot(filepath.Join(t.TempDir(), "roles"))
-				must(t, err)
-				h := bridgeHarness{s: x.s, loc: x.loc, root: root, role: store.RoleSession{Request: u.Request, ClientVersion: provider.CodexProtocolVersion}}
-				if client == "claude" {
-					h.role.ClientVersion = provider.ClaudeProtocolVersion
-					h.role.SessionID = claudeItSession
-				}
-				x.in.Observation.ClientVersion = h.role.ClientVersion
-				d := x.run(t, "prepared", "")
-				session := bridgeStart(t, h, bridgeInit(), false)
-				must(t, session.Stream().Send(ctx, []byte(`{"fixture_accept":true}`)))
-				r, err := runner.OpenSyntheticRole(ctx, session, x.in.Observation)
-				must(t, err)
-				exit := x.exit(func() {
-					if before {
-						x.revoke(t)
+				// 只验证原会话的费用撤权与迟到顺序；使用同一合成时钟，
+				// 许可生效前拒绝保留为独立反例，生产时间校验不变。
+				synctest.Test(t, func(t *testing.T) {
+					ctx := t.Context()
+					x := exitWork(t, "router", "metered", domain.Patch, client)
+					x.paid(t)
+					u, err := x.s.Usage(ctx, "req")
+					must(t, err)
+					root, err := runner.AllowSessionRoot(filepath.Join(t.TempDir(), "roles"))
+					must(t, err)
+					h := bridgeHarness{s: x.s, loc: x.loc, root: root, role: store.RoleSession{Request: u.Request, ClientVersion: provider.CodexProtocolVersion}}
+					if client == "claude" {
+						h.role.ClientVersion = provider.ClaudeProtocolVersion
+						h.role.SessionID = claudeItSession
 					}
-				}, x.in.Allowed[0])
-				result, err := r.Dispatch(ctx, d, exit)
-				must(t, err)
-				if before {
-					if result.State != "not_sent" || exit.Count() != 0 || result.Reason != "grant_denied" {
+					x.in.Observation.ClientVersion = h.role.ClientVersion
+					d := x.run(t, "prepared", "")
+					session := bridgeStart(t, h, bridgeInit(), false)
+					must(t, session.Stream().Send(ctx, []byte(`{"fixture_accept":true}`)))
+					r, err := runner.OpenSyntheticRole(ctx, session, x.in.Observation)
+					must(t, err)
+					exit := x.exit(func() {
+						if before {
+							x.revoke(t)
+						}
+					}, x.in.Allowed[0])
+					result, err := r.Dispatch(ctx, d, exit)
+					must(t, err)
+					if before {
+						if result.State != "not_sent" || exit.Count() != 0 || result.Reason != "grant_denied" {
+							t.Fatal(result)
+						}
+						must(t, session.Stream().Send(ctx, []byte(`{"echo":"barrier"}`)))
+						_, err = session.Stream().Receive(ctx)
+						must(t, err)
+						if _, err = os.Stat(filepath.Join(session.Directory(), "input-count")); !os.IsNotExist(err) {
+							t.Fatal("撤权后收到输入")
+						}
+						return
+					}
+					if result.State != "sent" || exit.Count() != 1 {
 						t.Fatal(result)
 					}
-					must(t, session.Stream().Send(ctx, []byte(`{"echo":"barrier"}`)))
-					_, err = session.Stream().Receive(ctx)
+					x.revoke(t)
+					_, err = r.Receive(ctx)
 					must(t, err)
-					if _, err = os.Stat(filepath.Join(session.Directory(), "input-count")); !os.IsNotExist(err) {
-						t.Fatal("撤权后收到输入")
+					// 池内两个账户都获准，迟到账单若指向另一账户也不能核销。
+					e := &provider.UsageEvidence{Target: d.Target, Trusted: true, Source: "audit", ID: "cost", Ref: "invoice", Time: time.Now(), Kind: "usage", Scope: "request", ActualRoute: &x.in.Allowed[1], Amount: &provider.UsageAmount{Units: 97, Currency: "USD", Precision: 2, Basis: "settled"}}
+					for range 2 {
+						u, err = r.Reconcile(ctx, d.Target, e)
+						must(t, err)
 					}
-					return
-				}
-				if result.State != "sent" || exit.Count() != 1 {
-					t.Fatal(result)
-				}
-				x.revoke(t)
-				_, err = r.Receive(ctx)
-				must(t, err)
-				// 池内两个账户都获准，迟到账单若指向另一账户也不能核销。
-				e := &provider.UsageEvidence{Target: d.Target, Trusted: true, Source: "audit", ID: "cost", Ref: "invoice", Time: time.Now(), Kind: "usage", Scope: "request", ActualRoute: &x.in.Allowed[1], Amount: &provider.UsageAmount{Units: 97, Currency: "USD", Precision: 2, Basis: "settled"}}
-				for range 2 {
-					u, err = r.Reconcile(ctx, d.Target, e)
-					must(t, err)
-				}
-				if !u.Frozen || u.SourceState != "mismatch" || exit.Count() != 1 {
-					t.Fatal(u)
-				}
-				exitCount(t, x.db(t), "SELECT actual FROM provider_charges WHERE hold IS NULL", 97)
+					if !u.Frozen || u.SourceState != "mismatch" || exit.Count() != 1 {
+						t.Fatal(u)
+					}
+					exitCount(t, x.db(t), "SELECT actual FROM provider_charges WHERE hold IS NULL", 97)
+				})
 			})
 		}
 	}

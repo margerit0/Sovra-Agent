@@ -245,6 +245,14 @@ T039 对应 US-002、US-016（P0），覆盖 FR-001、FR-003–007、SC-001、SC
 
 ### T042–T046 文件归属与验证
 
+**T045 / B18 实施细化**。`launcher_linux.go` 由受信宿主固定协调程序、角色/桥镜像、参数模板及显式公开运行库。创建协调程序前完整核对主管为原目录派生的环境，额外加载器、代理、计费凭据及重复键均拒绝。每个端点在独立 user/mount/pid/net/ipc 名称空间中先建立只读根和本角色可写、不可执行的会话挂载，再清除能力并对全部线程安装 seccomp；仅允许共享内存和文件表的运行线程，拒绝进程派生、名称空间/挂载变更、网络与代理 socket、共享 IPC 及异步 I/O 旁路。协调程序在同一 PID 中执行已固定镜像，不留新增协调进程；不依赖或修改 cgroup 委派。
+
+父端以原 pidfd、创建时间和原管道核实际镜像、文件视图、cwd、参数/环境、各线程限制及退出。镜像摘要在启动准备中核对，最终账本检查只读有界原进程观测。`internal/local/launcher.go` 分开检查与生产用途；缺真实身份/出口核验能力不开放生产。无账号路径禁网，业务核验能力必须由宿主显式提供并绑定原运行，不由配置或客户端签发。B18 只用合成进程验证正常旅程和拒绝对照，原版与真实出口仍归 T040。
+
+`cmd/sovra-launcher/main.go` 仅提供这个固定 Linux 协调入口；其他平台明确拒绝。新增共同配置及非 Linux 拒绝分别归 `launcher_config.go`、`launcher_other.go`，测试归 `tests/integration/launcher_linux_test.go` 与 `internal/local/launcher_test.go`。同批验证两客户端/两角色的生产适配器初始化与原会话、合法桥接、启动环境拒绝、跨角色和宿主标记、互操作、派生及网络拒绝、部分创建/早退、原退出、并行、撤权和未知不重放；两端共同契约与最终普通/race 回归通过后仅提交 F02:T045。
+
+B18 的共同回归发现 `TestB07RolePaidBarrier` 的原费用撤权断言失败，原现场缺同步取时，不断言宿主时钟归因。双端受控合成账本把许可生效时间设到检查之后都复现原拒绝；`tests/integration/roles_test.go` 仅给此四分支费用/迟到顺序夹具加入独立合成时钟，原准备、撤权零接收、已收一次与原账单冲突/结算断言不变。两端各 20 轮通过后重跑最终共同回归；生产许可时间校验、真实授权及 T040 状态不改。
+
 T044 在 `model_exit.go` 定义三个明确用途与同一次原句柄的 `RunEgressEvidence`，`launcher.go` 在首个输入前保守核验，`session.go` 限制检查流和业务工具。`OpenRole` 与原协议装配共用实现；`NewRunModelExit` 在 `ModelExit.deliver` 复用 T034 的原意图及固定合成接收方。`internal/store/send.go` 仅为既有最终事务附加有界原运行检查，不改变表、预留、去重或撤权顺序；镜像扫描和协议 I/O 留在事务外。`launcher_egress_test.go` 独立核最终接收及未知重开；原真实角色的原生装配仍由 T045/T046 提供。见 [T044 记录](quickstart.md#f02t044-身份检查和业务出口分离)。 `tests/integration/switch_test.go` 的未知发送与再次明确改选只在测试分支内采用独立合成时钟，避免相邻墙钟采样影响该交错旅程；保持原时间拒绝、在途占用、未发确认与零重发断言。 `internal/engine/prepare_test.go` 的费用回滚与收窄回归在测试内采用稳定合成时序，原生效时间拒绝、事务回滚、预留和收窄结果保持。
 
 T043 在原 `LaunchSpec` 固定桥镜像、参数和修订，`ProcessEvidence` 绑定角色/桥的创建身份、父子归属与两套管道。`bridge.go` 为原工具调用附 `WithRoleSessionVerifier`；`internal/store/session.go` 与 `worker.go` 仅扩展既有上下文，在原计划、登记和最终事务内复核原桥，不新增表或许可。平台回调只提供有界本机句柄观测，流与文件摘要仍在事务外。`roles.go` 打开角色和派发前复用同一核验。`launcher_bridge_test.go` 核两种协议、合法一次、错桥、跨角色、断桥、内建绕行、撤权和原退出。见 [T043 记录](quickstart.md#f02t043-角色与工具桥绑定)。
