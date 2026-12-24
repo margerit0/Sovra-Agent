@@ -165,7 +165,9 @@ T042 的旧入口反例、受信构造器、正常握手及原退出清理见 [�
 
 - [X] T045 [US1] 在 `internal/runner/launcher_linux.go` 实现 Linux 受限启动，通过 `internal/local/` 分开装配验收检查和生产角色，核原镜像、线程、文件视图、端点和进程归属。验：`tests/integration/launcher_linux_test.go` 在 WSL2 走两客户端的合成角色旅程，允许必要启动与桥接，拒绝宿主挂载、互操作、跨角色读取、任意派生和代理旁路，独立核实收、早退和回收。〔US-002、US-016；FR-001、FR-003、FR-004、FR-005；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T043、T044、F01:T029；隔离〕
 
-- [ ] T046 [US1] 在 `internal/runner/launcher_windows.go` 实现 Windows 受限启动，通过 `internal/local/` 分开装配验收检查和生产角色，核原身份、镜像、进程组、句柄与共享资源限制。验：`tests/integration/launcher_windows_test.go` 在 Windows 走两客户端的合成角色旅程，允许必要启动与桥接，拒绝错身份、句柄泄漏、共享读取、服务代办、任意派生和网络旁路，独立核实收、原退出和清理。〔US-002、US-016；FR-001、FR-003、FR-004、FR-005；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T043、T044、F01:T029；隔离〕
+- [X] T046 [US1] 在 `internal/runner/launcher_windows.go` 实现 Windows 受限启动，通过 `internal/local/` 分开装配验收检查和生产角色，核原身份、镜像、进程组、句柄与共享资源限制。验：`tests/integration/launcher_windows_test.go` 在 Windows 走两客户端的合成角色旅程，允许必要启动与桥接，拒绝错身份、句柄泄漏、共享读取、服务代办、任意派生和网络旁路，独立核实收、原退出和清理。〔US-002、US-016；FR-001、FR-003、FR-004、FR-005；SC-001、SC-003；AC-01、AC-02、EX-09；依赖：T043、T044、F01:T029；隔离〕
+
+  - 2026-12-24：[Windows 受限启动器原批末](quickstart.md#b19-最终验证--2026-12-24)及[提交前最终验证](quickstart.md#b19-提交前补验--2026-12-24)通过，Windows 原生专项无跳过。共同回归的迁移/跨期预留和未知协议/工具夹具采用独立合成时序，原断言及生产时间检查保持，双端未来许可拒绝对照、普通/race 定向和修正后的同版双端 L3 通过；模块及未受影响专项沿用原证据，格式、vet 与 L0 齐备，随 F02:T046 独立提交核销。默认 WSL 历史缺陷及 B18 放行阻断保留，真实客户端、身份和出口仍归 T040，未放行。
 
 ### 原联验的依赖与取证（不另建任务）
 

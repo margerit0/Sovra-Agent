@@ -1,6 +1,6 @@
 # Sovra Agent
 
-B17 的 [受信启动](specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)、[角色与工具桥](specs/002-provider-subscription/quickstart.md#f02t043-角色与工具桥绑定)及[身份与业务出口](specs/002-provider-subscription/quickstart.md#f02t044-身份检查和业务出口分离)共用原句柄与权威账本。检查零模型，业务在最终接收处核权，未知保持占用。[B18 的 Linux 原生实现](specs/002-provider-subscription/quickstart.md#f02t045-linux-受限启动器)已完成合成旅程验证；Windows 原生实现与逐机真实准入仍待完成。
+B17 的 [受信启动](specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)、[角色与工具桥](specs/002-provider-subscription/quickstart.md#f02t043-角色与工具桥绑定)及[身份与业务出口](specs/002-provider-subscription/quickstart.md#f02t044-身份检查和业务出口分离)共用原句柄与权威账本。检查零模型，业务在最终接收处核权，未知保持占用。[B18 的 Linux 原生实现](specs/002-provider-subscription/quickstart.md#f02t045-linux-受限启动器)已完成合成旅程验证；B19 的 [Windows 原生路径](specs/002-provider-subscription/quickstart.md#f02t046-windows-受限启动器)已通过双端同版 L3 隔离验证，随 F02:T046 独立提交核销。默认 WSL 历史缺陷及逐机真实准入仍未完成。
 
 把开发任务交给一个能持续跟进的 Agent。用户在原对话下达、追问或撤回请求；每件工作有独立授权与工作区。目标是在个人电脑和自有云主机上用自己的 Codex 或 Claude Code 订阅完成这些工作。
 
@@ -61,6 +61,8 @@ F03:T026 已获准并完成[无账号 Windows/WSL 专项与共同验证](specs/0
 F01:T029 的[本机装配](specs/001-issue-to-result/quickstart.md#b09-本机装配)把受信来源、两角色、本地 Runner、原对话与 CLI 接到同一 Engine 账本。`go test -p 1 -race -count=1 -v -run '^TestB09|^TestIdentity' ./...` 可复现四种搭配、身份拒绝、撤权和失败时的实际接收。配置只选择已登记的非敏感引用；`sovra local --config <文件>` 的独立程序没有已放行的身份、真实启动器或外部出口，保持禁用。原对话能在 Worker 等待期间处理停止，正常结单仍可撤回原授权，重开不重新发送已取消回复。
 
 F02:T045 的 [Linux 受限启动器](specs/002-provider-subscription/quickstart.md#f02t045-linux-受限启动器)由受信宿主固定镜像、配置及原角色和桥，使用独立名称空间、原 pidfd 和线程级限制。`cmd/sovra-launcher/` 提供固定协调入口，`internal/local/` 分开装配检查与生产用途；普通配置没有选择程序或准入开关。B18 在 WSL2 验证合成角色、合法桥接及越权拒绝，真实原版、身份及出口仍按 F02:T040 核准。
+
+F02:T046 的 [Windows 受限启动器](specs/002-provider-subscription/quickstart.md#f02t046-windows-受限启动器)由受信宿主固定 PE 镜像、原角色与桥，以独占应用配置、Job、精确目录/桌面权限和原管道约束运行。`internal/local/` 分开检查与生产装配，原令牌、实际镜像及原退出由父端核实，缺准入能力不开放业务。合成 Worker 经原桥只交付一次，Router、撤权、错身份和网络旁路分别拒绝；Windows race 核父端，同源码普通合成目标保留完整系统策略。默认 WSL 历史缺陷与 B18 放行阻断仍保留，真实客户端、账号和出口继续按 T040 核准。
 
 ## 从哪里开始
 

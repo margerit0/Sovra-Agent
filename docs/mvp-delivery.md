@@ -101,6 +101,8 @@ B16 相同最终代码的双端普通及错峰 race 全量已通过，完整命�
 
 ### 客户端启动器开发与准入
 
+B19 的 [F02:T046 Windows 受限启动器](../specs/002-provider-subscription/quickstart.md#f02t046-windows-受限启动器)已在 2026-12-24 通过合成角色、合法桥接和系统拒绝验证。提交前共同回归新增两处费用准备夹具首错，稳定各自测试时序并保留生产检查后，[最终同版 L3](../specs/002-provider-subscription/quickstart.md#b19-提交前补验--2026-12-24)通过：Windows 普通和 race 各 671 顶层，WSL 各 655 顶层；仅 Windows 既有符号链接权限子例跳过，WSL 同例通过。补齐 L0 后随 F02:T046 独立提交核销；本轮通过不解除默认 WSL 历史缺陷及 B18 放行阻断，也不放行 T040 或自动进入 A01。
+
 B18 的 [F02:T045 Linux 受限启动器](../specs/002-provider-subscription/quickstart.md#f02t045-linux-受限启动器)已完成原生合成角色、桥接、系统拒绝和双端共同验证。两款生产适配器各核原会话；获准 Worker 独立交付一次，撤权与身份失效零新增，原退出与迟到不重放。仅核销 T045，原版与真实身份/出口仍按 T040 准入；B19 保留独立前置。
 
 B17 的 [受信启动](../specs/002-provider-subscription/quickstart.md#f02t042-受信启动与早退诊断)、[角色与桥绑定](../specs/002-provider-subscription/quickstart.md#f02t043-角色与工具桥绑定)和[身份与业务出口](../specs/002-provider-subscription/quickstart.md#f02t044-身份检查和业务出口分离)共用原运行及权威账本，双端结果见[共同验证](../specs/002-provider-subscription/quickstart.md#b17-最终共同验证--2026-12-22)。正常握手、合法接收、撤权和原退出分别取证，未知不重放；平台和真实准入状态沿用原任务。

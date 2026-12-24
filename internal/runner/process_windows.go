@@ -47,6 +47,8 @@ var desktopAPI = windows.NewLazySystemDLL("user32.dll")
 
 // 为本次执行创建独立桌面，立即恢复创建线程；不修改现有桌面或其 ACL。
 func privateDesktop(name string, sd *windows.SECURITY_DESCRIPTOR) (windows.Handle, error) {
+	windowsStationMu.Lock()
+	defer windowsStationMu.Unlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	old, _, err := desktopAPI.NewProc("GetThreadDesktop").Call(uintptr(windows.GetCurrentThreadId()))

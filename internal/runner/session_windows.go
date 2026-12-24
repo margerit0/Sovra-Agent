@@ -53,7 +53,19 @@ func sessionACL(path string, dir bool) bool {
 		return false
 	}
 	acl, _, err := sd.DACL()
-	if err != nil || acl == nil || acl.AceCount != 1 {
+	if err != nil || acl == nil {
+		return false
+	}
+	if dir {
+		ctrl, _, err := sd.Control()
+		if err != nil || ctrl&windows.SE_DACL_PROTECTED == 0 {
+			return false
+		}
+		if registered, valid := windowsLeasedACL(path, acl); registered {
+			return valid
+		}
+	}
+	if acl.AceCount != 1 {
 		return false
 	}
 	var ace *windows.ACCESS_ALLOWED_ACE

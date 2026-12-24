@@ -67,6 +67,10 @@ func TestBridgeProcessFixture(t *testing.T) {
 	if mode == "" {
 		return
 	}
+	bridgeProcessFixture(t, mode, os.Getenv("SOVRA_T029_SESSION"), os.Getenv("SOVRA_T029_STEPS_FILE"), os.Getenv("SOVRA_T041_CODEX_VERSION"))
+}
+
+func bridgeProcessFixture(t *testing.T, mode, originalSession, path, codexVersion string) {
 	if mode == "early-role" {
 		fmt.Fprintln(os.Stderr, "synthetic-private-stderr")
 		os.Exit(17)
@@ -145,7 +149,7 @@ func TestBridgeProcessFixture(t *testing.T) {
 			_ = json.Unmarshal(m["session_id"], &session)
 			if kind == "control_request" {
 				encode(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": m["request_id"], "response": map[string]any{}}})
-				encode(map[string]any{"type": "system", "subtype": "init", "session_id": os.Getenv("SOVRA_T029_SESSION"), "claude_code_version": provider.ClaudeProtocolVersion, "apiKeySource": "none", "permissionMode": "default"})
+				encode(map[string]any{"type": "system", "subtype": "init", "session_id": originalSession, "claude_code_version": provider.ClaudeProtocolVersion, "apiKeySource": "none", "permissionMode": "default"})
 			} else if kind == "user" {
 				received++
 				_ = os.WriteFile(filepath.Join(dir, "input-count"), []byte(fmt.Sprint(received)), 0600)
@@ -157,7 +161,7 @@ func TestBridgeProcessFixture(t *testing.T) {
 				encode(map[string]any{"id": m["id"], "result": map[string]any{"userAgent": "fixture", "platformFamily": "unix", "platformOs": "linux"}})
 			} else if method == "thread/resume" || method == "thread/start" {
 				result := map[string]any{"thread": map[string]any{"id": "thread-a", "status": map[string]any{"type": "idle"}, "turns": []any{}}}
-				if os.Getenv("SOVRA_T041_CODEX_VERSION") == desktopRoleCodexVersion {
+				if codexVersion == desktopRoleCodexVersion {
 					var params map[string]json.RawMessage
 					_ = json.Unmarshal(m["params"], &params)
 					// 模拟该精确默认声明：未明确请求人工审查时返回自动审查。
@@ -196,7 +200,6 @@ func TestBridgeProcessFixture(t *testing.T) {
 	if mode != "mcp" {
 		os.Exit(99)
 	}
-	path := os.Getenv("SOVRA_T029_STEPS_FILE")
 	if path != filepath.Join(dir, "fixture-steps.json") {
 		diag.note("script-path", -1, os.ErrInvalid)
 		os.Exit(99)

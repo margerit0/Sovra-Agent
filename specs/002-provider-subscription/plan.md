@@ -245,6 +245,20 @@ T039 对应 US-002、US-016（P0），覆盖 FR-001、FR-003–007、SC-001、SC
 
 ### T042–T046 文件归属与验证
 
+**T046 / B19 实施细化**。Windows amd64 启动器由受信宿主登记固定 PE 镜像、参数、显式运行库及原角色，创建本次独占的应用安全配置。在两个端点执行前设置 AppContainer、ALL_APPLICATION_PACKAGES opt-out、唯一的 `registryRead` 能力、禁止子进程、Win32k/扩展点/动态代码及远程和低完整性映像加载限制，分别加入只有一个活动进程且不可脱离的独占 Job。角色与桥均由宿主预建，只继承各自三个标准管道。
+
+原令牌的有界 TokenSecurityAttributes 返回 `WIN://NOALLAPPPKG=1` 才接受共享应用组 opt-out；另核包 SID、唯一且启用的 `registryRead` SID、原用户与权限、默认 DACL、低完整性和未提升。2026-12-23 的本机新合成对照中，普通 AppContainer 为 0、opt-out 为 1，两个原进程、目录及新配置均清理。此方法不调用历史失败的 LPAC 身份类别，不给旧对象倒填证据。未注册的新 SID 即使已有目录 ACL，创建仍返回系统码 2；保留该独立对照，创建配置失败或同名已存在均不收养。
+
+目标采用 `DETACHED_PROCESS`，只通过显式管道通信。原 `CREATE_NO_WINDOW` 在相同约束下使最小 kernel32 PE 和 Go 合成进程均于入口前退出 `0xC0000142`；只替换该标志后，两者均达到预定入口并退出 17。保持其余限制，不把私有诊断中移除单项策略的结果作为放行。父端创建本次私有低完整性桌面并恢复原线程；Win32k 禁用与 Job UI 限制共同阻断共享 GUI 资源。Windows 对 LOCALAPPDATA、TEMP、TMP 的系统重写只允许原角色 appdata 下、本次精确配置的 Packages/<name>/AC 及 Temp；其余环境仍须完整匹配原主管派生值。
+
+`registryRead` 满足受测 Go 运行库的 Winsock 初始化。旧零能力对照中初始化返回 10093，文件描述符因此按网络 I/O 处理；仅授予这一固定只读能力后必要文件 I/O 与线程正常，原令牌拒绝任何额外能力。直接网络仍由系统阻断，并用 IPv4/IPv6 的 TCP/UDP 独立接收端核零新增；此结果不替代原版客户端、账号或真实出口准入。
+
+桌面约束由父端持有的原内核对象、实际进程创建参数和 Win32k/Job 限制共同证明。新的远程线程桌面查询在暂停态和受限运行态均返回零；单因素诊断中，保留 Win32k 禁用时目标加载 USER32 返回 1114，移除该策略后才可查询精确私有桌面名。产品保留该策略，核原桌面名称、受保护的精确 DACL 和低完整性标签；原进程的桌面参数及内核限制仍在输入前和后续复核。CreateDesktop 将 GENERIC_ALL 映射为 DESKTOP_ALL_ACCESS `0xf01ff`，核验使用映射后的具体权限。名称、ACL、标签任一不符均在创建端点前拒绝，核准对象可进入合成入口并原退出 17。
+
+`launcher_windows.go` 负责原生创建、原句柄观测与清理。父端固定创建时间、实际镜像及持有的不可写/替换文件，核原进程参数、环境、cwd、标准管道对象、令牌、进程限制和 Job。镜像和运行库复制到本角色的只读中完整性目录；本角色资料为低完整性可写、不可执行文件，不授予更改 ACL 或所有者的权限。`session_windows.go` 仅接受平台按原目录身份登记、与精确 DACL 相符的本次包 SID 租约；根和锁仍只授予维护者。端点确认退出后撤销租约及新应用配置，未知保留原句柄和占用。该租约是本机系统资源的生命周期记录，不是工作、费用或授权账本。
+
+`launcher_config.go` 增加不可反序列化的 WindowsLaunchConfig/WindowsRuntimeFile；非 Windows 拒绝归 `launcher_windows_other.go`。`internal/local/launcher.go` 分开 Windows 检查和生产装配，业务用途仍要求原运行的身份与出口核验能力。`launcher_windows_test.go` 使用独立合成进程核系统拒绝、共享应用标记与私有管道零接收、两客户端/两角色的生产协议、合法桥、原退出、并行、撤权和未知不重放。Windows race 的父端仍受竞态检测；原 TSAN 子进程在完整动态代码限制下退出 `STATUS_DYNAMIC_CODE_BLOCKED` (`0xc0000604`)，`internal/runner/launcher_windows_fixture_test.go` 与 `tests/integration/launcher_windows_fixture_test.go` 用同一公开 Go 工具链、同源码及离线只读模块构建普通合成目标，不放宽生产策略。共享读取在原退出确认后关闭父端的输出写端副本，再读取有界 JSON；原退出非零先报原码，不能在保留写端时等待 EOF。测试夹具从参数显式调用既有合成协议处理，不修改已登记的进程环境。批末按 L3 双端同版普通/race 全量、SDD、工具与 Git 检查，只交付 F02:T046；旧默认 WSL 失败与 T040 真实准入保持独立记录。
+
 **T045 / B18 实施细化**。`launcher_linux.go` 由受信宿主固定协调程序、角色/桥镜像、参数模板及显式公开运行库。创建协调程序前完整核对主管为原目录派生的环境，额外加载器、代理、计费凭据及重复键均拒绝。每个端点在独立 user/mount/pid/net/ipc 名称空间中先建立只读根和本角色可写、不可执行的会话挂载，再清除能力并对全部线程安装 seccomp；仅允许共享内存和文件表的运行线程，拒绝进程派生、名称空间/挂载变更、网络与代理 socket、共享 IPC 及异步 I/O 旁路。协调程序在同一 PID 中执行已固定镜像，不留新增协调进程；不依赖或修改 cgroup 委派。
 
 父端以原 pidfd、创建时间和原管道核实际镜像、文件视图、cwd、参数/环境、各线程限制及退出。镜像摘要在启动准备中核对，最终账本检查只读有界原进程观测。`internal/local/launcher.go` 分开检查与生产用途；缺真实身份/出口核验能力不开放生产。无账号路径禁网，业务核验能力必须由宿主显式提供并绑定原运行，不由配置或客户端签发。B18 只用合成进程验证正常旅程和拒绝对照，原版与真实出口仍归 T040。
@@ -262,6 +276,8 @@ T042 共用实现用 `LaunchSpec` 与 `NewTrustedLauncher` 接收固定镜像和
 - `internal/runner/launcher.go` 与 `session.go` 负责受信启动、输入前核对、早退取证和已创建端点的回收。`bridge.go` 及 `roles.go` 绑定角色与工具桥，`internal/runner/model_exit.go`、`internal/engine/send.go` 与原 Store 负责最终发送和撤权排序。不得以日志或新的本地状态代替权威账本。
 - `internal/runner/launcher_linux.go`、`launcher_windows.go` 分别实现系统约束。受信宿主通过 `internal/local/` 的显式装配入口选择本机实现。保留现有 `Host.validate` 对隔离装配的要求，不得删除 `Isolated` 检查或把真实配置伪装成测试配置。单独验证验收入口只能发出本次获准的检查，生产角色缺准入证据时仍返回 `ErrSessionDisabled`。
 - 包内测试覆盖对象替换、能力缺失、启动竞态与错误分类。`tests/integration/` 使用独立进程和无害接收端复核两类协议、两角色、工具与费用边界。各平台专项在对应操作系统执行，另一端核共同契约和拒绝行为。具体用例见[生产启动器隔离验证](quickstart.md#生产启动器隔离验证)。
+
+T046 提交前的共同回归新增两处费用准备首错。`internal/engine/prepare_test.go` 的迁移/跨期预留与 `tests/integration/switch_test.go` 的未知协议/工具/外部接收用例，仅在各自测试体内采用稳定合成时序。原迁移、预留及未知不重放断言和生产时间检查保持；双端未来许可拒绝对照与普通/race 定向通过后重新验证最终版本，不把未修正的分片拼成 L3，不宣称修复默认 WSL 历史缺陷。具体首错与证据见 [B19 提交前补验](quickstart.md#b19-提交前补验--2026-12-24)。
 
 ### 规划与既有实验
 

@@ -15,3 +15,16 @@ func LinuxRoleLauncher(c runner.LinuxLaunchConfig) (runner.ProcessLauncher, erro
 	}
 	return runner.NewLinuxLauncher(c)
 }
+
+func WindowsInspectionLauncher(c runner.WindowsLaunchConfig) (runner.ProcessLauncher, error) {
+	if c.Spec.Purpose != runner.LaunchNoAccount && c.Spec.Purpose != runner.LaunchIdentity {
+		return nil, ErrDisabled
+	}
+	return runner.NewWindowsLauncher(c)
+}
+func WindowsRoleLauncher(c runner.WindowsLaunchConfig) (runner.ProcessLauncher, error) {
+	if c.Spec.Purpose != runner.LaunchBusiness || c.VerifyEgress == nil {
+		return nil, ErrDisabled
+	}
+	return runner.NewWindowsLauncher(c)
+}

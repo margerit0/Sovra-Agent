@@ -712,35 +712,38 @@ func TestSwitchRevokesOldSessionsAndBridge(t *testing.T) {
 func TestSwitchUnknownProtocolAndTools(t *testing.T) {
 	for _, name := range []string{"codex", "claude", "tool", "external"} {
 		t.Run(name, func(t *testing.T) {
-			client := "codex"
-			if name == "claude" {
-				client = "claude"
-			}
-			x := exitWork(t, "worker", "metered", domain.Patch, client)
-			x.paid(t)
-			d := x.run(t, "prepared", "")
-			if name == "codex" || name == "claude" {
-				switchSession(t, x, "unknown")
-			}
-			if name == "tool" {
-				c, err := x.s.PlanCall(t.Context(), x.in.Assignment, protocol.Operation{ID: "uncertain-tool", Action: protocol.Read, Expected: "target"})
-				exitCheck(t, err)
-				receipt, err := runner.Record(t.Context(), x.s, "uncertain-message", c)
-				exitCheck(t, err)
-				if err = x.s.DispatchLocal(t.Context(), receipt, func() (string, error) { return "", errors.New("合成未知") }); !errors.Is(err, protocol.ErrUnknown) {
-					t.Fatal(err)
+			// 未知事实的交错不依赖墙钟前进，生产许可时间检查保持原样。
+			synctest.Test(t, func(t *testing.T) {
+				client := "codex"
+				if name == "claude" {
+					client = "claude"
 				}
-			}
-			if name == "external" {
-				_, err := x.s.ReconcileUsage(t.Context(), "req", deliveryFact(d, "possible", "external"))
+				x := exitWork(t, "worker", "metered", domain.Patch, client)
+				x.paid(t)
+				d := x.run(t, "prepared", "")
+				if name == "codex" || name == "claude" {
+					switchSession(t, x, "unknown")
+				}
+				if name == "tool" {
+					c, err := x.s.PlanCall(t.Context(), x.in.Assignment, protocol.Operation{ID: "uncertain-tool", Action: protocol.Read, Expected: "target"})
+					exitCheck(t, err)
+					receipt, err := runner.Record(t.Context(), x.s, "uncertain-message", c)
+					exitCheck(t, err)
+					if err = x.s.DispatchLocal(t.Context(), receipt, func() (string, error) { return "", errors.New("合成未知") }); !errors.Is(err, protocol.ErrUnknown) {
+						t.Fatal(err)
+					}
+				}
+				if name == "external" {
+					_, err := x.s.ReconcileUsage(t.Context(), "req", deliveryFact(d, "possible", "external"))
+					exitCheck(t, err)
+				}
+				b := switchProfile(client, "subscription")
+				r, err := engine.Switch(exitManager(t), x.s, switchChange(x, "unknown-switch", "worker", b), switchInspect(b))
 				exitCheck(t, err)
-			}
-			b := switchProfile(client, "subscription")
-			r, err := engine.Switch(exitManager(t), x.s, switchChange(x, "unknown-switch", "worker", b), switchInspect(b))
-			exitCheck(t, err)
-			switchPause(t, r, "outcome_unknown")
-			exitCount(t, x.db(t), "SELECT hold FROM provider_charges", 200)
-			exitCount(t, x.db(t), "SELECT count(*) FROM provider_bindings", 1)
+				switchPause(t, r, "outcome_unknown")
+				exitCount(t, x.db(t), "SELECT hold FROM provider_charges", 200)
+				exitCount(t, x.db(t), "SELECT count(*) FROM provider_bindings", 1)
+			})
 		})
 	}
 }

@@ -432,6 +432,11 @@ func TestPrepareConcurrentRevocation(t *testing.T) {
 }
 
 func TestPrepareMigrationAndWindow(t *testing.T) {
+	// 迁移与跨期预留用稳定合成时序，保留生产许可生效时间检查。
+	synctest.Test(t, testPrepareMigrationAndWindow)
+}
+
+func testPrepareMigrationAndWindow(t *testing.T) {
 	x := newPrep(t, "router", "metered")
 	x.paid(t)
 	ctx := t.Context()
